@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.12 — 2026-11-28
+
+Signal processing: sampled signals with units, their spectra, measures and filters.
+
+**Sampled signals**
+- A signal is a vector of samples with units: a range of times and a formula over it, i = 10 A*sin(2*pi*50 Hz*t), or a table column of measurements. The sampling rate is given as a frequency (5 kHz) or as the time step (0.2 ms).
+- spectrum(x) gives the amplitude of each frequency in the signal's units, at the frequencies freqs(x, fs); fft(x) and ifft(X) the full complex transform, for any number of samples.
+- fpeak(x, fs) finds the dominant frequency between the spectrum's lines; rms(x) and std(x) the rms value and standard deviation; thd(x, fs, f1) the total harmonic distortion, from 7 cycles of the fundamental, finding the fundamental near where it is given and the harmonics at its multiples. Frequencies in rad/s or rpm are read as cycles a second, as everywhere on the sheet.
+- lowpass and highpass are Butterworth filters of order 1 to 10; filter(b, a, x) any difference equation (refused when unstable); movmean(x, n) a centred moving mean.
+- trapz(y, x) integrates samples with units (trapz(P, t) is an energy); conv(a, b) convolves; hann(n) is a Hann window.
+
+**Calc pack 32: motor current harmonics**
+- A motor current with 5th and 7th harmonics, sampled as a recorder would: its spectrum, rms value and THD from the samples, checked against the hand results and the limits, the heat in the winding, and the fundamental filtered out.
+
+**Window**
+- A new Engineering tab holds the keys of the engineering modules: Properties, Dynamics (moved from the Math tab) and the new Signals.
+
+**Checks**
+- Every function against numpy and scipy.signal (transforms of many lengths, Butterworth filters of orders 1 to 10, the difference equation, rms, standard deviation, convolution, the trapezoidal rule); the pack against numpy on the same samples; an independent review's cases (angular frequencies, few cycles, constant signals, round-off in transforms) against exact answers. 106 engine tests, with signal functions in the grammar fuzz, and 124 UI tests.
+
+**Fixes**
+- The names of the engineering modules' functions (step, zeta, rms, std, filter …) stay free for a sheet's own programs and for symbols in exact maths, as they were before these modules.
+- Dependencies updated for two security advisories (url, cookie).
+
 ## 0.2.11 — 2026-11-20
 
 Dynamic systems: transfer functions with units, their responses and their stability margins.

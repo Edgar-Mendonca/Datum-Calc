@@ -1,0 +1,357 @@
+{
+  "format": 1,
+  "name": "Motor current harmonics",
+  "title": {
+    "project": "",
+    "number": "PACK-32",
+    "title": "Motor current harmonics",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Motor current harmonics from a sampled waveform",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "A motor fed from a six-pulse drive draws a current with 5th and 7th harmonics beside its 50 Hz fundamental. The sheet samples the current as a recorder would, finds its spectrum, rms value and total harmonic distortion from the samples, checks them against the hand results and the limits, works out the heat in the winding, and filters out the harmonics to show the fundamental. Replace the formula for i with a table column of measured samples to analyse a real recording.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Inputs",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "f_1 = 50 Hz  # supply frequency, the fundamental",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "I_1 = 10 A  # fundamental, peak",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "I_5 = 1.5 A  # 5th harmonic, peak",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "I_7 = 1 A  # 7th harmonic, peak",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "φ_5 = 30°  # phase of the 5th",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "φ_7 = -45°  # phase of the 7th",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "math",
+      "text": "R_w = 0.5 Ω  # winding resistance per phase",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "math",
+      "text": "I_rated = 7.5 A  # rated current, rms",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "THD_max = 20 %  # current distortion limit",
+      "unit": "%",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "f_s = 5 kHz  # sampling rate",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "T = 200 ms  # record length: ten cycles",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "text",
+      "text": "Sampled current",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "dt = 1/f_s  # time between samples",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "t = 0 s, dt .. T - dt  # sample times",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "i = I_1*sin(2*pi*f_1*t) + I_5*sin(2*pi*5*f_1*t + φ_5) + I_7*sin(2*pi*7*f_1*t + φ_7)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "text",
+      "text": "Spectrum",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "math",
+      "text": "A = spectrum(i)  # amplitude of each frequency",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "f = freqs(i, f_s)  # its frequencies, f_s/N apart",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "f_d = fpeak(i, f_s)  # dominant frequency",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "A_1 = interp(f_1, f, A)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "math",
+      "text": "A_5 = interp(5*f_1, f, A)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "A_7 = interp(7*f_1, f, A)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "plot",
+      "text": "plot points(f, A) for x in 0 Hz .. 1 kHz",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "text",
+      "text": "Measures",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "math",
+      "text": "I_rms = rms(i)  # from the samples",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "math",
+      "text": "I_h = sqrt(I_1^2 + I_5^2 + I_7^2)/sqrt(2)  # by hand: √(ΣI_n²)/√2",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "math",
+      "text": "THD = thd(i, f_s, f_1)  # from the samples",
+      "unit": "%",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "math",
+      "text": "THD_h = sqrt(I_5^2 + I_7^2)/I_1  # by hand",
+      "unit": "%",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "math",
+      "text": "Q_w = R_w*trapz(i^2, t)  # heat in the winding over the record",
+      "unit": "J",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "math",
+      "text": "P_w = Q_w/T  # mean loss, close to R_w·I_rms² (the samples end one step before T)",
+      "unit": "W",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 34,
+      "kind": "check",
+      "text": "check THD <= THD_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 35,
+      "kind": "check",
+      "text": "check I_rms <= I_rated",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 36,
+      "kind": "text",
+      "text": "The fundamental alone",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 37,
+      "kind": "math",
+      "text": "i_f = lowpass(i, f_s, 100 Hz, 4)  # 4th-order Butterworth, cut-off 100 Hz",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 38,
+      "kind": "plot",
+      "text": "plot interp(x, t, i), interp(x, t, i_f) for x in 0 ms .. 60 ms",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "text",
+      "text": "Ref: IEEE Std 519-2022, IEEE Standard for Harmonic Control in Electric Power Systems, §5 and Table 2 (current distortion limits).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 40,
+      "kind": "text",
+      "text": "Ref: J. Arrillaga, N. R. Watson, Power System Harmonics, 2nd ed., ch. 1 and 2 (Fourier analysis of waveforms, rms value and total harmonic distortion).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 41,
+  "ui": {
+    "pack": {
+      "id": "harmonics",
+      "field": "Electrical",
+      "desc": "A motor current with 5th and 7th harmonics, sampled as a recorder would: its spectrum, rms value and total harmonic distortion from the samples, checked against the hand results and the limits, the heat in the winding, and the fundamental filtered out."
+    }
+  }
+}

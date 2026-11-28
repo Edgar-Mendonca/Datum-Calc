@@ -209,7 +209,7 @@ fn cabs(a: C) -> f64 { a.0.hypot(a.1) }
 fn horner(c: &[f64], z: C) -> C { c.iter().rev().fold((0.0, 0.0), |acc, k| { let m = cmul(acc, z); (m.0 + k, m.1) }) }
 
 /// The roots of a polynomial (coefficients of s⁰, s¹, …), by Aberth's method on a scaled copy, then polished.
-fn roots(c: &[f64]) -> Vec<C> {
+pub(crate) fn roots(c: &[f64]) -> Vec<(f64, f64)> {
     let mut c: Vec<f64> = c.to_vec();
     while c.len() > 1 && c.last() == Some(&0.0) { c.pop(); }
     let mut out = vec![];

@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 31);
+        assert_eq!(cards.len(), 32);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -737,6 +737,23 @@ mod packs {
         assert!(close(v(&e, "OS"), 0.022_308_215_6, 1e-6) && close(v(&e, "t_r"), 0.178_698_404_9, 1e-5) && close(v(&e, "t_s"), 0.445_124, 1e-5));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
         assert!(o.regions.iter().filter(|r| r.plot.is_some()).count() == 2);
+    }
+
+    #[test]
+    fn harmonics() {
+        // numpy on the same 1,000 samples: rms 7.1850539316 A (by hand √(10² + 1.5² + 1²)/√2), THD √(1.5² + 1²)/10 =
+        // 0.180278, winding heat 0.5 Ω × trapezoid(i², t) = 5.16242092 J; the lines at 50, 250 and 350 Hz are 10, 1.5 and
+        // 1 A exactly (ten whole cycles); scipy butter(4, 100, fs=5000) by sosfilt: i_f at samples 300 and 1000 =
+        // −9.83772297178 and −9.83772218026 A.
+        let (o, e) = run("harmonics");
+        assert!(close(v(&e, "I_rms"), 7.185_053_931_599_957, 1e-12) && close(v(&e, "I_h"), 7.185_053_931_599_957, 1e-12));
+        assert!(close(v(&e, "THD"), (3.25f64).sqrt() / 10.0, 1e-9) && close(v(&e, "THD_h"), (3.25f64).sqrt() / 10.0, 1e-12));
+        assert!(close(v(&e, "Q_w"), 5.162_420_915_811_854, 1e-12) && close(v(&e, "f_d"), 50.0, 1e-9));
+        assert!(close(v(&e, "A_1"), 10.0, 1e-12) && close(v(&e, "A_5"), 1.5, 1e-12) && close(v(&e, "A_7"), 1.0, 1e-12));
+        let f = e.vars.get("i_f").unwrap();
+        assert!(close(f.v[299], -9.837_722_971_782_295, 1e-10) && close(f.v[999], -9.837_722_180_259_462, 1e-10));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 2 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 2);
     }
 
     #[test]
@@ -1856,6 +1873,58 @@ fn dynamic_systems_hard_cases() {
     let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
     assert!(errs.iter().any(|e| e.contains("grows too large")) && errs.iter().any(|e| e.contains("constant gain")), "{errs:?}");
     assert_eq!(errs.len(), 2, "{errs:?}");
+}
+
+#[test]
+fn signal_processing() {
+    let o = run(&[
+        "t = 0 s, 0.2 ms .. 199.8 ms", "x = sin(2*pi*123.4 Hz*t)", "a = fpeak(x, 5 kHz)", "b = fpeak(x, 0.2 ms)",
+        "y = 2 V*cos(2*pi*100 Hz*t) + 0.5 V", "c = spectrum(y)", "d = c[21]", "e1 = c[1]", "f = freqs(y, 5 kHz)", "g = f[21]", "h = rms(y)",
+        "k = std([2, 4, 4, 4, 5, 5, 7, 9])", "m = conv([1, 2, 3], [0.5, -1])", "n = movmean([1, 2, 3, 4, 5], 3)", "q = trapz([0, 1, 4] W, [0, 1, 2] s)",
+        "r = hann(5)", "u = filter([1], [1, -0.5], [1, 0, 0, 0])", "X = fft([1, 0, -1, 0])", "w = ifft(fft([1 m, 2 m, 3 m]))",
+        "rms([1, 2] °C)", "fpeak(x, 5 m)", "thd(x, 5 kHz, 3 Hz)", "lowpass(x, 5 kHz, 3 kHz)", "lowpass(x, 5 kHz, 100 Hz, 11)", "filter([1], [0, 1], x)",
+        "trapz([1, 2], [1, 2, 3])", "movmean(x, 0)", "filter([1], [1, -2], x)", "spectrum(fft(x))", "hann(2.5)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!((res("a"), res("b")), ("123.4 Hz".into(), "123.4 Hz".into()));
+    assert_eq!((res("d"), res("e1"), res("g"), res("h")), ("2 V".into(), "500 mV".into(), "100 Hz".into(), "1.5 V".into()));
+    // numpy: std(ddof=1) of the eight values = 2.13809; convolve([1,2,3],[0.5,-1]) = [0.5, 0, −0.5, −3].
+    assert_eq!((res("k"), res("m")), ("2.138".into(), "[0.5, 0, -0.5, -3]".into()));
+    assert_eq!((res("n"), res("q"), res("r")), ("[1.5, 2, 3, 4, 4.5]".into(), "3 J".into(), "[0, 0.5, 1, 0.5, 0]".into()));
+    assert_eq!((res("u"), res("X"), res("w")), ("[1, 0.5, 0.25, 0.125]".into(), "[0, 2, 0, 2]".into(), "[1, 2, 3] m".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["temperature differences", "sampling rate is a frequency", "too few cycles", "between 0 and half the sampling rate", "whole number from 1 to 10",
+        "first of a must not be zero", "same length", "whole number of samples", "unstable", "real samples", "whole number of points"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 11, "{errs:?}");
+}
+
+#[test]
+fn signal_processing_review() {
+    // From the 0.2.12 review, each against its exact answer: angular frequencies read as cycles (314.159 rad/s, 3000 rpm
+    // and 2π·50 Hz are 50 Hz); THD of a tone with 5 % and 3 % harmonics is √(0.05² + 0.03²) = 0.0583095 (to 0.2 % at 7.7 cycles),
+    // with a fundamental given 2 % off, and refused below 7 cycles; a constant is refused; transforms of real even
+    // signals are real; a moving mean wider than the signal is the mean; rms and std near the largest number.
+    let o = run(&[
+        "t = 0 s, 0.2 ms .. 199.8 ms", "x = sin(2*pi*50 Hz*t) + 0.1*sin(2*pi*150 Hz*t)",
+        "a = thd(x, 5 kHz, 314.159 rad/s)", "b = thd(x, 5 kHz, 3000 rpm)", "c = fpeak(x, 2*pi*5 kHz)",
+        "y1 = lowpass(x, 5 kHz, 1000 rad/s)", "y2 = lowpass(x, 5 kHz, 159.15494309 Hz)", "d = y1[501] - y2[501]",
+        "t2 = 0 s, 1 ms .. 153 ms", "z = sin(2*pi*50 Hz*t2) + 0.05*sin(2*pi*150 Hz*t2) + 0.03*sin(2*pi*250 Hz*t2)", "e1 = thd(z, 1 kHz, 50 Hz)",
+        "t3 = 0 s, 1 ms .. 1999 ms", "z3 = sin(2*pi*50 Hz*t3) + 0.05*sin(2*pi*150 Hz*t3) + 0.03*sin(2*pi*250 Hz*t3)", "g = thd(z3, 1 kHz, 49 Hz)",
+        "h = ifft(fft([1, 0, 2, 0, 3]))", "k = fft([1, 1, 1, 1])", "m = movmean([1, 2, 3], 1e30)", "n = rms([1e308, 1e308])", "q = std([20, 21, 22] °C)",
+        "t4 = 0 s, 1 ms .. 99 ms", "thd(sin(2*pi*50 Hz*t4), 1 kHz, 50 Hz)", "fpeak(0.1 + 0*t4/(1 s), 1 kHz)", "rms([1e308, -1e308])*1e10",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!((res("a"), res("b"), res("c")), ("0.1".into(), "0.1".into(), "50 Hz".into()));
+    assert!(res("d") == "0" || res("d").contains("10⁻"), "{}", res("d"));
+    // At 7.7 cycles, not whole, the window's leakage leaves 0.2 %: 0.05841.
+    assert_eq!((res("e1"), res("g")), ("0.05841".into(), "0.05831".into()));
+    assert_eq!((res("h"), res("k"), res("m")), ("[1, 0, 2, 0, 3]".into(), "[4, 0, 0, 0]".into(), "[2, 2, 2]".into()));
+    assert_eq!((res("n"), res("q")), ("100×10³⁰⁶".into(), "1 K".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["at least 7", "constant", "too large"] { assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}"); }
+    assert_eq!(errs.len(), 3, "{errs:?}");
 }
 
 #[test]

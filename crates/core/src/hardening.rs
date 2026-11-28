@@ -172,8 +172,11 @@ fn random_expr(r: &mut Rng, depth: u32) -> String {
     const MAT: [&str; 14] = ["det(identity(50)*1 W)", "transpose(v)*v", "[1, 2]", "[[1, 2], [3, 4]]", "[[2, 1], [1, 3]] kN/m", "M", "M[1, 2]", "M[2]", "[[1], [2, 3]]", "[a, 2 m]", "[]", "identity(3)", "M^-1", "[[1e300, 0], [0, 1e-300]]"];
     // Dynamic systems (0.2.11): transfer functions well and badly formed, stable and not.
     const DYN: [&str; 14] = ["poles(tf)", "step(tf, b*1 s)", "step(H, v*1 s)", "overshoot(H)", "pm(H)", "gm(tf)", "zeros(H)", "settling(tf)", "impulse(H, 1e300 s)", "wn(H)", "dcgain(f)", "step(tf, 1e-300 s, 3 N)", "poles(zz)", "zeta(H)"];
+    // Signal processing (0.2.12): samples of every kind, rates and cut-offs good and bad.
+    const SIG: [&str; 16] = ["fft(v)", "spectrum(v*1 V)", "freqs(v, 1 kHz)", "fpeak(v, 1e-300 s)", "rms(v*a)", "std(v)", "thd(v, 1 kHz, 50 Hz)", "lowpass(v, 1 kHz, 499 Hz, 10)",
+        "highpass(v, 1e9 Hz, 1e-9 Hz)", "filter([1, 2], [1, 0.5], v)", "movmean(v, 1e9)", "conv(v, v)", "trapz(v, v)", "hann(b)", "ifft(fft(v*1j))", "spectrum([])"];
     if depth == 0 || r.below(4) == 0 {
-        return match r.below(8) { 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
+        return match r.below(9) { 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
     }
     match r.below(4) {
         0 | 1 => format!("{} {} {}", random_expr(r, depth - 1), ["+", "-", "*", "/", "^", "<=", ">"][r.below(7)], random_expr(r, depth - 1)),

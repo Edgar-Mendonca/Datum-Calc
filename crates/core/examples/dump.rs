@@ -58,7 +58,11 @@ fn main() {
     for (id, kind, t) in [(12, Kind::Math, "G(s) = 4/(s^2 + 2*s + 4)"), (13, Kind::Math, "p_G = poles(G)"), (14, Kind::Plot, "plot step(G, t) for t in 0 s .. 5 s")] {
         alg.regions.push(datum_core::Region { id, kind, text: t.into(), ..Default::default() });
     }
-    alg.next_id = 15;
+    // Signal processing (0.2.12): samples, a dominant frequency.
+    for (id, t) in [(15, "t_s = 0 s, 1 ms .. 99 ms"), (16, "x_s = sin(2*pi*50 Hz*t_s)"), (17, "f_p = fpeak(x_s, 1 kHz)")] {
+        alg.regions.push(datum_core::Region { id, kind: Kind::Math, text: t.into(), ..Default::default() });
+    }
+    alg.next_id = 18;
     alg.exact = true;
     let alg = serde_json::json!({ "sheet": alg, "calc": eval::run(&alg), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     // A material region (0.2.1): S355 as "steel", used by the lines below.

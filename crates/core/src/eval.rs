@@ -88,8 +88,13 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
     ("gas_rho(air, T, p)", "density (ideal gas)"), ("gas_mu(air, T)", "dynamic viscosity"), ("gas_k(air, T)", "thermal conductivity"), ("gas_Pr(air, T)", "Prandtl number"),
 ];
 
+/// A name of the core functions, which the sheet's own names may not take. The engineering modules' functions
+/// (dynamic systems, signals) are only called with brackets, and a sheet's own function of the same name wins, so
+/// their names stay free for older sheets: a program std(x) =, a symbol conv in exact maths.
+pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -147,7 +152,7 @@ impl Env {
         if let Some(r) = self.exprs.get(&k) { return Look::Expr(r.clone()); }
         // A name the sheet would refuse on a numeric line is refused here too, rather than taken for a symbol.
         if !self.vars.contains_key(&k) {
-            if self.funcs.contains_key(&k) || self.progs.contains_key(&k) || self.odes.contains_key(&k) || builtin_name(&k) { return Look::Refuse(format!("{k} is a function; exact maths works on names and numbers.")); }
+            if self.funcs.contains_key(&k) || self.progs.contains_key(&k) || self.odes.contains_key(&k) || reserved(&k) { return Look::Refuse(format!("{k} is a function; exact maths works on names and numbers.")); }
             match self.later.get(&k) {
                 Some(true) => return Look::Refuse(format!("{k} has an error on its own line.")),
                 Some(false) => return Look::Refuse(format!("{k} is defined further down: move its line above this one.")),
@@ -324,6 +329,8 @@ impl Env {
             return Ok(Val { v: c.v.iter().enumerate().map(|(i, t)| if *t != 0.0 { pick(i, &a) } else { pick(i, &b) }).collect(), vec: true, ..a });
         }
         let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
+        // Signal processing (0.2.12) works on vectors of samples.
+        if crate::signal::is_fn(f) { return crate::signal::call(f, vals, at); }
         builtin(f, vals, at)
     }
 }
@@ -1110,7 +1117,7 @@ fn program(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut 
     o.latex = p.tex.clone();
     if let Some((name, _)) = p.head.clone() {
         let k = canon(&name);
-        if builtin_name(&k) { o.error = Some(ErrOut { msg: format!("{name} is a built-in function: choose another name."), from: 0, to: name.chars().count() }); return; }
+        if reserved(&k) { o.error = Some(ErrOut { msg: format!("{name} is a built-in function: choose another name."), from: 0, to: name.chars().count() }); return; }
         o.name = k.clone();
         env.funcs.remove(&k);
         env.odes.remove(&k);
