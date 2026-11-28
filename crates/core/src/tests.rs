@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 32);
+        assert_eq!(cards.len(), 33);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -754,6 +754,22 @@ mod packs {
         assert!(close(f.v[299], -9.837_722_971_782_295, 1e-10) && close(f.v[999], -9.837_722_180_259_462, 1e-10));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 2 && o.regions.iter().all(|r| r.error.is_none()));
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 2);
+    }
+
+    #[test]
+    fn orifice_meter() {
+        // Python on its own: water at 20 °C and 4 bar by the iapws package (ρ = 998.342673 kg/m³, μ = 1.00150518 mPa·s);
+        // ISO 5167-2's Reader-Harris/Gallagher equation written out again and the flow solved by brentq: q_m =
+        // 12.9543400 kg/s (46.713043 m³/h), Re_D = 161 052.11, C = 0.60884253, permanent loss 16 054.777 Pa; 10 m of pipe
+        // by Colebrook 2 306.501 Pa.
+        let (o, e) = run("orifice-meter");
+        assert!(close(v(&e, "ρ"), 998.342_673_053_698_7, 1e-9) && close(v(&e, "μ"), 0.001_001_505_183_795_422_6, 1e-9));
+        assert!(close(v(&e, "q_m"), 12.954_340_019_052_928, 1e-8) && close(v(&e, "Q") * 3600.0, 46.713_042_853_254_97, 1e-8));
+        assert!(close(v(&e, "Re_D"), 161_052.110_620_474_18, 1e-8) && close(v(&e, "C"), 0.608_842_527_535_591_4, 1e-9));
+        assert!(close(v(&e, "q_h"), v(&e, "q_m"), 1e-12) && close(v(&e, "Δp_loss"), 16_054.777_302_108_922, 1e-8));
+        assert!(close(v(&e, "Δp_pipe"), 2_306.501_124_562_633_3, 1e-8));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
     }
 
     #[test]
@@ -1925,6 +1941,59 @@ fn signal_processing_review() {
     let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
     for want in ["at least 7", "constant", "too large"] { assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}"); }
     assert_eq!(errs.len(), 3, "{errs:?}");
+}
+
+#[test]
+fn pumps_and_fluids() {
+    // Python on its own (scipy brentq for Colebrook; ISO 5167-2 written out again): 120 m³/h in 200 m of 154 mm pipe
+    // (ε 0.045 mm, ρ 998, μ 1 mPa·s) loses 35 420.743 Pa, a head of 3.6191489 m; ns at 0.1 m³/s, 30 m, 1450 rpm is
+    // 0.67595093, nss at 4 m 3.0634523; C at β 0.6, Re 1e5, D 100 mm is 0.61084457; ε at 20 kPa of 300 kPa, κ 1.4,
+    // 0.98077530; a gas through 60/102.26 mm at 25 kPa (ρ 3.5, μ 18 µPa·s, 300 kPa) 0.74594833 kg/s; the wave speed in
+    // a 300 × 8 mm steel pipe of water 1249.2571 m/s.
+    let o = run(&[
+        "Q = 120 m^3/h", "D = 154 mm", "L = 200 m", "ε = 0.045 mm", "ρ = 998 kg/m^3", "μ = 0.001 Pa*s",
+        "a = pipe_dp(Q, D, L, ε, ρ, μ)", "b = pipe_q(a, D, L, ε, ρ, μ)", "c = fhead(Q, D, L, ε, μ/ρ)", "d = pipe_dp(-Q, D, L, ε, ρ, μ)",
+        "Qs = 0 m^3/h, 60 m^3/h .. 120 m^3/h", "e2 = pipe_dp(Qs, D, L, ε, ρ, μ)",
+        "f = ns(0.1 m^3/s, 30 m, 1450 rpm)", "f2 = ns(0.1 m^3/s, 30 m, 151.84364 rad/s)", "h = nss(0.1 m^3/s, 4 m, 1450 rpm)",
+        "k = orifice_C(0.6, 1e5, 100 mm)", "eo = orifice_eps(0.6, 20 kPa, 300 kPa, 1.4)",
+        "n = orifice_m(60 mm, 102.26 mm, 25 kPa, 3.5 kg/m^3, 0.000018 Pa*s, 300 kPa, 1.4)", "q = wavespeed(2.2 GPa, 998 kg/m^3, 300 mm, 8 mm, 200 GPa)",
+        "r = fdarcy(1000, 0.01)", "u = pipe_q(1 Pa, D, L, ε, ρ, μ)",
+        "orifice_C(0.8, 1e5, 100 mm)", "orifice_C(0.5, 3000, 100 mm)", "orifice_m(10 mm, 102 mm, 25 kPa, 998 kg/m^3, 0.001 Pa*s)", "pipe_dp(Q, D, L, 1 m, ρ, μ)",
+        "ns(1 m^3/s, 3 m, 1 m)", "pipe_dp(Q, D, L, ε, ρ, 1 m)", "fdarcy(-5, 0)", "orifice_eps(0.5, 100 kPa, 300 kPa, 1.4)", "pipe_dp([1 m^3/s, 2 m^3/s], [1 m, 2 m, 3 m], L, ε, ρ, μ)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!((res("a"), res("b"), res("c"), res("d")), ("35.42 kPa".into(), "120 m³/h".into(), "3.619 m".into(), "-35.42 kPa".into()));
+    assert!(res("e2").starts_with("[0, ") && res("e2").ends_with("35.42] kPa"), "{}", res("e2"));
+    assert_eq!((res("f"), res("f2"), res("h")), ("0.676".into(), "0.676".into(), "3.063".into()));
+    assert_eq!((res("k"), res("eo"), res("n"), res("q")), ("0.6108".into(), "0.9808".into(), "0.7459 kg/s".into(), "1249 m/s".into()));
+    assert_eq!((res("r"), res("u")), ("0.064".into(), "0.2485 m³/h".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["outside ISO 5167-2 (0.1 to 0.75)", "below ISO 5167-2's 5000", "β = d/D = 0.0980", "below half the diameter", "frequency of rotation",
+        "needs units of", "Re must be above zero", "below ISO 5167-2's 0.75", "the same length"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 9, "{errs:?}");
+}
+
+#[test]
+fn pumps_and_fluids_review() {
+    // From the 0.2.13 review: in a 0.1 m pipe, 100 m long (ρ 1000, μ 1 mPa·s), laminar flow ends at 7.36 Pa (Re 2300,
+    // 0.6503 m³/h) and turbulent flow starts near 12.5 Pa: between them the flow is held at Re 2300, so the flow never
+    // falls as the pressure drop rises. κ outside 1 to 2 is refused; no differential pressure gives no flow; the
+    // functions of the modules are drawn upright.
+    let o = run(&[
+        "D = 0.1 m", "L = 100 m", "ρ = 1000 kg/m^3", "μ = 0.001 Pa*s",
+        "a = pipe_q(7.3 Pa, D, L, 0 m, ρ, μ)", "b = pipe_q(7.4 Pa, D, L, 0 m, ρ, μ)", "c = pipe_q(10 Pa, D, L, 0 m, ρ, μ)", "d = pipe_q(20 Pa, D, L, 0 m, ρ, μ)",
+        "e1 = orifice_m(60 mm, 102.26 mm, [0 kPa, 25 kPa], 998.3 kg/m^3, 0.001 Pa*s)",
+        "orifice_m(60 mm, 102.26 mm, 25 kPa, 3.5 kg/m^3, 0.000018 Pa*s, 300 kPa, 0.0001)", "orifice_eps(0.5, 1 kPa, 300 kPa, 3)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!((res("a"), res("b"), res("c"), res("d")), ("0.645 m³/h".into(), "0.6503 m³/h".into(), "0.6503 m³/h".into(), "0.8588 m³/h".into()));
+    assert_eq!(res("e1"), "[0, 12.95] kg/s");
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    assert!(errs.len() == 2 && errs.iter().all(|e| e.contains("not a ratio of specific heats")), "{errs:?}");
+    let tex = &o.regions[4].latex;
+    assert!(tex.contains("\\operatorname{pipe\\_q}"), "{tex}");
 }
 
 #[test]

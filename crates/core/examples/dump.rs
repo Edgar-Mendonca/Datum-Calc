@@ -62,7 +62,9 @@ fn main() {
     for (id, t) in [(15, "t_s = 0 s, 1 ms .. 99 ms"), (16, "x_s = sin(2*pi*50 Hz*t_s)"), (17, "f_p = fpeak(x_s, 1 kHz)")] {
         alg.regions.push(datum_core::Region { id, kind: Kind::Math, text: t.into(), ..Default::default() });
     }
-    alg.next_id = 18;
+    // Pumps and fluids (0.2.13): a pressure drop.
+    alg.regions.push(datum_core::Region { id: 18, kind: Kind::Math, text: "Δp_f = pipe_dp(120 m^3/h, 154 mm, 200 m, 0.045 mm, 998 kg/m^3, 1 cP)".into(), ..Default::default() });
+    alg.next_id = 19;
     alg.exact = true;
     let alg = serde_json::json!({ "sheet": alg, "calc": eval::run(&alg), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     // A material region (0.2.1): S355 as "steel", used by the lines below.

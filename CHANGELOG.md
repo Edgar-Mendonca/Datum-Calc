@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.13 — 2026-11-28
+
+Pumps and fluids: pipe flow, pump specific speeds, orifice plates and pressure waves, with units.
+
+**Pipe flow**
+- fdarcy(Re, ε/D) is the Darcy friction factor: 64/Re for laminar flow, the Colebrook–White equation solved exactly for turbulent flow.
+- pipe_dp(Q, D, L, ε, ρ, μ) is the pressure drop of a flow in a straight pipe, pipe_q(Δp, D, L, ε, ρ, μ) the flow for a pressure drop (exact, without iterating; held at Re 2300 across the friction factor's jump there), fhead(Q, D, L, ε, ν) the friction head. A range of flows gives the system curve in one line.
+
+**Pumps**
+- ns(Q, H, n) and nss(Q, NPSHr, n), the specific speed and suction specific speed, dimensionless, with the speed in rpm, rad/s or Hz.
+
+**Flow measurement**
+- orifice_m(d, D, Δp, ρ, μ) is the mass flow through a square-edged orifice plate with flange tappings by ISO 5167-2, the discharge coefficient found with the flow; with p₁ and κ for a gas. orifice_C and orifice_eps give the coefficient and the expansibility alone. Values outside the standard's limits are refused, with the limit named.
+
+**Water hammer**
+- wavespeed(K, ρ, D, e, E) is the speed of a pressure wave in a liquid-filled pipe with elastic walls.
+
+**Calc pack 33: orifice plate flow meter**
+- Water flow from a measured differential pressure by ISO 5167-2, with the water's properties from IAPWS: the flow, the coefficient at that flow, the standard's limits, the pressure lost for good, and the flow against differential pressure.
+
+**Window**
+- Engineering › Flow keys, a help card and the friction factor in the glossary. Functions of the engineering modules (signals and flow too) are drawn upright, as function names.
+
+**Checks**
+- Every function against Python on its own: Colebrook solved by scipy, ISO 5167-2 written out again, water by the iapws package; an independent review swept the Colebrook solution over 24,000 points and ISO 5167-2 over its whole range. 110 engine tests, with the new functions in the grammar fuzz, and 125 UI tests.
+
 ## 0.2.12 — 2026-11-28
 
 Signal processing: sampled signals with units, their spectra, measures and filters.

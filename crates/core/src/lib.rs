@@ -2,6 +2,7 @@
 pub mod docx;
 pub mod dynsys;
 pub mod signal;
+pub mod pipeflow;
 pub mod eval;
 pub mod fluids;
 pub mod latex;

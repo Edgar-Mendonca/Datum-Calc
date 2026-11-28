@@ -1,0 +1,277 @@
+{
+  "format": 1,
+  "name": "Orifice plate flow meter",
+  "title": {
+    "project": "",
+    "number": "PACK-33",
+    "title": "Orifice plate flow meter",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Orifice plate flow meter",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "A square-edged orifice plate with flange tappings measures the flow of water in a 4-inch line. From the measured differential pressure the sheet finds the mass and volume flow by ISO 5167-2, the discharge coefficient worked out with the flow (it depends on the Reynolds number), checks the plate against the standard's limits, and works out the pressure the plate loses for good. The water's density and viscosity come from IAPWS at the line's temperature and pressure.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Inputs",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "D = 102.26 mm  # pipe bore (4-inch, schedule 40)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "d = 60 mm  # orifice bore at the flowing temperature",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "Δp = 25 kPa  # measured differential pressure",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "T = 20 °C  # water temperature",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "p_1 = 4 bar  # upstream pressure",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "Δp_loss_max = 20 kPa  # pressure the plate may lose for good",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "text",
+      "text": "Water",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "math",
+      "text": "ρ = water_rho(T, p_1)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "μ = water_mu(T, p_1)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "text",
+      "text": "Flow",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "β = d/D  # diameter ratio",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "math",
+      "text": "q_m = orifice_m(d, D, Δp, ρ, μ)  # mass flow, ISO 5167-2",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "Q = q_m/ρ  # volume flow",
+      "unit": "m^3/h",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "v = Q/(pi*D^2/4)  # mean velocity in the pipe",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "Re_D = ρ*v*D/μ  # pipe Reynolds number",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "math",
+      "text": "C = orifice_C(β, Re_D, D)  # discharge coefficient at this flow",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "math",
+      "text": "q_h = C/sqrt(1 - β^4)*pi/4*d^2*sqrt(2*Δp*ρ)  # by hand from C: equal to q_m",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "text",
+      "text": "Pressure loss and limits",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "Δp_loss = (sqrt(1 - β^4*(1 - C^2)) - C*β^2)/(sqrt(1 - β^4*(1 - C^2)) + C*β^2)*Δp  # lost for good",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "Δp_pipe = pipe_dp(Q, D, 10 m, 0.045 mm, ρ, μ)  # for comparison: 10 m of the pipe itself",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "check",
+      "text": "check β <= 0.75",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "check",
+      "text": "check Re_D >= 5000",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "check",
+      "text": "check Δp_loss <= Δp_loss_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "text",
+      "text": "Flow against differential pressure",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "plot",
+      "text": "plot orifice_m(d, D, x, ρ, μ)/ρ for x in 2 kPa .. 50 kPa",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "text",
+      "text": "Ref: ISO 5167-2:2003, Measurement of fluid flow by means of pressure differential devices inserted in circular cross-section conduits running full, Part 2: Orifice plates, §5.3.1 (limits of use), §5.3.2 (discharge coefficient, Reader-Harris/Gallagher equation; expansibility), §5.4 (pressure loss).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "text",
+      "text": "Ref: F. M. White, Fluid Mechanics, 8th ed., §6.12 (flow meters: the orifice plate).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 31,
+  "ui": {
+    "pack": {
+      "id": "orifice-meter",
+      "field": "Process",
+      "desc": "Water flow through a square-edged orifice plate from its differential pressure by ISO 5167-2: the discharge coefficient found with the flow, the standard's limits, and the pressure the plate loses for good."
+    }
+  }
+}

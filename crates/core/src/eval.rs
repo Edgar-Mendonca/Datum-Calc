@@ -94,7 +94,7 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
 pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -331,6 +331,8 @@ impl Env {
         let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
         // Signal processing (0.2.12) works on vectors of samples.
         if crate::signal::is_fn(f) { return crate::signal::call(f, vals, at); }
+        // Pumps and fluids (0.2.13): pipe flow, specific speeds, orifice plates, pressure waves.
+        if crate::pipeflow::is_fn(f) { return crate::pipeflow::call(f, vals, at); }
         builtin(f, vals, at)
     }
 }
