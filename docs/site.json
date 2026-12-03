@@ -39,7 +39,8 @@
     "Dynamic systems: transfer functions with units, G(s) = K/(tau*s + 1), their poles and zeros, step responses with overshoot, rise and settling times, and a loop's phase and gain margins.",
     "Signal processing: sampled signals with units, their spectrum, dominant frequency, rms value and harmonic distortion, Butterworth filters and integrals.",
     "Pumps and fluids: pipe friction, pressure drop and flow with units, pump specific speeds, orifice plates by ISO 5167-2, and the speed of a pressure wave for water hammer.",
-    "Thirty-three ready calc packs, each with its reference and a test against a worked example.",
+    "Heat transfer: heat exchangers by LMTD (with the shell-pass correction) and by ε-NTU, convection correlations for tubes, cylinders and natural convection, and the error function for transient conduction.",
+    "Thirty-four ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
     "Exact maths: fractions that stay fractions, and simplify, expand and factor on expressions.",
@@ -53,13 +54,13 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.14 →",
+      "v": "0.2.15 →",
       "title": "Engineering modules",
       "when": "Next",
       "items": [
-        "Process and heat transfer",
         "Electrical",
-        "Mechanical and structural, HVAC"
+        "Mechanical and structural",
+        "HVAC"
       ]
     },
     {

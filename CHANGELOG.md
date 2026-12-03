@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.14 — 2026-12-03
+
+Process and heat transfer: heat exchangers by LMTD and ε-NTU, convection correlations, and the error function.
+
+**Heat exchangers**
+- lmtd(ΔT₁, ΔT₂) is the log-mean temperature difference of the two end differences; lmtd_F(T₁, T₂, t₁, t₂) the correction factor for one shell pass and an even number of tube passes. Streams that cross, and temperatures one shell pass cannot reach, are refused with the reason.
+- eff_counter, eff_parallel, eff_shell (one shell pass) and eff_cross (both fluids unmixed) give the effectiveness from NTU and Cr; ntu_counter and ntu_shell give the NTU needed for an effectiveness.
+
+**Convection**
+- nu_gnielinski and nu_dittus for flow in tubes, nu_cyl (Churchill–Bernstein) for a cylinder in crossflow, nu_vplate and nu_hcyl (Churchill–Chu) for natural convection. Values outside the range a correlation was fitted to are refused, with the range named.
+
+**Transient conduction**
+- erf(x) and erfc(x), to full precision: the temperature in a semi-infinite solid after its surface changes.
+
+**Calc pack 34: double-pipe heat exchanger**
+- Water heated by water in counterflow, rated by ε-NTU: both film coefficients by Gnielinski from IAPWS properties, the overall coefficient through the wall and fouling, the duty and outlet temperatures, and the same duty by the LMTD method.
+
+**Window**
+- Engineering › Heat keys, a help card and ε-NTU in the glossary.
+
+**Checks**
+- Every function against Python on its own (the textbook formulas written again; scipy for erf and erfc; the LMTD correction factor also found through ε-NTU; Churchill–Bernstein against the textbook's worked example); the pack against Python with water by the iapws package. 113 engine tests, with the new functions in the grammar fuzz, and 126 UI tests.
+
 ## 0.2.13 — 2026-11-28
 
 Pumps and fluids: pipe flow, pump specific speeds, orifice plates and pressure waves, with units.

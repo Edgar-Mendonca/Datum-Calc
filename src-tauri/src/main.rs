@@ -538,7 +538,7 @@ struct Lists { units: Vec<(&'static str, &'static str, &'static str, String)>, c
 
 #[tauri::command]
 fn lists() -> Lists {
-    Lists { units: datum_core::units::list(), constants: eval::CONSTANTS.to_vec(), functions: eval::FUNCTIONS.iter().chain(eval::FLUID_FUNCTIONS.iter()).chain(datum_core::dynsys::FUNCTIONS.iter()).chain(datum_core::signal::FUNCTIONS.iter()).chain(datum_core::pipeflow::FUNCTIONS.iter()).copied().collect() }
+    Lists { units: datum_core::units::list(), constants: eval::CONSTANTS.to_vec(), functions: eval::FUNCTIONS.iter().chain(eval::FLUID_FUNCTIONS.iter()).chain(datum_core::dynsys::FUNCTIONS.iter()).chain(datum_core::signal::FUNCTIONS.iter()).chain(datum_core::pipeflow::FUNCTIONS.iter()).chain(datum_core::heat::FUNCTIONS.iter()).copied().collect() }
 }
 
 #[tauri::command]

@@ -1,0 +1,501 @@
+{
+  "format": 1,
+  "name": "Double-pipe heat exchanger",
+  "title": {
+    "project": "",
+    "number": "PACK-34",
+    "title": "Double-pipe heat exchanger",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Double-pipe heat exchanger: rating by ε-NTU",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "Cold water in the inner tube is heated by hot water flowing the other way in the annulus. The sheet works out each side's film coefficient by the Gnielinski correlation from IAPWS water properties, the overall coefficient through the wall and fouling, then the effectiveness and the duty by ε-NTU for counterflow, and the outlet temperatures; the LMTD method on the same numbers must give the same duty. Properties are taken at each stream's mean temperature: adjust T_cm and T_hm to the results if they move.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Geometry",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "D_i = 22 mm  # inner tube, bore",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "D_o = 25 mm  # inner tube, outside",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "D_a = 40 mm  # outer pipe, bore",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "L = 6 m  # length",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "k_w = 380 W/(m*K)  # tube wall (copper)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "R_f = 0.0002 m^2*K/W  # fouling, both sides, on the outside area",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "text",
+      "text": "Streams",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "math",
+      "text": "m_c = 0.3 kg/s  # cold water, in the tube",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "T_ci = 15 °C",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "m_h = 0.4 kg/s  # hot water, in the annulus",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "T_hi = 80 °C",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "math",
+      "text": "p = 3 bar",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "T_cm = 26 °C  # cold stream's mean temperature, for its properties",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "T_hm = 72 °C  # hot stream's mean temperature",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "T_target = 35 °C  # cold water needed at the outlet",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "math",
+      "text": "v_max = 2 m/s  # highest velocity in the tube (erosion, noise)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "text",
+      "text": "Water properties",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "ρ_c = water_rho(T_cm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "μ_c = water_mu(T_cm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "k_c = water_k(T_cm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "math",
+      "text": "cp_c = water_cp(T_cm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "Pr_c = water_Pr(T_cm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "math",
+      "text": "μ_h = water_mu(T_hm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "math",
+      "text": "k_h = water_k(T_hm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "math",
+      "text": "cp_h = water_cp(T_hm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "math",
+      "text": "Pr_h = water_Pr(T_hm, p)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "text",
+      "text": "Film coefficients",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "math",
+      "text": "v_c = m_c/(ρ_c*pi*D_i^2/4)  # velocity in the tube",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "math",
+      "text": "Re_c = ρ_c*v_c*D_i/μ_c",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "math",
+      "text": "h_c = nu_gnielinski(Re_c, Pr_c)*k_c/D_i  # tube side",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 34,
+      "kind": "math",
+      "text": "D_hy = D_a - D_o  # hydraulic diameter of the annulus",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 35,
+      "kind": "math",
+      "text": "A_an = pi*(D_a^2 - D_o^2)/4  # annulus flow area",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 36,
+      "kind": "math",
+      "text": "Re_h = m_h*D_hy/(A_an*μ_h)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 37,
+      "kind": "math",
+      "text": "h_h = nu_gnielinski(Re_h, Pr_h)*k_h/D_hy  # annulus side",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 38,
+      "kind": "text",
+      "text": "Overall coefficient and duty",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "math",
+      "text": "U = 1/(D_o/(D_i*h_c) + D_o*ln(D_o/D_i)/(2*k_w) + 1/h_h + R_f)  # on the outside area",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 40,
+      "kind": "math",
+      "text": "A = pi*D_o*L",
+      "unit": "m^2",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 41,
+      "kind": "math",
+      "text": "C_c = m_c*cp_c",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 42,
+      "kind": "math",
+      "text": "C_h = m_h*cp_h",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 43,
+      "kind": "math",
+      "text": "C_min = min(C_c, C_h)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 44,
+      "kind": "math",
+      "text": "C_r = C_min/max(C_c, C_h)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 45,
+      "kind": "math",
+      "text": "NTU = U*A/C_min",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 46,
+      "kind": "math",
+      "text": "ε = eff_counter(NTU, C_r)  # counterflow",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 47,
+      "kind": "math",
+      "text": "Q = ε*C_min*(T_hi - T_ci)  # duty",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 48,
+      "kind": "math",
+      "text": "T_co = T_ci + Q/C_c  # cold outlet",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 49,
+      "kind": "math",
+      "text": "T_ho = T_hi - Q/C_h  # hot outlet",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 50,
+      "kind": "text",
+      "text": "The same by LMTD",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 51,
+      "kind": "math",
+      "text": "ΔT_lm = lmtd(T_hi - T_co, T_ho - T_ci)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 52,
+      "kind": "math",
+      "text": "Q_lm = U*A*ΔT_lm  # equal to Q",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 53,
+      "kind": "check",
+      "text": "check T_co >= T_target",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 54,
+      "kind": "check",
+      "text": "check v_c <= v_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 55,
+      "kind": "check",
+      "text": "check Re_c >= 10000",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 56,
+      "kind": "plot",
+      "text": "plot T_ci + eff_counter(U*pi*D_o*x/C_min, C_r)*C_min*(T_hi - T_ci)/C_c for x in 1 m .. 15 m",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 57,
+      "kind": "text",
+      "text": "Ref: T. L. Bergman, A. S. Lavine, F. P. Incropera, D. P. DeWitt, Fundamentals of Heat and Mass Transfer, 7th ed., §8.5 (Gnielinski correlation), §8.7 (annuli), §11.2–11.4 (overall coefficient, LMTD and ε-NTU methods, Table 11.3).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 58,
+      "kind": "text",
+      "text": "Ref: IAPWS-IF97 and IAPWS 2008/2011 for the properties of water.",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 59,
+  "ui": {
+    "pack": {
+      "id": "double-pipe",
+      "field": "Process",
+      "desc": "A water-to-water double-pipe exchanger rated by ε-NTU: film coefficients by Gnielinski from IAPWS properties, the overall coefficient, duty and outlet temperatures, checked by the LMTD method."
+    }
+  }
+}

@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 33);
+        assert_eq!(cards.len(), 34);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -768,6 +768,22 @@ mod packs {
         assert!(close(v(&e, "Re_D"), 161_052.110_620_474_18, 1e-8) && close(v(&e, "C"), 0.608_842_527_535_591_4, 1e-9));
         assert!(close(v(&e, "q_h"), v(&e, "q_m"), 1e-12) && close(v(&e, "Δp_loss"), 16_054.777_302_108_922, 1e-8));
         assert!(close(v(&e, "Δp_pipe"), 2_306.501_124_562_633_3, 1e-8));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn double_pipe() {
+        // Python on its own (iapws water at 26 °C and 72 °C, 3 bar; Gnielinski, resistances and ε-NTU written again):
+        // Re 19 954.738 and 19 947.531, h 3 844.0956 and 4 230.2848 W/(m²·K), U 1 358.3109 W/(m²·K), NTU 0.51033003,
+        // ε 0.35254968, Q 28 742.389 W, outlets 37.915729 °C and 62.846418 °C; the LMTD 44.903744 K gives the same Q.
+        let (o, e) = run("double-pipe");
+        assert!(close(v(&e, "Re_c"), 19_954.738_215_139_61, 1e-8) && close(v(&e, "Re_h"), 19_947.530_613_520_01, 1e-8));
+        assert!(close(v(&e, "h_c"), 3_844.095_603_738_563, 1e-8) && close(v(&e, "h_h"), 4_230.284_825_165_917, 1e-8));
+        assert!(close(v(&e, "U"), 1_358.310_881_476_177_9, 1e-8) && close(v(&e, "NTU"), 0.510_330_029_693_407_9, 1e-8));
+        assert!(close(v(&e, "ε"), 0.352_549_676_117_455_75, 1e-8) && close(v(&e, "Q"), 28_742.389_057_952_554, 1e-8));
+        assert!(close(v(&e, "T_co") - 273.15, 37.915_728_947_634_626, 1e-8) && close(v(&e, "T_ho") - 273.15, 62.846_418_128_753_875, 1e-8));
+        assert!(close(v(&e, "ΔT_lm"), 44.903_743_880_017_71, 1e-8) && close(v(&e, "Q_lm"), v(&e, "Q"), 1e-12));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
     }
@@ -1994,6 +2010,38 @@ fn pumps_and_fluids_review() {
     assert!(errs.len() == 2 && errs.iter().all(|e| e.contains("not a ratio of specific heats")), "{errs:?}");
     let tex = &o.regions[4].latex;
     assert!(tex.contains("\\operatorname{pipe\\_q}"), "{tex}");
+}
+
+#[test]
+fn heat_transfer() {
+    // Python on its own (Incropera's formulas written again): at NTU 1, Cr 0.5 the effectiveness is 0.56473340 counter,
+    // 0.51791323 parallel, 0.53993956 one shell pass, 0.54476371 crossflow unmixed; the inverses give NTU 1 back.
+    // lmtd(60 K, 20 K) = 36.409569 K. F for a shell 150 → 90 °C, tubes 30 → 70 °C is 0.91048060, the same found
+    // from ε-NTU (NTU_counter/NTU_shell at the same ε). Dittus–Boelter at Re 5e4, Pr 5: 251.47328 heated, 214.08924
+    // cooled; Gnielinski 285.17328; Churchill–Bernstein at Re 6071, Pr 0.7, 40.637086 (Incropera's Example 7.4: 40.6);
+    // Churchill–Chu, a vertical plate at Ra 1e9, 122.61506, a horizontal cylinder at Ra 1e6, 14.510191.
+    let o = run(&[
+        "a1 = eff_counter(1, 0.5)", "a2 = eff_parallel(1, 0.5)", "a3 = eff_shell(1, 0.5)", "a4 = eff_cross(1, 0.5)",
+        "a5 = ntu_counter(a1, 0.5)", "a6 = ntu_shell(a3, 0.5)", "a7 = ntu_counter(0.9, 1)",
+        "b1 = lmtd(60 K, 20 K)", "b2 = lmtd_F(150 °C, 90 °C, 30 °C, 70 °C)", "b3 = lmtd_F(100 °C, 100 °C, 20 °C, 60 °C)",
+        "c1 = nu_dittus(5e4, 5)", "c2 = nu_dittus(5e4, 5, 0.3)", "c3 = nu_gnielinski(5e4, 5)", "c4 = nu_cyl(6071, 0.7)",
+        "c5 = nu_vplate(1e9, 0.7)", "c6 = nu_hcyl(1e6, 0.7)", "d1 = erf(0.5)", "d2 = erfc(3)", "d3 = eff_counter([0.5, 1, 2], 0.5)",
+        "ntu_shell(0.9, 1)", "lmtd(20 K, -5 K)", "lmtd_F(150 °C, 90 °C, 30 °C, 140 °C)", "nu_dittus(5000, 5)", "eff_counter(1, 1.5)",
+        "lmtd(150 °C, 90 °C)", "nu_gnielinski(1e4, 1 m)", "nu_dittus(1e5, 5, 0.5)", "nu_vplate(1e13, 0.7)", "eff_counter(-1, 0.5)",
+    ]);
+    let x = |n: &str| o.regions.iter().find(|r| r.name == n).and_then(|r| r.value.replace(' ', "").parse::<f64>().ok()).unwrap_or(f64::NAN);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    for (n, want) in [("a1", 0.5647), ("a2", 0.5179), ("a3", 0.5399), ("a4", 0.5448), ("a5", 1.0), ("a6", 1.0), ("a7", 9.0), ("b2", 0.9105), ("b3", 1.0),
+        ("c1", 251.5), ("c2", 214.1), ("c3", 285.2), ("c4", 40.64), ("c5", 122.6), ("c6", 14.51), ("d1", 0.5205)] {
+        assert!((x(n) - want).abs() <= 1e-4 * want.abs().max(1.0), "{n}: {} ≠ {want}", res(n));
+    }
+    assert_eq!((res("b1"), res("d2"), res("d3")), ("36.41 K".into(), "22.09×10⁻⁶".into(), "[0.3623, 0.5647, 0.7746]".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["cannot be reached at Cr = 1", "same side of zero", "use more shells", "range of the Dittus–Boelter", "from 0 to 1, not 1.5",
+        "subtract the temperatures first", "a plain number", "0.4 (fluid heated) or 0.3", "range of the Churchill–Chu", "NTU is 0 or more"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 10, "{errs:?}");
 }
 
 #[test]

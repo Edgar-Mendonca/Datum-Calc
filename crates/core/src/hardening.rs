@@ -179,8 +179,11 @@ fn random_expr(r: &mut Rng, depth: u32) -> String {
     const FLOWS: [&str; 12] = ["fdarcy(b*1e5, 0.001)", "pipe_dp(v*1 m^3/s, 0.1 m, 100 m, 0 m, 1000 kg/m^3, 1e-300 Pa*s)", "pipe_q(1e300 Pa, 1 m, 1e-300 m, 0.1 mm, 1 kg/m^3, 1 Pa*s)",
         "fhead(a*1 m^2/s, a, a, 0 m, 1e-6 m^2/s)", "ns(1 m^3/s, a, 1450 rpm)", "nss(v*1 m^3/s, 1 m, 50 Hz)", "orifice_C(b/5, 1e9, 1 m)", "orifice_eps(0.5, 1 Pa, 1e-300 Pa, 1.4)",
         "orifice_m(60 mm, 100 mm, v*1 kPa, 1000 kg/m^3, 0.001 Pa*s)", "orifice_m(a, a, 1 Pa, 1 kg/m^3, 1 Pa*s, 1 Pa, 0)", "wavespeed(2 GPa, 1000 kg/m^3, a, 1e-300 m, 200 GPa)", "fdarcy(1e300, 0.49)"];
+    // Process and heat transfer (0.2.14): exchangers and correlations at and beyond their ranges.
+    const HEAT: [&str; 12] = ["eff_counter(b, 1)", "eff_shell(v, 0.5)", "eff_cross(1e300, 1e-300)", "ntu_counter(0.999999, 1)", "ntu_shell(v/4, 1)", "lmtd(a/(1 m)*1 K, 1 K)",
+        "lmtd_F(150 °C, 90 °C, 30 °C, v*1 K)", "nu_dittus(1e300, 5)", "nu_gnielinski(b*1e4, 0.7)", "nu_cyl(1e-300, 1e300)", "nu_hcyl(v, 0.7)", "erfc(b*1e10)"];
     if depth == 0 || r.below(4) == 0 {
-        return match r.below(10) { 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
+        return match r.below(11) { 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
     }
     match r.below(4) {
         0 | 1 => format!("{} {} {}", random_expr(r, depth - 1), ["+", "-", "*", "/", "^", "<=", ">"][r.below(7)], random_expr(r, depth - 1)),
