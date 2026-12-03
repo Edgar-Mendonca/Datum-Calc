@@ -792,14 +792,16 @@ mod packs {
     fn short_circuit() {
         // Python on its own (IEC 60909 written again): Z_Q 0.704 mΩ, X_Q 0.70050618 mΩ, R_T 1.68 mΩ, X_T 9.4518570 mΩ,
         // K_T 0.96335442, R_L 1.0775862 mΩ; Z_k = 2.7660722 + 11.005994j mΩ; I_k 21 367.774 A, κ 1.4810839, i_p 44 756.277 A;
-        // the least cross-section per cable for 0.2 s 33.412444 mm².
+        // a fault at the start of one cable: I_kT 24 369.824 A, κ 1.6046334, m 0.099377325, I_th 25 552.052 A, needing
+        // 79.910666 mm² for 0.2 s.
         let (o, e) = run("short-circuit");
         assert!(close(v(&e, "X_Q"), 0.000_700_506_181_907_832_5, 1e-10) && close(v(&e, "X_T"), 0.009_451_856_960_407_304, 1e-10));
         assert!(close(v(&e, "K_T"), 0.963_354_419_348_047_4, 1e-10) && close(v(&e, "R_L"), 0.001_077_586_206_896_551_7, 1e-10));
         let z = e.vars.get("Z_k").unwrap();
         assert!(close(z.v[0], 0.002_766_072_249_592_054_6, 1e-10) && close(z.im[0], 0.011_005_994_355_761_81, 1e-10));
         assert!(close(v(&e, "I_k"), 21_367.773_940_025_03, 1e-10) && close(v(&e, "i_p"), 44_756.276_686_541, 1e-10));
-        assert!(close(v(&e, "A_min"), 33.412_444_096_324_81e-6, 1e-10));
+        assert!(close(v(&e, "I_kT"), 24_369.824_394_286_705, 1e-10) && close(v(&e, "m_dc"), 0.099_377_324_545_512_07, 1e-9));
+        assert!(close(v(&e, "I_th"), 25_552.052_274_065_11, 1e-10) && close(v(&e, "A_min"), 79.910_665_523_689_06e-6, 1e-10));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
     }
 
@@ -2112,6 +2114,26 @@ fn electrical() {
         assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
     }
     assert_eq!(errs.len(), 8, "{errs:?}");
+}
+
+#[test]
+fn electrical_review() {
+    // From the 0.2.15 review: phasors near the largest number do not overflow to zeros; results too large are refused;
+    // negative voltages, currents and lengths are refused; pf 0 is a purely reactive load and a negative pf a leading
+    // one (sin φ below zero): 100 A over 100 m of 0.1 + j0.08 mΩ/m at pf 0 drops √3·100·100·0.08e-3 = 1.3856406 V,
+    // at pf −0.8 √3·100·100·(0.1e-3·0.8 − 0.08e-3·0.6) = 0.55425626 V.
+    let o = run(&[
+        "a = symcomp(1e308 V, 1e308 V, 1e308 V)", "isc3(1e308 V, 1e-300 Ω)", "isc3(-400 V, 1 Ω)", "ipeak(-1 kA, (1 + 1j) Ω)", "r_cu(-5 m, 2.5 mm^2, 20 °C)",
+        "vdrop3(-100 A, 1 m, 1 mΩ/m, 0 mΩ/m, 0.9)", "b = vdrop3(100 A, 100 m, 0.1 mΩ/m, 0.08 mΩ/m, 0)", "c = vdrop3(100 A, 100 m, 0.1 mΩ/m, 0.08 mΩ/m, -0.8)",
+        "vdrop3(100 A, 100 m, 0.1 mΩ/m, 0.08 mΩ/m, 1.2)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a"), res("b"), res("c")), ("[100×10³⁰³, 0, 0] kV".into(), "1.386 V".into(), "554.3 mV".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["too large to give", "above zero", "Ik is 0 or more", "L must be above zero", "I is 0 or more", "from −1 (leading) to 1"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 6, "{errs:?}");
 }
 
 #[test]

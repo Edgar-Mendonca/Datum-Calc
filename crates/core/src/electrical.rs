@@ -1,4 +1,5 @@
-//! Electrical (0.2.15): conductor resistance at temperature, voltage drop, power-factor correction, short-circuit
+//! Electrical (0.2.15): conductor resistance at temperature (the resistivities of IEC 60028 and IEC 60889; IEC 60228's
+//! tabulated maxima per size are a little higher), voltage drop, power-factor correction, short-circuit
 //! currents by IEC 60909 (initial symmetrical current, peak current, transformer impedance), the adiabatic minimum
 //! cross-section, symmetrical components, line inductance and capacitance, and synchronous speed. Values carry their
 //! units; impedances may be complex (R + jX); the real-valued functions work element by element over vectors.
@@ -28,15 +29,15 @@ const EPS0: f64 = 8.854_187_818_8e-12;
 
 /// The functions of this module: name, arguments, what it does (for help and the window's menus).
 pub const FUNCTIONS: [(&str, &str); 14] = [
-    ("r_cu(L, A, T)", "DC resistance of a copper conductor of length L and cross-section A at temperature T (IEC 60228: 1/58 Ω·mm²/m at 20 °C, α 0.00393/K)"),
-    ("r_al(L, A, T)", "DC resistance of an aluminium conductor (IEC 60228: 0.028264 Ω·mm²/m at 20 °C, α 0.00403/K)"),
+    ("r_cu(L, A, T)", "DC resistance of a copper conductor of length L and cross-section A at temperature T (annealed copper, IEC 60028: 1/58 Ω·mm²/m at 20 °C, α 0.00393/K)"),
+    ("r_al(L, A, T)", "DC resistance of an aluminium conductor (IEC 60889: 0.028264 Ω·mm²/m at 20 °C, α 0.00403/K)"),
     ("vdrop3(I, L, R', X', pf)", "voltage drop, line to line, of a three-phase circuit: √3·I·L·(R'cos φ + X'sin φ), R' and X' per length"),
     ("vdrop1(I, L, R', X', pf)", "voltage drop of a single-phase circuit, out and back: 2·I·L·(R'cos φ + X'sin φ)"),
     ("q_pfc(P, pf₁, pf₂)", "reactive power of capacitors to raise the power factor of a load P from pf₁ to pf₂"),
     ("z_tr(U, S, uk)", "impedance of a transformer from its short-circuit voltage uk (a fraction or %), on the side of voltage U"),
     ("isc3(U, Z)", "initial symmetrical short-circuit current of a three-phase fault, IEC 60909: c·U/(√3·|Z|) with c = 1.1; isc3(U, Z, c) with another c"),
     ("ipeak(Ik, Z)", "peak short-circuit current, IEC 60909: κ·√2·Ik with κ = 1.02 + 0.98·e^(−3R/X) of the impedance Z = R + jX"),
-    ("s_min(I, t, k)", "least cross-section to carry a fault current I for t seconds (adiabatic): √(I²t)/k, k in A·√s/mm² (115 for copper with PVC, 143 with XLPE)"),
+    ("s_min(I, t, k)", "least cross-section to carry a fault current I for t seconds (adiabatic): √(I²t)/k, k a plain number, the tabulated value in A·√s/mm² (115 for copper with PVC, 143 with XLPE)"),
     ("symcomp(Va, Vb, Vc)", "symmetrical components [zero, positive, negative] of three phasors (Fortescue)"),
     ("phases(V0, V1, V2)", "the three phasors [a, b, c] from their symmetrical components"),
     ("l_line(D, r)", "inductance per length of a transposed three-phase line: conductor spacing D (geometric mean), radius r"),
@@ -85,11 +86,13 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             let p: Vec<C> = a.iter().map(|v| phasor(v, f, at)).collect::<R<_>>()?;
             if !units::same(&a[0].dim, &a[1].dim) || !units::same(&a[0].dim, &a[2].dim) { return fail(format!("{f}: the three phasors need the same units."), at); }
             let r = if f == "symcomp" {
-                let s = |x: C, y: C, z: C| { let t = cadd(cadd(x, y), z); (t.0 / 3.0, t.1 / 3.0) };
+                // Each divided by 3 before adding, so phasors near the largest number do not overflow.
+                let s = |x: C, y: C, z: C| { let t = |c: C| (c.0 / 3.0, c.1 / 3.0); cadd(cadd(t(x), t(y)), t(z)) };
                 [s(p[0], p[1], p[2]), s(p[0], cmul(a120, p[1]), cmul(a240, p[2])), s(p[0], cmul(a240, p[1]), cmul(a120, p[2]))]
             } else {
                 [cadd(cadd(p[0], p[1]), p[2]), cadd(cadd(p[0], cmul(a240, p[1])), cmul(a120, p[2])), cadd(cadd(p[0], cmul(a120, p[1])), cmul(a240, p[2]))]
             };
+            if r.iter().any(|z| !z.0.is_finite() || !z.1.is_finite()) { return fail(format!("{f}: the result is too large to give."), at); }
             return Ok(three(r, a[0].dim));
         }
         // Short circuit: an impedance that may be complex.
@@ -108,12 +111,18 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 };
                 let m = r.hypot(x);
                 if m.is_nan() || m <= 0.0 { return fail("isc3: the impedance to the fault must be above zero.", at); }
-                return Ok(Val::num(c * u.x() / (3f64.sqrt() * m), AMP));
+                if u.x().is_nan() || u.x() <= 0.0 { return fail("isc3: U is the nominal voltage, above zero.", at); }
+                let ik = c * u.x() / (3f64.sqrt() * m);
+                if !ik.is_finite() { return fail("isc3: the result is too large to give.", at); }
+                return Ok(Val::num(ik, AMP));
             }
             if !units::same(&u.dim, &AMP) || u.cx() { return fail("ipeak: Ik is the initial symmetrical short-circuit current, such as 25 kA.", at); }
             if x.is_nan() || x <= 0.0 || r < 0.0 { return fail("ipeak: Z = R + jX needs a reactance X above zero and R of 0 or more: κ comes from R/X.", at); }
+            if u.x().is_nan() || u.x() < 0.0 { return fail("ipeak: Ik is 0 or more.", at); }
             let kappa = 1.02 + 0.98 * (-3.0 * r / x).exp();
-            return Ok(Val::num(kappa * 2f64.sqrt() * u.x(), AMP));
+            let ip = kappa * 2f64.sqrt() * u.x();
+            if !ip.is_finite() { return fail("ipeak: the result is too large to give.", at); }
+            return Ok(Val::num(ip, AMP));
         }
         _ => {}
     }
@@ -152,12 +161,15 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 let (rho, alpha) = if f == "r_cu" { (1.0 / 58.0 * 1e-6, 0.003_93) } else { (0.028_264e-6, 0.004_03) };
                 let t = x(2, k) - 293.15;
                 if !(-200.0..=400.0).contains(&t) { return fail(format!("{f}: T must be between −180 °C and 420 °C for a conductor."), at); }
-                rho * (1.0 + alpha * t) * x(0, k).abs() / pos(1)?
+                rho * (1.0 + alpha * t) * pos(0)? / pos(1)?
             }
             "vdrop3" | "vdrop1" => {
-                let p = pf(4)?;
+                // pf from 0 to 1 for a lagging load; a negative pf is a leading one (sin φ below zero).
+                let p = x(4, k);
+                if !(-1.0..=1.0).contains(&p) { return fail(format!("{f}: pf is from −1 (leading) to 1, not {p}."), at); }
+                for (j, name) in names.iter().enumerate().take(3) { if x(j, k).is_nan() || x(j, k) < 0.0 { return fail(format!("{f}: {name} is 0 or more."), at); } }
                 let k3 = if f == "vdrop3" { 3f64.sqrt() } else { 2.0 };
-                k3 * x(0, k) * x(1, k) * (x(2, k) * p + x(3, k) * (1.0 - p * p).sqrt())
+                k3 * x(0, k) * x(1, k) * (x(2, k) * p.abs() + x(3, k) * (1.0 - p * p).sqrt() * p.signum())
             }
             "q_pfc" => {
                 let (p1, p2) = (pf(1)?, pf(2)?);

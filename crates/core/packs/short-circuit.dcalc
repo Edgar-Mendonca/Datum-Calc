@@ -188,13 +188,21 @@
     {
       "id": 21,
       "kind": "math",
-      "text": "k_c = 143  # A·√s/mm², copper with XLPE insulation",
+      "text": "f = 50 Hz",
       "unit": "",
       "style": "input",
       "data": null
     },
     {
       "id": 22,
+      "kind": "math",
+      "text": "k_c = 143  # A·√s/mm², copper with XLPE insulation",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 23,
       "kind": "text",
       "text": "Impedances referred to 400 V",
       "unit": "",
@@ -202,7 +210,7 @@
       "data": null
     },
     {
-      "id": 23,
+      "id": 24,
       "kind": "math",
       "text": "Z_Q = c_Q*U_nQ^2/S_kQ*(U_rLV/U_rHV)^2  # network",
       "unit": "",
@@ -210,7 +218,7 @@
       "data": null
     },
     {
-      "id": 24,
+      "id": 25,
       "kind": "math",
       "text": "X_Q = Z_Q/sqrt(1 + 0.1^2)  # with R_Q/X_Q = 0.1",
       "unit": "",
@@ -218,7 +226,7 @@
       "data": null
     },
     {
-      "id": 25,
+      "id": 26,
       "kind": "math",
       "text": "R_Q = 0.1*X_Q",
       "unit": "",
@@ -226,7 +234,7 @@
       "data": null
     },
     {
-      "id": 26,
+      "id": 27,
       "kind": "math",
       "text": "Z_T = z_tr(U_rLV, S_rT, u_kr)  # transformer",
       "unit": "",
@@ -234,7 +242,7 @@
       "data": null
     },
     {
-      "id": 27,
+      "id": 28,
       "kind": "math",
       "text": "R_T = P_krT*U_rLV^2/S_rT^2",
       "unit": "",
@@ -242,7 +250,7 @@
       "data": null
     },
     {
-      "id": 28,
+      "id": 29,
       "kind": "math",
       "text": "X_T = sqrt(Z_T^2 - R_T^2)",
       "unit": "",
@@ -250,7 +258,7 @@
       "data": null
     },
     {
-      "id": 29,
+      "id": 30,
       "kind": "math",
       "text": "x_T = X_T/(U_rLV^2/S_rT)  # relative reactance",
       "unit": "",
@@ -258,7 +266,7 @@
       "data": null
     },
     {
-      "id": 30,
+      "id": 31,
       "kind": "math",
       "text": "K_T = 0.95*c_max/(1 + 0.6*x_T)  # correction factor for a network transformer",
       "unit": "",
@@ -266,7 +274,7 @@
       "data": null
     },
     {
-      "id": 31,
+      "id": 32,
       "kind": "math",
       "text": "R_L = r_cu(L_c, 2*A_c, 20 °C)  # cables, at 20 °C for the largest current",
       "unit": "",
@@ -274,7 +282,7 @@
       "data": null
     },
     {
-      "id": 32,
+      "id": 33,
       "kind": "math",
       "text": "X_L = X_c'*L_c/2",
       "unit": "",
@@ -282,7 +290,7 @@
       "data": null
     },
     {
-      "id": 33,
+      "id": 34,
       "kind": "math",
       "text": "Z_k = (R_Q + K_T*R_T + R_L) + j*(X_Q + K_T*X_T + X_L)  # to the fault",
       "unit": "",
@@ -290,7 +298,7 @@
       "data": null
     },
     {
-      "id": 34,
+      "id": 35,
       "kind": "text",
       "text": "Short-circuit currents",
       "unit": "",
@@ -298,7 +306,7 @@
       "data": null
     },
     {
-      "id": 35,
+      "id": 36,
       "kind": "math",
       "text": "I_k = isc3(U_n, Z_k, c_max)  # initial symmetrical current",
       "unit": "",
@@ -306,7 +314,7 @@
       "data": null
     },
     {
-      "id": 36,
+      "id": 37,
       "kind": "math",
       "text": "i_p = ipeak(I_k, Z_k)  # peak current",
       "unit": "",
@@ -314,15 +322,71 @@
       "data": null
     },
     {
-      "id": 37,
+      "id": 38,
+      "kind": "text",
+      "text": "Cables",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "text",
+      "text": "A fault at the start of one cable carries nearly all of the current at the transformer's terminals through that cable, more than half the switchboard's. Its heating over t_k counts the decaying DC part too: the thermal equivalent current I_th of IEC 60909 (m from κ, n = 1 far from generators).",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 40,
       "kind": "math",
-      "text": "A_min = s_min(I_k/2, t_k, k_c)  # per cable, adiabatic",
+      "text": "Z_kT = (R_Q + K_T*R_T) + j*(X_Q + K_T*X_T)  # to the transformer's terminals",
       "unit": "",
       "style": "",
       "data": null
     },
     {
-      "id": 38,
+      "id": 41,
+      "kind": "math",
+      "text": "I_kT = isc3(U_n, Z_kT, c_max)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 42,
+      "kind": "math",
+      "text": "κ_T = ipeak(I_kT, Z_kT)/(sqrt(2)*I_kT)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 43,
+      "kind": "math",
+      "text": "m_dc = (exp(4*f*t_k*ln(κ_T - 1)) - 1)/(2*f*t_k*ln(κ_T - 1))  # heat of the DC part",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 44,
+      "kind": "math",
+      "text": "I_th = I_kT*sqrt(m_dc + 1)  # thermal equivalent current",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 45,
+      "kind": "math",
+      "text": "A_min = s_min(I_th, t_k, k_c)  # one cable, adiabatic",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 46,
       "kind": "check",
       "text": "check I_k <= I_cu",
       "unit": "",
@@ -330,7 +394,7 @@
       "data": null
     },
     {
-      "id": 39,
+      "id": 47,
       "kind": "check",
       "text": "check i_p <= I_cm",
       "unit": "",
@@ -338,7 +402,7 @@
       "data": null
     },
     {
-      "id": 40,
+      "id": 48,
       "kind": "check",
       "text": "check A_min <= A_c",
       "unit": "",
@@ -346,23 +410,23 @@
       "data": null
     },
     {
-      "id": 41,
+      "id": 49,
       "kind": "text",
-      "text": "Ref: IEC 60909-0:2016, Short-circuit currents in three-phase a.c. systems, Part 0: Calculation of currents, §4.3 (voltage factor c, Table 1), §6.3 (network feeders, transformers and the correction factor K_T), §8.1 (initial symmetrical current), §9.1 (peak current, κ).",
+      "text": "Ref: IEC 60909-0:2016, Short-circuit currents in three-phase a.c. systems, Part 0: Calculation of currents, §4.3 (voltage factor c, Table 1), §6.3 (network feeders, transformers and the correction factor K_T), §8.1 (initial symmetrical current), §9.1 (peak current, κ), §12 (thermal equivalent short-circuit current).",
       "unit": "",
       "style": "ref",
       "data": null
     },
     {
-      "id": 42,
+      "id": 50,
       "kind": "text",
-      "text": "Ref: IEC 60364-5-54 and IEC 60949 (adiabatic cross-section, k factors); IEC 60228 (conductor resistance).",
+      "text": "Ref: IEC 60364-5-54 and IEC 60949 (adiabatic cross-section, k factors); IEC 60364-4-43 (conductors in parallel: a fault in one of them); IEC 60909-0 §12 (thermal equivalent current); IEC 60028 (resistivity of copper).",
       "unit": "",
       "style": "ref",
       "data": null
     }
   ],
-  "next_id": 43,
+  "next_id": 51,
   "ui": {
     "pack": {
       "id": "short-circuit",

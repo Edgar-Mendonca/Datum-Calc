@@ -5,8 +5,8 @@
 Electrical: cables, short-circuit currents by IEC 60909, power-factor correction and symmetrical components.
 
 **Cables**
-- r_cu(L, A, T) and r_al(L, A, T): a conductor's resistance at its temperature, from the IEC 60228 resistivities.
-- vdrop3 and vdrop1: the voltage drop of a three-phase or single-phase circuit from its current, length, resistance and reactance per length, and power factor.
+- r_cu(L, A, T) and r_al(L, A, T): a conductor's resistance at its temperature, from the resistivities of IEC 60028 and IEC 60889.
+- vdrop3 and vdrop1: the voltage drop of a three-phase or single-phase circuit from its current, length, resistance and reactance per length, and power factor (negative for a leading load).
 - s_min(I, t, k): the least cross-section to carry a fault current for its duration (adiabatic, with the tabulated k).
 
 **Short circuit (IEC 60909)**
@@ -18,13 +18,13 @@ Electrical: cables, short-circuit currents by IEC 60909, power-factor correction
 - l_line(D, r) and c_line(D, r): a transposed line's inductance and capacitance per length; n_sync(f, p): synchronous speed.
 
 **Calc pack 35: short circuit at a switchboard**
-- The largest three-phase fault current at a low-voltage switchboard fed from 11 kV through a 1000 kVA transformer and 30 m of cable, by IEC 60909 with the transformer's correction factor: 21.37 kA initial, 44.76 kA peak, with the breaker's breaking and making capacity and the cables' cross-section checked.
+- The largest three-phase fault current at a low-voltage switchboard fed from 11 kV through a 1000 kVA transformer and 30 m of cable, by IEC 60909 with the transformer's correction factor: 21.37 kA initial, 44.76 kA peak, with the breaker's breaking and making capacity checked, and the cables' cross-section against a fault at the start of one cable, by its thermal equivalent current.
 
 **Window**
 - Engineering › Electrical keys, a help card and symmetrical components in the glossary.
 
 **Checks**
-- Every function against Python on its own (the formulas written again; IEC 60909 for the pack). 116 engine tests, with the new functions in the grammar fuzz, and 127 UI tests.
+- Every function against Python on its own (the formulas written again; IEC 60909 for the pack); an independent review checked them against the standards and found overflow, negative and leading-load cases, all fixed. 117 engine tests, with the new functions in the grammar fuzz, and 127 UI tests.
 
 ## 0.2.14 — 2026-12-03
 
