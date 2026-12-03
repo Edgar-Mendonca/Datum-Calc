@@ -116,7 +116,7 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             let t = x(j, k);
             if (173.15..=473.15).contains(&t) { Ok(t) } else { fail(format!("{f}: the temperature is from −100 °C to 200 °C."), at) }
         };
-        let hum = |j: usize| -> R<f64> { let w = x(j, k); if (0.0..=10.0).contains(&w) { Ok(w) } else { fail(format!("{f}: W is a humidity ratio, kg of water per kg of dry air, 0 or more (0.0093 is 9.3 g/kg)."), at) } };
+        let hum = |j: usize| -> R<f64> { let w = x(j, k); if w >= 0.0 && w.is_finite() { Ok(w) } else { fail(format!("{f}: W is a humidity ratio, kg of water per kg of dry air, 0 or more (0.0093 is 9.3 g/kg)."), at) } };
         let y = match f {
             "psy_pws" => pws(temp(0)?).map_or_else(|| fail("psy_pws: the temperature is from −100 °C to 200 °C.", at), Ok)?,
             "psy_w" => {
@@ -129,7 +129,9 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             "psy_rh" => {
                 let (t, w) = (temp(0)?, hum(1)?);
                 let pw = p * w / (EPS + w);
-                pw / pws(t).unwrap_or(f64::NAN)
+                let rh = pw / pws(t).unwrap_or(f64::NAN);
+                if rh > 1.0 + 1e-9 { return fail(format!("psy_rh: W = {w} is above saturation at this temperature: the air would be fog (RH {:.0} %).", rh * 100.0), at); }
+                rh
             }
             "psy_dew" => {
                 let w = hum(0)?;
@@ -138,17 +140,23 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 // pws rises with T: bisect for pws(T) = pw.
                 let (mut lo, mut hi) = (173.15, 473.15);
                 if pw < pws(lo).unwrap_or(0.0) || pw > pws(hi).unwrap_or(f64::INFINITY) { return fail("psy_dew: the dew point is outside −100 °C to 200 °C.", at); }
-                for _ in 0..200 { let m = (lo + hi) / 2.0; if pws(m).unwrap_or(f64::NAN) < pw { lo = m; } else { hi = m; } }
+                for _ in 0..80 { let m = (lo + hi) / 2.0; if m == lo || m == hi { break; } else if pws(m).unwrap_or(f64::NAN) < pw { lo = m; } else { hi = m; } }
                 (lo + hi) / 2.0
             }
             "psy_wb" => {
                 let (t, w) = (temp(0)?, hum(1)?);
-                let wst = ws(t, p).map_or_else(|| fail("psy_wb: at this temperature the vapour pressure reaches the total pressure.", at), Ok)?;
-                if w > wst * (1.0 + 1e-9) { return fail(format!("psy_wb: W = {w} is above saturation at this temperature ({}): the air would be fog.", (wst * 1e6).round() / 1e6), at); }
-                // The humidity ratio from a wet bulb rises with the wet bulb: bisect between −100 °C and the dry bulb.
-                let (mut lo, mut hi) = (173.15, t);
-                for _ in 0..200 {
+                // Air hotter than the boiling point at p holds any W unsaturated; otherwise W above saturation is fog.
+                if let Some(wst) = ws(t, p) {
+                    if w > wst * (1.0 + 1e-9) { return fail(format!("psy_wb: W = {w} is above saturation at this temperature ({}): the air would be fog.", (wst * 1e6).round() / 1e6), at); }
+                }
+                // The humidity ratio from a wet bulb rises with the wet bulb on each branch, but the ice branch (eq. 35)
+                // ends higher at 0 °C than the water branch (eq. 33) starts, so a W between them has a root on each: the
+                // ice root is taken first (the wet bulb freezes), the water branch only when W is above the ice branch.
+                let ice_top = if t > 273.15 { w_from_wb(t, 273.15 - 1e-9, p) } else { None };
+                let (mut lo, mut hi) = match ice_top { Some(top) if w > top => (273.15, t), _ => (173.15, t.min(273.15 - 1e-9)) };
+                for _ in 0..80 {
                     let m = (lo + hi) / 2.0;
+                    if m == lo || m == hi { break; }
                     match w_from_wb(t, m, p) { Some(v) if v < w => lo = m, _ => hi = m }
                 }
                 (lo + hi) / 2.0

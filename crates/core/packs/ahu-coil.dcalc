@@ -292,7 +292,7 @@
     {
       "id": 34,
       "kind": "math",
-      "text": "Q_s = m_a*(1.006 kJ/(kg*K) + 1.86 kJ/(kg*K)*W_c)*(T_m - T_c)  # sensible part",
+      "text": "Q_s = m_a*(1.006 kJ/(kg*K) + 1.86 kJ/(kg*K)*W_c)*(T_m - T_c)  # sensible part, at the leaving W",
       "unit": "",
       "style": "",
       "data": null
@@ -300,7 +300,7 @@
     {
       "id": 35,
       "kind": "math",
-      "text": "SHR = Q_s/Q  # sensible heat ratio",
+      "text": "SHR = Q_s/Q  # sensible heat ratio, of the load net of condensate",
       "unit": "%",
       "style": "",
       "data": null
@@ -356,7 +356,7 @@
     {
       "id": 42,
       "kind": "check",
-      "text": "check W_c <= W_r",
+      "text": "check m_w >= 0 kg/s  # the coil dehumidifies (condensate forms)",
       "unit": "",
       "style": "",
       "data": null
@@ -364,13 +364,21 @@
     {
       "id": 43,
       "kind": "check",
-      "text": "check v_d <= v_max",
+      "text": "check T_dpc <= T_dpr  # supply drier than the room",
       "unit": "",
       "style": "",
       "data": null
     },
     {
       "id": 44,
+      "kind": "check",
+      "text": "check v_d <= v_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 45,
       "kind": "plot",
       "text": "plot psy_w(x, 1) for x in 0 °C .. 35 °C",
       "unit": "",
@@ -378,7 +386,7 @@
       "data": null
     },
     {
-      "id": 45,
+      "id": 46,
       "kind": "text",
       "text": "Ref: ASHRAE Handbook, Fundamentals (2017), ch. 1 Psychrometrics: eqs. 22–23 (humidity ratio), 28 (specific volume), 32 (enthalpy), 33 and 35 (wet bulb), Table 3 (saturation); ch. 21 (equivalent diameter of rectangular ducts, eq. 25).",
       "unit": "",
@@ -386,7 +394,7 @@
       "data": null
     },
     {
-      "id": 46,
+      "id": 47,
       "kind": "text",
       "text": "Ref: IAPWS R7-97(2012) (saturation over water) and IAPWS R14-08(2011) (sublimation over ice).",
       "unit": "",
@@ -394,7 +402,7 @@
       "data": null
     }
   ],
-  "next_id": 47,
+  "next_id": 48,
   "ui": {
     "pack": {
       "id": "ahu-coil",

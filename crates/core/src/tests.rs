@@ -831,8 +831,13 @@ mod packs {
         assert!(close(v(&e, "Q"), 57_203.790_654_783_785, 1e-9) && close(v(&e, "Q_s"), 42_646.574_108_343_49, 1e-9));
         assert!(close(v(&e, "T_dpc") - 273.15, 12.218_452_085_594_89, 1e-8) && close(v(&e, "T_dpr") - 273.15, 12.946_382_287_239_715, 1e-8));
         assert!(close(v(&e, "T_wbo") - 273.15, 23.454_186_385_732_67, 1e-8) && close(v(&e, "D_eq"), 0.839_958_613_755_126_1, 1e-12));
-        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 4 && o.regions.iter().all(|r| r.error.is_none()));
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
+        // Dry outdoor air: the mix is drier than the coil's leaving air, no condensate forms, and the check says so.
+        let mut s = crate::packs::sheet("ahu-coil").unwrap();
+        s.regions.iter_mut().find(|r| r.text.starts_with("RH_o = ")).unwrap().text = "RH_o = 10 %".into();
+        let o = eval::run(&s);
+        assert!(o.regions.iter().any(|r| r.check.as_ref().is_some_and(|c| !c.pass)), "negative condensate must fail");
     }
 
     #[test]
@@ -2233,6 +2238,21 @@ fn hvac() {
         assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
     }
     assert_eq!(errs.len(), 8, "{errs:?}");
+}
+
+#[test]
+fn hvac_review() {
+    // From the 0.2.17 review, against the same relations in Python (and CoolProp): air at 150 °C, W 0.01 has a wet bulb of
+    // 42.342 °C (CoolProp 42.346); near 0 °C the ice root is taken first: at 5 °C, W 0.0018 → −0.2866 °C, 0.0019 → −0.1355 °C
+    // (CoolProp −0.314 and −0.163), 0.0021 (above the ice branch) → 0.5047 °C on water (CoolProp 0.482); RH above
+    // saturation is refused; W far above 10 (near boiling) is accepted.
+    let o = run(&["a = psy_wb(150 °C, 0.01)", "b = psy_wb(5 °C, 0.0018)", "c = psy_wb(5 °C, 0.0019)", "d = psy_wb(5 °C, 0.0021)",
+        "e1 = psy_h(99 °C, psy_w(99 °C, 1))", "psy_rh(20 °C, 0.05)"]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a"), res("b"), res("c"), res("d")), ("42.34 °C".into(), "-0.2866 °C".into(), "-0.1355 °C".into(), "0.5047 °C".into()));
+    assert_eq!(res("e1"), "47\u{2009}150 kJ/kg");
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    assert!(errs.len() == 1 && errs[0].contains("above saturation"), "{errs:?}");
 }
 
 #[test]

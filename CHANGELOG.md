@@ -6,19 +6,19 @@ HVAC: moist air (psychrometrics) with units, and rectangular ducts. This complet
 
 **Moist air**
 - psy_w(T, RH) and psy_rh(T, W): humidity ratio and relative humidity; psy_dew(W) the dew point (the frost point below 0 °C), psy_wb(T, W) the thermodynamic wet bulb; psy_h(T, W), psy_v(T, W) and psy_rho(T, W) the enthalpy, volume and density; psy_t(h, W) the dry bulb from an enthalpy.
-- By the ideal-gas relations of ASHRAE Fundamentals, with the saturation pressure over water (IAPWS-IF97) and over ice (IAPWS 2011), psy_pws(T); every function takes a total pressure other than sea level last.
+- By the ideal-gas relations of ASHRAE Fundamentals, with the saturation pressure over water (IAPWS-IF97) and over ice (IAPWS 2011), psy_pws(T); psy_w, psy_rh, psy_dew, psy_wb, psy_v and psy_rho take a total pressure other than sea level last.
 
 **Ducts**
 - deq_rect(a, b): the round duct with the same friction and flow as a rectangular one.
 
 **Calc pack 37: air-handling unit cooling coil**
-- Outdoor and return air mixed, then cooled and dehumidified: every state's humidity ratio, enthalpy, dew point and wet bulb, the coil's total load (57.2 kW) less the condensate's energy, its sensible heat ratio, and the coil, the dehumidifying and the duct velocity checked.
+- Outdoor and return air mixed, then cooled and dehumidified: every state's humidity ratio, enthalpy, dew point and wet bulb, the coil's total load (57.2 kW) less the condensate's energy, its sensible heat ratio, and the coil, the dehumidifying (condensate forms, supply drier than the room) and the duct velocity checked.
 
 **Window**
 - Engineering › HVAC keys, a help card and the humidity ratio in the glossary; a new HVAC field among the calc packs.
 
 **Checks**
-- Every function against Python on its own (ASHRAE's relations written again with the iapws package's saturation), and against CoolProp's humid air below 0 °C (to 0.003 K on wet bulb and frost point). 122 engine tests, with the new functions in the grammar fuzz, and 129 UI tests.
+- Every function against Python on its own (ASHRAE's relations written again with the iapws package's saturation), and against CoolProp's humid air below 0 °C (to 0.03 K on wet bulb and frost point); an independent review's cases fixed (wet bulb above the boiling point and near 0 °C, relative humidity above saturation, faster bisections, the pack's dehumidifying check). 123 engine tests, with the new functions in the grammar fuzz, and 130 UI tests.
 
 ## 0.2.16 — 2026-12-03
 
