@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.16 — 2026-12-03
+
+Mechanical and structural: stress, fatigue, columns, thick cylinders, bearings and gears.
+
+**Stress and fatigue**
+- vonmises, tresca and principal: the equivalent and principal stresses of plane stress.
+- goodman, gerber and soderberg: fatigue safety factors from the alternating and mean stresses, the endurance limit and the strength.
+
+**Structures and machine parts**
+- buckling(E, I, A, L, K, Sy): a column's critical load, by Euler when slender and Johnson's parabola when short.
+- lame_hoop and lame_radial: the stresses in a thick cylinder under pressure; press_fit: the contact pressure of a press fit.
+- l10_ball and l10_roller: the basic rating life of a rolling bearing in hours.
+- lewis(Wt, F, m, N): the bending stress of a spur gear tooth, with the 20° form factor lewis_Y(N).
+
+**Calc pack 36: shaft fatigue and bearing life**
+- A rotating shaft at a shoulder under reversed bending and steady torque: the endurance limit with its Marin factors, the fatigue safety factor by modified Goodman (2.24), first-cycle yield (5.25), the safety factor against diameter, and the bearing's L10 life (21 290 h).
+
+**Window**
+- Engineering › Mechanical keys, a help card and the modified Goodman line in the glossary.
+
+**Checks**
+- Every function against Python on its own (the formulas written again; the press fit also from the two parts' displacements). 119 engine tests, with the new functions in the grammar fuzz, and 128 UI tests.
+
 ## 0.2.15 — 2026-12-03
 
 Electrical: cables, short-circuit currents by IEC 60909, power-factor correction and symmetrical components.

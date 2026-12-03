@@ -186,8 +186,12 @@ fn random_expr(r: &mut Rng, depth: u32) -> String {
     const ELEC: [&str; 12] = ["r_cu(a, 1e-300 m^2, 20 °C)", "r_al(v*1 m, 240 mm^2, 1e300 K)", "vdrop3(b*1 A, a, 1 mΩ/m, 0 mΩ/m, 0.9)", "q_pfc(1 kW, 1e-300, 1)",
         "z_tr(400 V, 1e-300 VA, 6 %)", "isc3(400 V, (1e-300 + 1e-300j) Ω)", "ipeak(1 kA, (1 + 0j) Ω)", "s_min(v*1 A, 1 s, 115)", "symcomp(1 V, 1j V, (b + 1j) V)",
         "phases(1e300 V, 1e300 V, 1e300 V)", "l_line(a, 1e-300 m)", "n_sync(v*1 Hz, 4)"];
+    // Mechanical and structural (0.2.16): stress, fatigue, columns, cylinders, bearings and gears at odd values.
+    const MECH: [&str; 12] = ["vonmises(v*1 MPa, 1e300 Pa, a/(1 m)*1 MPa)", "principal(1 MPa, -1e300 MPa, 0 Pa)", "goodman(v*1 MPa, 1 MPa, 1e-300 Pa, 1 MPa)", "gerber(0 MPa, 0 MPa, 1 MPa, 1 MPa)",
+        "buckling(1 Pa, 1e-300 m^4, 1 m^2, a, b, 1 Pa)", "lame_hoop(1 MPa, 1e300 Pa, 1 mm, 2 mm, 1.5 mm)", "press_fit(a, 50 mm, 0 mm, 100 mm, 1 Pa)", "l10_ball(1 kN, 1e-300 N, 1 rpm)",
+        "l10_roller(v*1 kN, 1 kN, 1 Hz)", "lewis_Y(b*10)", "lewis(1 kN, a, 1 mm, 400)", "tresca(v*1 Pa, v*1 Pa, v*1 Pa)"];
     if depth == 0 || r.below(4) == 0 {
-        return match r.below(12) { 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
+        return match r.below(13) { 12 => MECH[r.below(12)].into(), 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
     }
     match r.below(4) {
         0 | 1 => format!("{} {} {}", random_expr(r, depth - 1), ["+", "-", "*", "/", "^", "<=", ">"][r.below(7)], random_expr(r, depth - 1)),

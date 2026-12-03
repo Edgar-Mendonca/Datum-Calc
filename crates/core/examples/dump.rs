@@ -68,7 +68,9 @@ fn main() {
     alg.regions.push(datum_core::Region { id: 19, kind: Kind::Math, text: "ε_x = eff_counter(1, 0.5)".into(), ..Default::default() });
     // Electrical (0.2.15): a short-circuit current.
     alg.regions.push(datum_core::Region { id: 20, kind: Kind::Math, text: "I_sc = isc3(400 V, (2 + 9j) mΩ)".into(), ..Default::default() });
-    alg.next_id = 21;
+    // Mechanical and structural (0.2.16): a von Mises stress.
+    alg.regions.push(datum_core::Region { id: 21, kind: Kind::Math, text: "σ_v = vonmises(100 MPa, -50 MPa, 40 MPa)".into(), ..Default::default() });
+    alg.next_id = 22;
     alg.exact = true;
     let alg = serde_json::json!({ "sheet": alg, "calc": eval::run(&alg), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     // A material region (0.2.1): S355 as "steel", used by the lines below.

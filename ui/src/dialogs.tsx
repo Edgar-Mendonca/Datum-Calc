@@ -83,6 +83,7 @@ const GLOSSARY: [string, [string, string][]][] = [
     ["Property functions", "water_…(two of T, p, h, s, x) for water and steam by IAPWS-IF97, and gas_…(gas, T) for air and common gases as ideal gases, with units."],
     ["unit", "A unit of the sheet's own, for the lines below: unit bbl_oil = 158.987 L."],
     ["ode", "Differential equations in time (or any variable), solved with units from starting values; each state becomes a function of time, such as x(2 s)."],
+    ["Modified Goodman line", "The fatigue criterion σa/Se + σm/Sut = 1/n between the endurance limit and the ultimate strength; goodman(σa, σm, Se, Sut) gives n (0.2.16)."],
     ["Symmetrical components", "Any three phasors split into a zero-sequence, a positive-sequence and a negative-sequence set; unbalanced faults and loads are worked out with them. symcomp(Va, Vb, Vc) (0.2.15)."],
     ["ε-NTU", "A heat exchanger's effectiveness ε, the duty over the most it could transfer, as a function of NTU = UA/C_min and Cr = C_min/C_max; eff_counter, eff_shell and the others (0.2.14)."],
     ["Friction factor", "The Darcy friction factor f in Δp = f·(L/D)·ρv²/2: 64/Re for laminar flow, from the Colebrook–White equation for turbulent flow; fdarcy(Re, ε/D) (0.2.13)."],

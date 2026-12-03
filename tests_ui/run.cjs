@@ -35,7 +35,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("File page offers a blank sheet", (await p.textContent(".tiles")).includes("Blank Sheet"));
   // 1b. File › New lists the ten calc packs by field; a click opens one (0.1.3).
   await p.click(".bs aside button:has-text('New')"); await p.waitForTimeout(200);
-  check("New lists the thirty-five calc packs", (await p.$$(".tiles.packs .tile")).length === 35 && (await p.$$eval("h3.packf", h => h.map(x => x.textContent))).join() === "Rotating equipment,Process,Mechanical,Electrical,Control");
+  check("New lists the thirty-six calc packs", (await p.$$(".tiles.packs .tile")).length === 36 && (await p.$$eval("h3.packf", h => h.map(x => x.textContent))).join() === "Rotating equipment,Process,Mechanical,Electrical,Control");
   await p.click(".tiles.packs .tile:has-text('Pump power')"); await p.waitForTimeout(200);
   check("a pack tile opens that pack", JSON.stringify(await p.evaluate(() => window.__calls.filter(c => c[0] === "new_from_pack").pop())).includes("pump-power"));
   await p.click(".tabs .file").catch(() => {}); await p.waitForTimeout(100);
@@ -293,6 +293,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p7.click(".tabs > button:text-is('Engineering')"); await p7.waitForTimeout(100);
   check("the Engineering tab has the Properties keys, and properties draw with their fluid", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["water", "steam", "gas"].includes(t)).length === 3 && algText.includes("3214kJ/kg") && algText.includes("CO2") && (await p7.$$(".cpage .katex-error")).length === 0, algText.slice(-200));
   const keys7 = await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent));
+  check("the Engineering tab has the Mechanical keys, and a von Mises stress shows", ["σ vM", "fatigue", "Pcr", "L10", "Lamé"].every(t => keys7.includes(t)) && algText.includes("=149.3MPa"), algText.slice(-120));
   check("the Engineering tab has the Electrical keys, and a short-circuit current shows", ["R cable", "ΔU", "Ik", "seq", "Q pf"].every(t => keys7.includes(t)) && algText.includes("=27.55kA"), algText.slice(-120));
   check("the Engineering tab has the Heat keys, and an effectiveness shows", ["LMTD", "ε-NTU", "Nu tube", "Nu free", "erf"].every(t => keys7.includes(t)) && algText.includes("=0.5647"), algText.slice(-120));
   check("the Engineering tab has the Flow keys, and a pipe's pressure drop shows", ["Δp pipe", "f", "ns", "orifice", "a wave"].every(t => keys7.includes(t)) && algText.includes("=35.42kPa"), algText.slice(-120));

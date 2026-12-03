@@ -41,7 +41,8 @@
     "Pumps and fluids: pipe friction, pressure drop and flow with units, pump specific speeds, orifice plates by ISO 5167-2, and the speed of a pressure wave for water hammer.",
     "Heat transfer: heat exchangers by LMTD (with the shell-pass correction) and by ε-NTU, convection correlations for tubes, cylinders and natural convection, and the error function for transient conduction.",
     "Electrical: conductor resistance at temperature, voltage drop, short-circuit currents by IEC 60909 with complex impedances, power-factor correction, symmetrical components and line constants.",
-    "Thirty-five ready calc packs, each with its reference and a test against a worked example.",
+    "Mechanical: von Mises and principal stresses, fatigue by Goodman, Gerber and Soderberg, column buckling, thick cylinders and press fits, bearing life and gear-tooth bending.",
+    "Thirty-six ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
     "Exact maths: fractions that stay fractions, and simplify, expand and factor on expressions.",
@@ -55,12 +56,11 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.16 →",
+      "v": "0.2.17 →",
       "title": "Engineering modules",
       "when": "Next",
       "items": [
-        "Mechanical and structural",
-        "HVAC"
+        "HVAC: psychrometrics, loads and ducts"
       ]
     },
     {

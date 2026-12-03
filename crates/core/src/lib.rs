@@ -5,6 +5,7 @@ pub mod signal;
 pub mod pipeflow;
 pub mod heat;
 pub mod electrical;
+pub mod mechanical;
 pub mod eval;
 pub mod fluids;
 pub mod latex;

@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 35);
+        assert_eq!(cards.len(), 36);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -803,6 +803,19 @@ mod packs {
         assert!(close(v(&e, "I_kT"), 24_369.824_394_286_705, 1e-10) && close(v(&e, "m_dc"), 0.099_377_324_545_512_07, 1e-9));
         assert!(close(v(&e, "I_th"), 25_552.052_274_065_11, 1e-10) && close(v(&e, "A_min"), 79.910_665_523_689_06e-6, 1e-10));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+    }
+
+    #[test]
+    fn shaft_fatigue() {
+        // Python on its own (Shigley's forms written again): k_a 0.79777704, k_b 0.83560545, S_e 229.98626 MPa; K_f 1.595,
+        // K_fs 1.45; σ_a 76.155640 MPa, τ_m 46.154933 MPa, σ_m' 79.942690 MPa; n_f 2.2371854 (Goodman), n_y 5.2531157;
+        // L10 of C 30.7 kN at 2.5 kN and 1450 rpm 21 285.107 h.
+        let (o, e) = run("shaft-fatigue");
+        assert!(close(v(&e, "S_e"), 229_986_261.656_521_47, 1e-10) && close(v(&e, "σ_a"), 76_155_640.269_471_9, 1e-10));
+        assert!(close(v(&e, "σ_m'"), 79_942_689.836_159_83, 1e-10) && close(v(&e, "n_f"), 2.237_185_366_502_493_4, 1e-10));
+        assert!(close(v(&e, "n_y"), 5.253_115_664_848_773, 1e-10) && close(v(&e, "L_10h") / 3600.0, 21_285.107_494_252_872, 1e-10));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
     }
 
     #[test]
@@ -2134,6 +2147,39 @@ fn electrical_review() {
         assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
     }
     assert_eq!(errs.len(), 6, "{errs:?}");
+}
+
+#[test]
+fn mechanical() {
+    // Python on its own: σx 100, σy −50, τ 40 MPa give von Mises 149.33185, principal 110 and −60, Tresca 170 MPa;
+    // σa 100, σm 150, Se 250, Sut 600 MPa give Goodman 1.5384615, Gerber 1.9224994, Soderberg (Sy 400) 1.2903226;
+    // a column E 200 GPa, I 8.33e-7 m⁴, A 1e-3 m², Sy 250 MPa: Johnson at 2 m (slenderness 69.3 below 125.7)
+    // 211.98935 kN, 247.62433 kN at 0.5 m, Euler at 5 m 65.771 kN; Lamé at 100 MPa inside, 50/100 mm: hoop 166.67 MPa at the
+    // bore and 66.67 at the outside, radial −100; a press fit of 0.05 mm on 50 mm into a 100 mm hub of 207 GPa 77.625 MPa
+    // (also from the two displacements); L10 of 30/5 kN at 1500 rpm 2400 h (ball), 4361.0894 h (roller); Lewis Y(25) 0.3415,
+    // 2 kN on a 30 mm face, module 3 mm, 65.072393 MPa.
+    let o = run(&[
+        "a1 = vonmises(100 MPa, -50 MPa, 40 MPa)", "a2 = principal(100 MPa, -50 MPa, 40 MPa)", "a3 = tresca(100 MPa, -50 MPa, 40 MPa)", "a4 = tresca(100 MPa, 50 MPa, 0 MPa)",
+        "b1 = goodman(100 MPa, 150 MPa, 250 MPa, 600 MPa)", "b2 = gerber(100 MPa, 150 MPa, 250 MPa, 600 MPa)", "b3 = soderberg(100 MPa, 150 MPa, 250 MPa, 400 MPa)",
+        "c1 = buckling(200 GPa, 8.33e-7 m^4, 1e-3 m^2, 2 m, 1, 250 MPa)", "c2 = buckling(200 GPa, 8.33e-7 m^4, 1e-3 m^2, 0.5 m, 1, 250 MPa)", "c3 = buckling(200 GPa, 8.33e-7 m^4, 1e-3 m^2, 5 m, 1, 250 MPa)",
+        "d1 = lame_hoop(100 MPa, 0 MPa, 50 mm, 100 mm, 50 mm)", "d2 = lame_hoop(100 MPa, 0 MPa, 50 mm, 100 mm, 100 mm)", "d3 = lame_radial(100 MPa, 0 MPa, 50 mm, 100 mm, 50 mm)",
+        "e1 = press_fit(0.05 mm, 50 mm, 0 mm, 100 mm, 207 GPa)", "e2 = l10_ball(30 kN, 5 kN, 1500 rpm)", "e3 = l10_roller(30 kN, 5 kN, 1500 rpm)",
+        "f1 = lewis_Y(25)", "f2 = lewis(2 kN, 30 mm, 3 mm, 25)", "f3 = vonmises([100, 200] MPa, 0 MPa, 0 MPa)",
+        "goodman(100 MPa, -10 MPa, 250 MPa, 600 MPa)", "lame_hoop(100 MPa, 0 MPa, 50 mm, 100 mm, 120 mm)", "press_fit(0.05 mm, 50 mm, 60 mm, 100 mm, 207 GPa)",
+        "lewis_Y(8)", "vonmises(100 MPa, 1 m, 0 MPa)", "principal([1, 2] MPa, 0 MPa, 0 MPa)", "buckling(200 GPa, 8.33e-7 m^4, 1e-3 m^2, 0 m, 1, 250 MPa)", "l10_ball(30 kN, 5 kN, 0 rpm)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a1"), res("a2"), res("a3"), res("a4")), ("149.3 MPa".into(), "[110, -60] MPa".into(), "170 MPa".into(), "100 MPa".into()));
+    assert_eq!((res("b1"), res("b2"), res("b3")), ("1.538".into(), "1.922".into(), "1.29".into()));
+    assert_eq!((res("c1"), res("c2"), res("c3")), ("212 kN".into(), "247.6 kN".into(), "65.77 kN".into()));
+    assert_eq!((res("d1"), res("d2"), res("d3")), ("166.7 MPa".into(), "66.67 MPa".into(), "-100 MPa".into()));
+    assert_eq!((res("e1"), res("e2"), res("e3")), ("77.62 MPa".into(), "2400 h".into(), "4361 h".into()));
+    assert_eq!((res("f1"), res("f2"), res("f3")), ("0.3415".into(), "65.07 MPa".into(), "[100, 200] MPa".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["σm is compressive", "between the bore a and the outside b", "0 ≤ d_i < d < d_o", "from 12 teeth to 400", "needs units of", "give it single values", "L must be above zero", "speed n must be above zero"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 8, "{errs:?}");
 }
 
 #[test]

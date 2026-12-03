@@ -1,0 +1,357 @@
+{
+  "format": 1,
+  "name": "Shaft fatigue and bearing life",
+  "title": {
+    "project": "",
+    "number": "PACK-36",
+    "title": "Shaft fatigue and bearing life",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Shaft fatigue at a shoulder, and bearing life",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "A rotating steel shaft carries a steady torque and a bending moment that reverses with every turn. At a shoulder fillet the stresses rise by the fatigue stress-concentration factors. The sheet finds the endurance limit of the part with the Marin factors written out, the von Mises alternating and mean stresses, the fatigue safety factor by the modified Goodman line and the safety against yielding in the first cycle, then the basic rating life of the ball bearing beside it.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Shaft and loads",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "d = 40 mm  # shaft at the shoulder",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "M = 300 N*m  # bending moment, fully reversed as the shaft turns",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "T = 400 N*m  # torque, steady",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "K_t = 1.7  # stress concentration, bending (fillet)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "K_ts = 1.5  # stress concentration, torsion",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "q = 0.85  # notch sensitivity, bending",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "math",
+      "text": "q_s = 0.9  # notch sensitivity, torsion",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "text",
+      "text": "Material (machined steel)",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "S_ut = 690 MPa  # ultimate tensile strength",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "S_y = 580 MPa  # yield strength",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "n_req = 1.5  # safety factor wanted",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "text",
+      "text": "Endurance limit",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "S_e' = 0.5*S_ut  # rotating-beam specimen (S_ut below 1400 MPa)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "k_a = 4.51*(S_ut/(1 MPa))^(-0.265)  # surface, machined",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "k_b = 1.24*(d/(1 mm))^(-0.107)  # size, 2.79 to 51 mm, bending and torsion",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "math",
+      "text": "S_e = k_a*k_b*S_e'",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "text",
+      "text": "Stresses",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "K_f = 1 + q*(K_t - 1)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "K_fs = 1 + q_s*(K_ts - 1)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "σ_a = K_f*32*M/(pi*d^3)  # alternating bending",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "math",
+      "text": "τ_m = K_fs*16*T/(pi*d^3)  # mean torsion",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "σ_a' = vonmises(σ_a, 0 MPa, 0 MPa)  # von Mises, alternating",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "math",
+      "text": "σ_m' = vonmises(0 MPa, 0 MPa, τ_m)  # von Mises, mean",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "math",
+      "text": "n_f = goodman(σ_a', σ_m', S_e, S_ut)  # fatigue, modified Goodman",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "math",
+      "text": "n_y = S_y/vonmises(σ_a, 0 MPa, τ_m)  # yield in the first cycle",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "check",
+      "text": "check n_f >= n_req",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "check",
+      "text": "check n_y >= n_req",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "plot",
+      "text": "plot goodman(K_f*32*M/(pi*x^3), sqrt(3)*K_fs*16*T/(pi*x^3), k_a*1.24*(x/(1 mm))^(-0.107)*S_e', S_ut) for x in 30 mm .. 50 mm",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "text",
+      "text": "Bearing",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "math",
+      "text": "C_r = 30.7 kN  # basic dynamic load rating of the deep-groove ball bearing",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 34,
+      "kind": "math",
+      "text": "F_r = 2.5 kN  # radial load on it",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 35,
+      "kind": "math",
+      "text": "n = 1450 rpm",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 36,
+      "kind": "math",
+      "text": "L_req = 20000 h  # life wanted",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 37,
+      "kind": "math",
+      "text": "L_10h = l10_ball(C_r, F_r, n)  # basic rating life, 90 % survive",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 38,
+      "kind": "check",
+      "text": "check L_10h >= L_req",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "text",
+      "text": "Ref: R. G. Budynas, J. K. Nisbett, Shigley's Mechanical Engineering Design, 10th ed., §6-9 (Marin factors, Table 6-2 and eq. 6-20), §6-10 (notch sensitivity), §6-12 (modified Goodman line), §7-4 (shaft stresses, von Mises, first-cycle yield).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 40,
+      "kind": "text",
+      "text": "Ref: ISO 281:2007, Rolling bearings: dynamic load ratings and rating life (L10 = (C/P)³ for ball bearings).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 41,
+  "ui": {
+    "pack": {
+      "id": "shaft-fatigue",
+      "field": "Mechanical",
+      "desc": "A rotating shaft at a shoulder under reversed bending and steady torque: the endurance limit with its Marin factors, the fatigue safety factor by modified Goodman, first-cycle yield, and the bearing's L10 life."
+    }
+  }
+}
