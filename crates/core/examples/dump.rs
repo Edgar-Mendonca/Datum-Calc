@@ -66,7 +66,9 @@ fn main() {
     alg.regions.push(datum_core::Region { id: 18, kind: Kind::Math, text: "Δp_f = pipe_dp(120 m^3/h, 154 mm, 200 m, 0.045 mm, 998 kg/m^3, 1 cP)".into(), ..Default::default() });
     // Process and heat transfer (0.2.14): an effectiveness.
     alg.regions.push(datum_core::Region { id: 19, kind: Kind::Math, text: "ε_x = eff_counter(1, 0.5)".into(), ..Default::default() });
-    alg.next_id = 20;
+    // Electrical (0.2.15): a short-circuit current.
+    alg.regions.push(datum_core::Region { id: 20, kind: Kind::Math, text: "I_sc = isc3(400 V, (2 + 9j) mΩ)".into(), ..Default::default() });
+    alg.next_id = 21;
     alg.exact = true;
     let alg = serde_json::json!({ "sheet": alg, "calc": eval::run(&alg), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     // A material region (0.2.1): S355 as "steel", used by the lines below.

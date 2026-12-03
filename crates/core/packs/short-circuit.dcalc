@@ -1,0 +1,373 @@
+{
+  "format": 1,
+  "name": "Short circuit at a switchboard",
+  "title": {
+    "project": "",
+    "number": "PACK-35",
+    "title": "Short circuit at a switchboard",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Short circuit at a low-voltage switchboard (IEC 60909)",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "An 11 kV network feeds a 1000 kVA transformer, and two 240 mm² copper cables in parallel run 30 m to the main switchboard. The sheet finds the impedances referred to 400 V, with the transformer's correction factor K_T, then the largest initial symmetrical current of a three-phase fault at the board and its peak, and checks the breaker's breaking and making capacity and the cables' cross-section for the fault's duration. Impedances are complex: R + jX.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Network and transformer",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "U_nQ = 11 kV  # network nominal voltage",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "S_kQ = 250 MVA  # network short-circuit power at the transformer's terminals",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "c_Q = 1.1  # voltage factor at 11 kV",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "S_rT = 1000 kVA  # transformer rating",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "U_rHV = 11 kV",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "U_rLV = 400 V",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "math",
+      "text": "u_kr = 6 %  # short-circuit voltage",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "math",
+      "text": "P_krT = 10.5 kW  # load losses at rated current",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "text",
+      "text": "Cables and switchboard",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "L_c = 30 m  # transformer to switchboard",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "A_c = 240 mm^2  # copper, two cables in parallel per phase",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "math",
+      "text": "X_c' = 0.08 mΩ/m  # reactance of one cable",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "U_n = 400 V",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "c_max = 1.05  # voltage factor, low voltage, largest current (tolerance +6 %)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "I_cu = 50 kA  # breaker's rated ultimate breaking capacity",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "math",
+      "text": "I_cm = 105 kA  # breaker's rated making capacity (peak)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "math",
+      "text": "t_k = 0.2 s  # duration of the fault until cleared",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "k_c = 143  # A·√s/mm², copper with XLPE insulation",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "text",
+      "text": "Impedances referred to 400 V",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "Z_Q = c_Q*U_nQ^2/S_kQ*(U_rLV/U_rHV)^2  # network",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "math",
+      "text": "X_Q = Z_Q/sqrt(1 + 0.1^2)  # with R_Q/X_Q = 0.1",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "R_Q = 0.1*X_Q",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "math",
+      "text": "Z_T = z_tr(U_rLV, S_rT, u_kr)  # transformer",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "math",
+      "text": "R_T = P_krT*U_rLV^2/S_rT^2",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "math",
+      "text": "X_T = sqrt(Z_T^2 - R_T^2)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "math",
+      "text": "x_T = X_T/(U_rLV^2/S_rT)  # relative reactance",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "math",
+      "text": "K_T = 0.95*c_max/(1 + 0.6*x_T)  # correction factor for a network transformer",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "math",
+      "text": "R_L = r_cu(L_c, 2*A_c, 20 °C)  # cables, at 20 °C for the largest current",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "math",
+      "text": "X_L = X_c'*L_c/2",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "math",
+      "text": "Z_k = (R_Q + K_T*R_T + R_L) + j*(X_Q + K_T*X_T + X_L)  # to the fault",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 34,
+      "kind": "text",
+      "text": "Short-circuit currents",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 35,
+      "kind": "math",
+      "text": "I_k = isc3(U_n, Z_k, c_max)  # initial symmetrical current",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 36,
+      "kind": "math",
+      "text": "i_p = ipeak(I_k, Z_k)  # peak current",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 37,
+      "kind": "math",
+      "text": "A_min = s_min(I_k/2, t_k, k_c)  # per cable, adiabatic",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 38,
+      "kind": "check",
+      "text": "check I_k <= I_cu",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "check",
+      "text": "check i_p <= I_cm",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 40,
+      "kind": "check",
+      "text": "check A_min <= A_c",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 41,
+      "kind": "text",
+      "text": "Ref: IEC 60909-0:2016, Short-circuit currents in three-phase a.c. systems, Part 0: Calculation of currents, §4.3 (voltage factor c, Table 1), §6.3 (network feeders, transformers and the correction factor K_T), §8.1 (initial symmetrical current), §9.1 (peak current, κ).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 42,
+      "kind": "text",
+      "text": "Ref: IEC 60364-5-54 and IEC 60949 (adiabatic cross-section, k factors); IEC 60228 (conductor resistance).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 43,
+  "ui": {
+    "pack": {
+      "id": "short-circuit",
+      "field": "Electrical",
+      "desc": "The largest three-phase fault current at a low-voltage switchboard by IEC 60909: network, transformer and cable impedances as R + jX, the initial and peak currents, and the breaker and cable checked against them."
+    }
+  }
+}

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.15 — 2026-12-03
+
+Electrical: cables, short-circuit currents by IEC 60909, power-factor correction and symmetrical components.
+
+**Cables**
+- r_cu(L, A, T) and r_al(L, A, T): a conductor's resistance at its temperature, from the IEC 60228 resistivities.
+- vdrop3 and vdrop1: the voltage drop of a three-phase or single-phase circuit from its current, length, resistance and reactance per length, and power factor.
+- s_min(I, t, k): the least cross-section to carry a fault current for its duration (adiabatic, with the tabulated k).
+
+**Short circuit (IEC 60909)**
+- isc3(U, Z, c): the initial symmetrical current of a three-phase fault from the impedance to the fault, R + jX; ipeak(Ik, Z) its peak with κ from R/X; z_tr(U, S, uk) a transformer's impedance.
+
+**Systems and machines**
+- q_pfc(P, pf₁, pf₂): the capacitors to raise a load's power factor.
+- symcomp(Va, Vb, Vc) and phases(V0, V1, V2): symmetrical components and back.
+- l_line(D, r) and c_line(D, r): a transposed line's inductance and capacitance per length; n_sync(f, p): synchronous speed.
+
+**Calc pack 35: short circuit at a switchboard**
+- The largest three-phase fault current at a low-voltage switchboard fed from 11 kV through a 1000 kVA transformer and 30 m of cable, by IEC 60909 with the transformer's correction factor: 21.37 kA initial, 44.76 kA peak, with the breaker's breaking and making capacity and the cables' cross-section checked.
+
+**Window**
+- Engineering › Electrical keys, a help card and symmetrical components in the glossary.
+
+**Checks**
+- Every function against Python on its own (the formulas written again; IEC 60909 for the pack). 116 engine tests, with the new functions in the grammar fuzz, and 127 UI tests.
+
 ## 0.2.14 — 2026-12-03
 
 Process and heat transfer: heat exchangers by LMTD and ε-NTU, convection correlations, and the error function.

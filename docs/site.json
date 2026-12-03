@@ -8,7 +8,7 @@
   "for": "Mechanical, process, structural and electrical engineers, students and lecturers: everyone who writes calculations.",
   "about": [
     "Datum Calc is a desktop app for engineering calculation sheets. You type equations with their units, such as Q = 120 m^3/h or P = rho*g*Q*H/eta; Datum Calc shows them as readable maths, works out each answer with its unit, and catches mistakes such as adding metres to seconds on the line where they happen.",
-    "Checks compare results with their limits and show PASS or FAIL with the utilisation. The sheet prints as a clean, referenced calc sheet with a title block (project, calc number, by, checked, date, revision) and page numbers, ready to hand in. Ready-made calc packs for pumps, pipes, compressors, heat exchangers, tanks, pipe walls, pipe insulation, vessels, beams, columns, shafts, bolts, welds, thermal expansion, motors, cables, AC circuits, filters, harmonics, flow meters and a motor speed loop start you off. Water, steam and gas properties are built in, and complex numbers (3 + 4j) work out AC circuits, shown as 3 + 4j or as magnitude and angle."
+    "Checks compare results with their limits and show PASS or FAIL with the utilisation. The sheet prints as a clean, referenced calc sheet with a title block (project, calc number, by, checked, date, revision) and page numbers, ready to hand in. Ready-made calc packs for pumps, pipes, compressors, heat exchangers, tanks, pipe walls, pipe insulation, vessels, beams, columns, shafts, bolts, welds, thermal expansion, motors, cables, AC circuits, filters, harmonics, short circuits, flow meters, heat exchangers and a motor speed loop start you off. Water, steam and gas properties are built in, and complex numbers (3 + 4j) work out AC circuits, shown as 3 + 4j or as magnitude and angle."
   ],
   "steps": [
     {
@@ -40,7 +40,8 @@
     "Signal processing: sampled signals with units, their spectrum, dominant frequency, rms value and harmonic distortion, Butterworth filters and integrals.",
     "Pumps and fluids: pipe friction, pressure drop and flow with units, pump specific speeds, orifice plates by ISO 5167-2, and the speed of a pressure wave for water hammer.",
     "Heat transfer: heat exchangers by LMTD (with the shell-pass correction) and by ε-NTU, convection correlations for tubes, cylinders and natural convection, and the error function for transient conduction.",
-    "Thirty-four ready calc packs, each with its reference and a test against a worked example.",
+    "Electrical: conductor resistance at temperature, voltage drop, short-circuit currents by IEC 60909 with complex impedances, power-factor correction, symmetrical components and line constants.",
+    "Thirty-five ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
     "Exact maths: fractions that stay fractions, and simplify, expand and factor on expressions.",
@@ -54,11 +55,10 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.15 →",
+      "v": "0.2.16 →",
       "title": "Engineering modules",
       "when": "Next",
       "items": [
-        "Electrical",
         "Mechanical and structural",
         "HVAC"
       ]

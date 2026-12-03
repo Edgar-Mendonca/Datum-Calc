@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 34);
+        assert_eq!(cards.len(), 35);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -786,6 +786,21 @@ mod packs {
         assert!(close(v(&e, "ΔT_lm"), 44.903_743_880_017_71, 1e-8) && close(v(&e, "Q_lm"), v(&e, "Q"), 1e-12));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn short_circuit() {
+        // Python on its own (IEC 60909 written again): Z_Q 0.704 mΩ, X_Q 0.70050618 mΩ, R_T 1.68 mΩ, X_T 9.4518570 mΩ,
+        // K_T 0.96335442, R_L 1.0775862 mΩ; Z_k = 2.7660722 + 11.005994j mΩ; I_k 21 367.774 A, κ 1.4810839, i_p 44 756.277 A;
+        // the least cross-section per cable for 0.2 s 33.412444 mm².
+        let (o, e) = run("short-circuit");
+        assert!(close(v(&e, "X_Q"), 0.000_700_506_181_907_832_5, 1e-10) && close(v(&e, "X_T"), 0.009_451_856_960_407_304, 1e-10));
+        assert!(close(v(&e, "K_T"), 0.963_354_419_348_047_4, 1e-10) && close(v(&e, "R_L"), 0.001_077_586_206_896_551_7, 1e-10));
+        let z = e.vars.get("Z_k").unwrap();
+        assert!(close(z.v[0], 0.002_766_072_249_592_054_6, 1e-10) && close(z.im[0], 0.011_005_994_355_761_81, 1e-10));
+        assert!(close(v(&e, "I_k"), 21_367.773_940_025_03, 1e-10) && close(v(&e, "i_p"), 44_756.276_686_541, 1e-10));
+        assert!(close(v(&e, "A_min"), 33.412_444_096_324_81e-6, 1e-10));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
     }
 
     #[test]
@@ -2062,6 +2077,41 @@ fn heat_transfer_review() {
     let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
     assert_eq!(errs.iter().filter(|e| e.contains("do not exchange heat with each other")).count(), 3, "{errs:?}");
     assert!(errs.iter().any(|e| e.contains("of the same kind")) && errs.len() == 4, "{errs:?}");
+}
+
+#[test]
+fn electrical() {
+    // Python on its own: copper 2.5 mm², 100 m, 0.68965517 Ω at 20 °C and 0.82517241 Ω at 70 °C; aluminium 240 mm², 1 km
+    // at 90 °C 0.15098864 Ω; drop of 100 A over 50 m (0.727 + j0.08 mΩ/m, pf 0.85) 5.7165697 V three-phase, 16 A over
+    // 30 m single-phase 7.1136 V; 400 kW from pf 0.75 to 0.95 needs 221 293.20 var; 1000 kVA at 6 % on 400 V is 9.6 mΩ;
+    // (2 + 9j) mΩ at 400 V: 27 553.869 A (c 1.1), 26 301.420 A (c 1.05), peak 59 352.622 A; 10 kA for 0.1 s on k 115
+    // needs 27.498067 mm²; Fortescue of 230∠0°, 200∠−110°, 210∠125° V gives 13.714973 − 5.3055316j, 212.05415 +
+    // 17.677447j, 4.2308810 − 12.371916j V; a line at 1 m spacing, 10 mm radius 0.97103404 µH/m and 12.080444 pF/m;
+    // 4 poles at 50 Hz 157.07963 rad/s (1500 rpm).
+    let o = run(&[
+        "a1 = r_cu(100 m, 2.5 mm^2, 20 °C)", "a2 = r_cu(100 m, 2.5 mm^2, 70 °C)", "a3 = r_al(1 km, 240 mm^2, 90 °C)",
+        "b1 = vdrop3(100 A, 50 m, 0.727 mΩ/m, 0.08 mΩ/m, 0.85)", "b2 = vdrop1(16 A, 30 m, 7.41 mΩ/m, 0.1 mΩ/m, 1)", "b3 = q_pfc(400 kW, 0.75, 0.95)",
+        "b4 = z_tr(400 V, 1000 kVA, 6 %)", "Z = (2 + 9j) mΩ", "c1 = isc3(400 V, Z)", "c2 = isc3(400 V, Z, 1.05)", "c3 = ipeak(c1, Z)", "c4 = s_min(10 kA, 0.1 s, 115)",
+        "d1 = symcomp(230 V, 200 V∠-110°, 210 V∠125°)", "d2 = phases(d1[1], d1[2], d1[3])", "d3 = symcomp(230 V∠0°, 230 V∠-120°, 230 V∠120°)",
+        "e1 = l_line(1 m, 10 mm)", "e2 = c_line(1 m, 10 mm)", "e3 = n_sync(50 Hz, 4)",
+        "r_cu(100 m, 2.5 mm^2, 20 K)", "q_pfc(400 kW, 0.95, 0.75)", "isc3(400 V, Z, 2)", "ipeak(c1, 5 mΩ)", "n_sync(50 Hz, 3)", "vdrop3(100 A, 50 m, 1 Ω, 0 Ω, 0.85)",
+        "symcomp(230 V, 200 A, 210 V)", "l_line(1 mm, 10 mm)",
+    ]);
+    let x = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((x("a1"), x("a2"), x("a3")), ("689.7 mΩ".into(), "825.2 mΩ".into(), "151 mΩ".into()));
+    assert_eq!((x("b1"), x("b2"), x("b4")), ("5.717 V".into(), "7.114 V".into(), "9.6 mΩ".into()));
+    assert_eq!((x("c1"), x("c2"), x("c3"), x("c4")), ("27.55 kA".into(), "26.3 kA".into(), "59.35 kA".into(), "27.5 mm²".into()));
+    assert_eq!(x("d1"), "[13.71 − 5.306j, 212.1 + 17.68j, 4.231 − 12.37j] V");
+    assert_eq!((x("d2"), x("d3")), ("[230, -68.4 − 187.9j, -120.5 + 172j] V".into(), "[0, 230, 0] V".into()));
+    assert_eq!((x("e1"), x("e2"), x("e3")), ("971×10⁻⁹ H/m".into(), "12.08×10⁻¹² F/m".into(), "157.1 rad/s".into()));
+    let b3 = o.regions.iter().find(|r| r.name == "b3").unwrap();
+    assert!(b3.result.starts_with("221.3 k"), "{}", b3.result);
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["conductor's temperature", "the power factor wanted", "voltage factor c", "reactance X above zero", "even whole number", "needs units of",
+        "same units", "larger than the radius"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 8, "{errs:?}");
 }
 
 #[test]
