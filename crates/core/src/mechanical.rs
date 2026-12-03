@@ -33,7 +33,7 @@ pub const FUNCTIONS: [(&str, &str); 14] = [
     ("press_fit(δ, d, d_i, d_o, E)", "contact pressure of a press fit of one material: diametral interference δ at diameter d, hollow shaft bore d_i, hub outside d_o"),
     ("l10_ball(C, P, n)", "basic rating life of a ball bearing, in hours: (C/P)³ million revolutions at speed n"),
     ("l10_roller(C, P, n)", "basic rating life of a roller bearing, in hours: (C/P)^(10/3) million revolutions"),
-    ("lewis_Y(N)", "Lewis form factor of a spur gear with N teeth, 20° pressure angle, full depth (interpolated)"),
+    ("lewis_Y(N)", "Lewis form factor of a spur gear with N teeth (12 or more), 20° pressure angle, full depth (interpolated; towards the rack's 0.485 beyond 400)"),
     ("lewis(Wt, F, m, N)", "Lewis bending stress in a spur gear tooth: Wt/(F·m·Y), face width F, module m, N teeth"),
 ];
 
@@ -48,7 +48,9 @@ const LEWIS: [(f64, f64); 25] = [
 ];
 
 pub fn lewis_y(n: f64) -> Option<f64> {
-    if !(12.0..=400.0).contains(&n) { return None; }
+    // Whole teeth from 12; beyond the table's 400 towards the rack's 0.485 (as 1/N).
+    if n.fract() != 0.0 || n < 12.0 { return None; }
+    if n > 400.0 { return Some(0.485 - 0.005 * 400.0 / n); }
     let k = LEWIS.iter().position(|p| p.0 >= n)?;
     if LEWIS[k].0 == n || k == 0 { return Some(LEWIS[k].1); }
     let (a, b) = (LEWIS[k - 1], LEWIS[k]);
@@ -96,7 +98,12 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
     for k in 0..len.unwrap_or(1) {
         let pos = |j: usize| -> R<f64> { let v = x(j, k); if v > 0.0 && v.is_finite() { Ok(v) } else { fail(format!("{f}: {} must be above zero.", names[j]), at) } };
         let y = match f {
-            "vonmises" => { let (sx, sy, t) = (x(0, k), x(1, k), x(2, k)); (sx * sx - sx * sy + sy * sy + 3.0 * t * t).sqrt() }
+            "vonmises" => {
+                // Scaled by the largest, so stresses near the largest number there is do not overflow when squared.
+                let (sx, sy, t) = (x(0, k), x(1, k), x(2, k));
+                let m = sx.abs().max(sy.abs()).max(t.abs());
+                if m == 0.0 { 0.0 } else { let (a, b, c) = (sx / m, sy / m, t / m); m * (a * a - a * b + b * b + 3.0 * c * c).sqrt() }
+            }
             "tresca" => {
                 let (s1, s2) = principal(x(0, k), x(1, k), x(2, k));
                 // With σz = 0 the third principal stress is 0: the largest difference of the three.
@@ -109,10 +116,11 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 if sa == 0.0 && sm == 0.0 { return fail(format!("{f}: with no stress there is no safety factor to give."), at); }
                 match f {
                     "gerber" if sm > 0.0 => {
-                        // n from n·σa/Se + (n·σm/Sut)² = 1.
+                        // n from n·σa/Se + (n·σm/Sut)² = 1, its root written 2/(q + √(q² + 4r)) so a tiny σm keeps every
+                        // figure (it tends to Se/σa) and σa = 0 gives Sut/σm.
                         let q = sa / se;
                         let r = (sm / su).powi(2);
-                        if sa == 0.0 { su / sm } else { (-q + (q * q + 4.0 * r).sqrt()) / (2.0 * r) }
+                        2.0 / (q + (q * q + 4.0 * r).sqrt())
                     }
                     "gerber" => se / sa,
                     _ => 1.0 / (sa / se + sm / su),
@@ -129,7 +137,7 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             "lame_hoop" | "lame_radial" => {
                 let (pi_, po, ai, bo, r) = (x(0, k), x(1, k), pos(2)?, pos(3)?, pos(4)?);
                 if ai >= bo { return fail(format!("{f}: the bore a must be smaller than the outside b."), at); }
-                if r < ai * (1.0 - 1e-12) || r > bo * (1.0 + 1e-12) { return fail(format!("{f}: r is between the bore a and the outside b."), at); }
+                if r < ai * (1.0 - 1e-12) || r > bo * (1.0 + 1e-12) { return fail(format!("{f}: r must be between the bore a and the outside b."), at); }
                 let (a2, b2, r2) = (ai * ai, bo * bo, r * r);
                 let c1 = (pi_ * a2 - po * b2) / (b2 - a2);
                 let c2 = a2 * b2 * (pi_ - po) / ((b2 - a2) * r2);
@@ -151,10 +159,10 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 let e = if f == "l10_ball" { 3.0 } else { 10.0 / 3.0 };
                 (c / p).powf(e) * 1e6 / revs
             }
-            "lewis_Y" => lewis_y(x(0, k)).map_or_else(|| fail("lewis_Y: N is from 12 teeth to 400 (the table's range; 0.485 for a rack).", at), Ok)?,
+            "lewis_Y" => lewis_y(x(0, k)).map_or_else(|| fail("lewis_Y: N is a whole number of teeth, 12 or more (the table starts at 12).", at), Ok)?,
             "lewis" => {
                 let (wt, fw, m, nt) = (x(0, k).abs(), pos(1)?, pos(2)?, x(3, k));
-                let y = lewis_y(nt).map_or_else(|| fail("lewis: N is from 12 teeth to 400 (the range of the form factor's table).", at), Ok)?;
+                let y = lewis_y(nt).map_or_else(|| fail("lewis: N is a whole number of teeth, 12 or more (the form factor's table starts at 12).", at), Ok)?;
                 wt / (fw * m * y)
             }
             _ => unreachable!(),

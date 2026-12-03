@@ -18,10 +18,10 @@ Mechanical and structural: stress, fatigue, columns, thick cylinders, bearings a
 - A rotating shaft at a shoulder under reversed bending and steady torque: the endurance limit with its Marin factors, the fatigue safety factor by modified Goodman (2.24), first-cycle yield (5.25), the safety factor against diameter, and the bearing's L10 life (21 290 h).
 
 **Window**
-- Engineering › Mechanical keys, a help card and the modified Goodman line in the glossary.
+- Engineering › Mechanical keys, a help card and the modified Goodman line in the glossary. The calc packs' help lists every field and pack again.
 
 **Checks**
-- Every function against Python on its own (the formulas written again; the press fit also from the two parts' displacements). 119 engine tests, with the new functions in the grammar fuzz, and 128 UI tests.
+- Every function against Python on its own (the formulas written again; the press fit also from the two parts' displacements); an independent review checked them against the textbook, and its fixes are in (Gerber with a mean stress of round-off, von Mises near the largest number, whole numbers of teeth, beyond 400 teeth towards the rack). 120 engine tests, with the new functions in the grammar fuzz, and 128 UI tests.
 
 ## 0.2.15 — 2026-12-03
 

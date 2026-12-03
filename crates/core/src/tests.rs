@@ -2176,10 +2176,22 @@ fn mechanical() {
     assert_eq!((res("e1"), res("e2"), res("e3")), ("77.62 MPa".into(), "2400 h".into(), "4361 h".into()));
     assert_eq!((res("f1"), res("f2"), res("f3")), ("0.3415".into(), "65.07 MPa".into(), "[100, 200] MPa".into()));
     let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
-    for want in ["σm is compressive", "between the bore a and the outside b", "0 ≤ d_i < d < d_o", "from 12 teeth to 400", "needs units of", "give it single values", "L must be above zero", "speed n must be above zero"] {
+    for want in ["σm is compressive", "between the bore a and the outside b", "0 ≤ d_i < d < d_o", "whole number of teeth", "needs units of", "give it single values", "L must be above zero", "speed n must be above zero"] {
         assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
     }
     assert_eq!(errs.len(), 8, "{errs:?}");
+}
+
+#[test]
+fn mechanical_review() {
+    // From the 0.2.16 review: Gerber with a mean stress of round-off is Se/σa (2), not 0; von Mises of 1e300 MPa fits
+    // (1e306 Pa); a fractional number of teeth is refused; beyond 400 teeth the form factor runs towards the rack's 0.485.
+    let o = run(&["a = gerber(100 MPa, 1 Pa, 200 MPa, 600 MPa)", "b = gerber(0 MPa, 150 MPa, 250 MPa, 600 MPa)", "c = vonmises(1e300 MPa, 0 MPa, 0 MPa)",
+        "d = lewis_Y(800)", "lewis_Y(12.5)"]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a"), res("b"), res("c"), res("d")), ("2".into(), "4".into(), "1×10²⁹⁷ GPa".into(), "0.4825".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    assert!(errs.len() == 1 && errs[0].contains("whole number of teeth"), "{errs:?}");
 }
 
 #[test]

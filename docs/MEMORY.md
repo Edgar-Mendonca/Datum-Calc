@@ -426,7 +426,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - The user asked for 0.2.16 while 0.2.15's review ran: 0.2.15's fixes were finished and pushed first (its draft for 0.2.16 kept out of that commit), then 0.2.16 built.
 - `mechanical.rs` with fourteen functions (vonmises, tresca, principal, goodman, gerber, soderberg, buckling, lame_hoop, lame_radial, press_fit, l10_ball, l10_roller, lewis_Y, lewis); pack 36, shaft fatigue and bearing life (field Mechanical): 40 mm shaft, 300 N·m reversed, 400 N·m steady, machined steel 690/580 MPa: n_f 2.24, n_y 5.25; bearing C 30.7 kN at 2.5 kN, 1450 rpm: 21 290 h.
 - The Engineering tab holds seven groups and still fits at 960 px.
-- Checks: 119 engine tests, fuzz with mechanical functions, 128 UI tests.
+- Review (1 defect, 4 small; every formula and table confirmed): Gerber's root written 2/(q + √(q² + 4r)) (the other form gave 0 for a mean stress of 1 Pa); von Mises scaled before squaring; Lewis takes whole teeth from 12, beyond 400 towards the rack's 0.485; a message reworded; the calc packs' help card brought up to date (Control field, packs 28–36).
+- Checks: 120 engine tests, fuzz with mechanical functions, 128 UI tests.
 
 ## 5. Known limits and next steps
 
