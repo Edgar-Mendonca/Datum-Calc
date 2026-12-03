@@ -94,7 +94,7 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
 pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -339,6 +339,8 @@ impl Env {
         if crate::electrical::is_fn(f) { return crate::electrical::call(f, vals, at); }
         // Mechanical and structural (0.2.16): stress, fatigue, buckling, thick cylinders, bearings, gears.
         if crate::mechanical::is_fn(f) { return crate::mechanical::call(f, vals, at); }
+        // HVAC (0.2.17): moist air and ducts.
+        if crate::hvac::is_fn(f) { return crate::hvac::call(f, vals, at); }
         builtin(f, vals, at)
     }
 }

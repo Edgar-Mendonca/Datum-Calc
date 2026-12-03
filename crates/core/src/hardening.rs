@@ -190,8 +190,11 @@ fn random_expr(r: &mut Rng, depth: u32) -> String {
     const MECH: [&str; 12] = ["vonmises(v*1 MPa, 1e300 Pa, a/(1 m)*1 MPa)", "principal(1 MPa, -1e300 MPa, 0 Pa)", "goodman(v*1 MPa, 1 MPa, 1e-300 Pa, 1 MPa)", "gerber(0 MPa, 0 MPa, 1 MPa, 1 MPa)",
         "buckling(1 Pa, 1e-300 m^4, 1 m^2, a, b, 1 Pa)", "lame_hoop(1 MPa, 1e300 Pa, 1 mm, 2 mm, 1.5 mm)", "press_fit(a, 50 mm, 0 mm, 100 mm, 1 Pa)", "l10_ball(1 kN, 1e-300 N, 1 rpm)",
         "l10_roller(v*1 kN, 1 kN, 1 Hz)", "lewis_Y(b*10)", "lewis(1 kN, a, 1 mm, 400)", "tresca(v*1 Pa, v*1 Pa, v*1 Pa)"];
+    // HVAC (0.2.17): moist air at and beyond its ranges.
+    const AIR: [&str; 12] = ["psy_w(v*10 °C, 0.5)", "psy_w(20 °C, b, 1 Pa)", "psy_rh(20 °C, v/100)", "psy_dew(v/1000)", "psy_wb(-90 °C, 1e-6)", "psy_wb(199 °C, 1e300)",
+        "psy_h(1e300 K, 0.01)", "psy_v(20 °C, v, 1e7 Pa)", "psy_rho(a/(1 m)*1 K, 0.01)", "psy_t(1e300 J/kg, 0.01)", "psy_pws(v*1 K)", "deq_rect(a, 1e-300 m)"];
     if depth == 0 || r.below(4) == 0 {
-        return match r.below(13) { 12 => MECH[r.below(12)].into(), 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
+        return match r.below(14) { 13 => AIR[r.below(12)].into(), 12 => MECH[r.below(12)].into(), 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
     }
     match r.below(4) {
         0 | 1 => format!("{} {} {}", random_expr(r, depth - 1), ["+", "-", "*", "/", "^", "<=", ">"][r.below(7)], random_expr(r, depth - 1)),

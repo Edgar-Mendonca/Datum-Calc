@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 36);
+        assert_eq!(cards.len(), 37);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -814,6 +814,23 @@ mod packs {
         assert!(close(v(&e, "S_e"), 229_986_261.656_521_47, 1e-10) && close(v(&e, "σ_a"), 76_155_640.269_471_9, 1e-10));
         assert!(close(v(&e, "σ_m'"), 79_942_689.836_159_83, 1e-10) && close(v(&e, "n_f"), 2.237_185_366_502_493_4, 1e-10));
         assert!(close(v(&e, "n_y"), 5.253_115_664_848_773, 1e-10) && close(v(&e, "L_10h") / 3600.0, 21_285.107_494_252_872, 1e-10));
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn ahu_coil() {
+        // Python on its own (ASHRAE's relations written again, saturation by the iapws package): W_o 0.014225787, W_r
+        // 0.0093001049, mixed 0.010777809 at 54 368.065 J/kg and 26.716876 °C; coil 0.0088599731, 35 451.027 J/kg; 3.0407051
+        // kg/s of dry air; condensate 0.0058315748 kg/s; load 57 203.791 W, sensible 42 646.574 W; dew points 12.218452 and
+        // 12.946382 °C; outdoor wet bulb 23.454186 °C; equivalent diameter 0.83995861 m.
+        let (o, e) = run("ahu-coil");
+        assert!(close(v(&e, "W_o"), 0.014_225_786_610_223_676, 1e-9) && close(v(&e, "W_r"), 0.009_300_104_899_629_407, 1e-9));
+        assert!(close(v(&e, "h_m"), 54_368.064_653_976_3, 1e-9) && close(v(&e, "T_m") - 273.15, 26.716_876_172_453_89, 1e-9));
+        assert!(close(v(&e, "m_a"), 3.040_705_084_522_570_7, 1e-9) && close(v(&e, "m_w"), 0.005_831_574_755_981_522, 1e-8));
+        assert!(close(v(&e, "Q"), 57_203.790_654_783_785, 1e-9) && close(v(&e, "Q_s"), 42_646.574_108_343_49, 1e-9));
+        assert!(close(v(&e, "T_dpc") - 273.15, 12.218_452_085_594_89, 1e-8) && close(v(&e, "T_dpr") - 273.15, 12.946_382_287_239_715, 1e-8));
+        assert!(close(v(&e, "T_wbo") - 273.15, 23.454_186_385_732_67, 1e-8) && close(v(&e, "D_eq"), 0.839_958_613_755_126_1, 1e-12));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
     }
@@ -2192,6 +2209,30 @@ fn mechanical_review() {
     assert_eq!((res("a"), res("b"), res("c"), res("d")), ("2".into(), "4".into(), "1×10²⁹⁷ GPa".into(), "0.4825".into()));
     let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
     assert!(errs.len() == 1 && errs[0].contains("whole number of teeth"), "{errs:?}");
+}
+
+#[test]
+fn hvac() {
+    // Python on its own (ASHRAE's relations, iapws saturation): p_ws 2339.2148 Pa at 20 °C, 259.87381 Pa over ice at −10 °C;
+    // 32 °C, 50 %: W 0.014957697, dew point 20.276791 °C, wet bulb 23.655997 °C, h 70 491.483 J/kg, v 0.88524465 m³/kg,
+    // ρ 1.1465279 kg/m³; −5 °C, 80 %: W 0.0019790249, wet bulb −5.8840891 °C, frost point −7.5849412 °C (CoolProp, with
+    // its enhancement factor: −5.887 and −7.585); at 85 kPa W 0.017913196; a 600 × 300 mm duct is 457.01 mm round.
+    let o = run(&[
+        "a1 = psy_pws(20 °C)", "a2 = psy_pws(-10 °C)", "W = psy_w(32 °C, 50 %)", "b1 = psy_rh(32 °C, W)", "b2 = psy_dew(W)", "b3 = psy_wb(32 °C, W)",
+        "b4 = psy_h(32 °C, W)", "b5 = psy_v(32 °C, W)", "b6 = psy_rho(32 °C, W)", "b7 = psy_t(b4, W)",
+        "W2 = psy_w(-5 °C, 80 %)", "c1 = psy_wb(-5 °C, W2)", "c2 = psy_dew(W2)", "c3 = psy_w(32 °C, 50 %, 85 kPa)", "c4 = deq_rect(600 mm, 300 mm)",
+        "psy_w(32 °C, 1.5)", "psy_wb(20 °C, 0.05)", "psy_dew(0)", "psy_w(150 °C, 100 %)", "psy_h(20 K, 0.01)", "psy_w(300 °C, 0.5)", "deq_rect(0 mm, 300 mm)", "psy_w(20 °C, 0.5, 10 Pa)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a1"), res("a2"), res("W")), ("2.339 kPa".into(), "259.9 Pa".into(), "0.01496".into()));
+    assert_eq!((res("b1"), res("b2"), res("b3"), res("b4")), ("0.5".into(), "20.28 °C".into(), "23.66 °C".into(), "70.49 kJ/kg".into()));
+    assert_eq!((res("b5"), res("b6"), res("b7")), ("0.8852 m³/kg".into(), "1.147 kg/m³".into(), "32 °C".into()));
+    assert_eq!((res("W2"), res("c1"), res("c2"), res("c3"), res("c4")), ("0.001979".into(), "-5.884 °C".into(), "-7.585 °C".into(), "0.01791".into(), "457 mm".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["RH is from 0 to 1", "above saturation", "has no dew point", "reaches the total pressure", "air's temperature", "−100 °C to 200 °C", "sides a and b", "1 kPa to 100 bar"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 8, "{errs:?}");
 }
 
 #[test]

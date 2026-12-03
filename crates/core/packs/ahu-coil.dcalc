@@ -1,0 +1,405 @@
+{
+  "format": 1,
+  "name": "Air-handling unit cooling coil",
+  "title": {
+    "project": "",
+    "number": "PACK-37",
+    "title": "Air-handling unit cooling coil",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Air-handling unit: cooling coil",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "An air-handling unit mixes outdoor air with air returned from the rooms, cools and dehumidifies the mix in a chilled-water coil, and sends it down a rectangular duct. The sheet finds each state of the moist air (humidity ratio, enthalpy, dew point, wet bulb), the mixed state from the dry-air mass balance, the coil's total load less the energy of the condensate, its sensible and latent parts, and checks the coil, the dehumidifying and the duct velocity. Moist air by the ideal-gas relations of ASHRAE Fundamentals, ch. 1, at sea level.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Air states",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "T_o = 33 °C  # outdoor dry bulb (design day)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "RH_o = 45 %",
+      "unit": "%",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "T_r = 24 °C  # return air from the rooms",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "RH_r = 50 %",
+      "unit": "%",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "x_o = 30 %  # outdoor air, share of the dry-air flow",
+      "unit": "%",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "T_c = 13 °C  # leaving the coil",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "math",
+      "text": "RH_c = 95 %",
+      "unit": "%",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "text",
+      "text": "Unit and duct",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "V_s = 2.5 m^3/s  # supply air, at the coil's leaving state",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "Q_coil = 75 kW  # coil's rated capacity at these conditions",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "a = 1000 mm  # duct width",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "math",
+      "text": "b = 600 mm  # duct height",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "math",
+      "text": "v_max = 8 m/s  # highest duct velocity (noise)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "c_w = 4.186 kJ/(kg*K)  # water, for the condensate",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "text",
+      "text": "Outdoor and return air",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "math",
+      "text": "W_o = psy_w(T_o, RH_o)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "math",
+      "text": "h_o = psy_h(T_o, W_o)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "W_r = psy_w(T_r, RH_r)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "h_r = psy_h(T_r, W_r)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "math",
+      "text": "T_wbo = psy_wb(T_o, W_o)  # outdoor wet bulb",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "text",
+      "text": "Mixed air",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "W_m = x_o*W_o + (1 - x_o)*W_r",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "math",
+      "text": "h_m = x_o*h_o + (1 - x_o)*h_r",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "math",
+      "text": "T_m = psy_t(h_m, W_m)  # mixed dry bulb",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "text",
+      "text": "Coil",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "math",
+      "text": "W_c = psy_w(T_c, RH_c)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "math",
+      "text": "h_c = psy_h(T_c, W_c)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "math",
+      "text": "m_a = V_s/psy_v(T_c, W_c)  # dry air through the coil",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "math",
+      "text": "m_w = m_a*(W_m - W_c)  # condensate",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "math",
+      "text": "Q = m_a*(h_m - h_c) - m_w*c_w*(T_c - 0 °C)  # total coil load",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 34,
+      "kind": "math",
+      "text": "Q_s = m_a*(1.006 kJ/(kg*K) + 1.86 kJ/(kg*K)*W_c)*(T_m - T_c)  # sensible part",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 35,
+      "kind": "math",
+      "text": "SHR = Q_s/Q  # sensible heat ratio",
+      "unit": "%",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 36,
+      "kind": "math",
+      "text": "T_dpc = psy_dew(W_c)  # supply dew point",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 37,
+      "kind": "math",
+      "text": "T_dpr = psy_dew(W_r)  # room dew point",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 38,
+      "kind": "text",
+      "text": "Duct",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 39,
+      "kind": "math",
+      "text": "v_d = V_s/(a*b)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 40,
+      "kind": "math",
+      "text": "D_eq = deq_rect(a, b)  # round duct of the same friction",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 41,
+      "kind": "check",
+      "text": "check Q <= Q_coil",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 42,
+      "kind": "check",
+      "text": "check W_c <= W_r",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 43,
+      "kind": "check",
+      "text": "check v_d <= v_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 44,
+      "kind": "plot",
+      "text": "plot psy_w(x, 1) for x in 0 °C .. 35 °C",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 45,
+      "kind": "text",
+      "text": "Ref: ASHRAE Handbook, Fundamentals (2017), ch. 1 Psychrometrics: eqs. 22–23 (humidity ratio), 28 (specific volume), 32 (enthalpy), 33 and 35 (wet bulb), Table 3 (saturation); ch. 21 (equivalent diameter of rectangular ducts, eq. 25).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    },
+    {
+      "id": 46,
+      "kind": "text",
+      "text": "Ref: IAPWS R7-97(2012) (saturation over water) and IAPWS R14-08(2011) (sublimation over ice).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ],
+  "next_id": 47,
+  "ui": {
+    "pack": {
+      "id": "ahu-coil",
+      "field": "HVAC",
+      "desc": "Outdoor and return air mixed, cooled and dehumidified in a coil: every moist-air state by ASHRAE's psychrometric relations, the coil's total, sensible and latent load, the condensate, and the duct velocity checked."
+    }
+  }
+}
