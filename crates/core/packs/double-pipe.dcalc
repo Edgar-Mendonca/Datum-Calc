@@ -92,7 +92,7 @@
     {
       "id": 9,
       "kind": "math",
-      "text": "R_f = 0.0002 m^2*K/W  # fouling, both sides, on the outside area",
+      "text": "R_f = 0.0002 m^2*K/W  # combined fouling of both sides, referred to the outside area",
       "unit": "",
       "style": "input",
       "data": null

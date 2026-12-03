@@ -18,7 +18,7 @@ pub const FUNCTIONS: [(&str, &str); 15] = [
     ("eff_counter(NTU, Cr)", "effectiveness of a counterflow heat exchanger (Cr = C_min/C_max)"),
     ("eff_parallel(NTU, Cr)", "effectiveness of a parallel-flow heat exchanger"),
     ("eff_shell(NTU, Cr)", "effectiveness of a shell-and-tube heat exchanger: one shell pass, 2, 4 … tube passes"),
-    ("eff_cross(NTU, Cr)", "effectiveness of a crossflow heat exchanger, both fluids unmixed"),
+    ("eff_cross(NTU, Cr)", "effectiveness of a crossflow heat exchanger, both fluids unmixed (an approximate formula, good to a few per cent)"),
     ("ntu_counter(ε, Cr)", "NTU a counterflow heat exchanger needs for an effectiveness ε"),
     ("ntu_shell(ε, Cr)", "NTU a shell-and-tube heat exchanger (one shell pass) needs for an effectiveness ε"),
     ("nu_dittus(Re, Pr)", "Nusselt number in a tube, turbulent (Dittus–Boelter), the fluid heated; nu_dittus(Re, Pr, 0.3) cooled"),
@@ -32,9 +32,10 @@ pub const FUNCTIONS: [(&str, &str); 15] = [
 
 pub fn is_fn(f: &str) -> bool { FUNCTIONS.iter().any(|x| x.0.split('(').next() == Some(f)) }
 
-/// erf by its series below 2.5 and erfc by its continued fraction above (Lentz), to about 1e-15.
+/// erf by its series below 2.5 and erfc by its continued fraction (Lentz) from 1.5, where 1 − erf would lose
+/// figures: both to about 1e-15.
 pub fn erf(x: f64) -> f64 { if x < 0.0 { -erf(-x) } else if x < 2.5 { erf_series(x) } else { 1.0 - erfc_cf(x) } }
-pub fn erfc(x: f64) -> f64 { if x < 0.0 { 2.0 - erfc(-x) } else if x < 2.5 { 1.0 - erf_series(x) } else { erfc_cf(x) } }
+pub fn erfc(x: f64) -> f64 { if x < 0.0 { 2.0 - erfc(-x) } else if x < 1.5 { 1.0 - erf_series(x) } else { erfc_cf(x) } }
 
 fn erf_series(x: f64) -> f64 {
     // erf x = (2/√π) e^(−x²) Σ 2ⁿ x^(2n+1)/(1·3·…·(2n+1)): every term positive, so no cancellation.
@@ -51,7 +52,7 @@ fn erfc_cf(x: f64) -> f64 {
     // erfc x = e^(−x²)/√π · 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + 2/(x + …))))), by the modified Lentz method.
     let tiny = 1e-300;
     let (mut f, mut c, mut d) = (x, x, 0.0);
-    for n in 1..500 {
+    for n in 1..2000 {
         let a = n as f64 / 2.0;
         d = x + a * d;
         if d.abs() < tiny { d = tiny; }
@@ -65,16 +66,17 @@ fn erfc_cf(x: f64) -> f64 {
     (-x * x).exp() / std::f64::consts::PI.sqrt() / f
 }
 
+// Written with e^x − 1 and ln(1 + x) taken whole, so Cr near 1 and small NTU keep every figure.
 fn eff_counter(ntu: f64, cr: f64) -> f64 {
-    if (1.0 - cr).abs() < 1e-9 { return ntu / (1.0 + ntu); }
-    let e = (-ntu * (1.0 - cr)).exp();
-    (1.0 - e) / (1.0 - cr * e)
+    if cr == 1.0 { return ntu / (1.0 + ntu); }
+    let em = (-ntu * (1.0 - cr)).exp_m1();
+    -em / ((1.0 - cr) - cr * em)
 }
 
 fn eff_shell(ntu: f64, cr: f64) -> f64 {
     let s = (1.0 + cr * cr).sqrt();
-    let e = (-ntu * s).exp();
-    2.0 / (1.0 + cr + s * (1.0 + e) / (1.0 - e))
+    let em = -(-ntu * s).exp_m1();
+    2.0 / (1.0 + cr + s * (2.0 - em) / em)
 }
 
 /// One of this module's functions, with its arguments worked out.
@@ -98,7 +100,10 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 if !units::same(&v.dim, &TEMP) { return fail("lmtd takes the two end temperature differences of the exchanger, in K (or °C differences).", at); }
                 if v.abs { return fail("lmtd takes temperature differences: subtract the temperatures first (ΔT₁ = T_h,in − T_c,out for counterflow).", at); }
             }
-            "lmtd_F" => if !units::same(&v.dim, &TEMP) { return fail("lmtd_F takes the four temperatures: shell side in and out, tube side in and out.", at); },
+            "lmtd_F" => {
+                if !units::same(&v.dim, &TEMP) { return fail("lmtd_F takes the four temperatures: shell side in and out, tube side in and out.", at); }
+                if v.abs != a[0].abs { return fail("lmtd_F takes four temperatures of the same kind: all in °C (or °F, K), not some of them differences.", at); }
+            }
             _ => if !units::is_none(&v.dim) { return fail(format!("{f}: value {} is a plain number, not {}.", k + 1, units::label(&v.dim)), at); },
         }
     }
@@ -122,11 +127,14 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 if !(d1 > 0.0 && d2 > 0.0 || d1 < 0.0 && d2 < 0.0) {
                     return fail("lmtd: both end differences must be on the same side of zero: the streams cross, or touch, so this arrangement cannot transfer the heat.", at);
                 }
-                if ((d1 - d2) / d2).abs() < 1e-9 { (d1 + d2) / 2.0 } else { (d1 - d2) / (d1 / d2).ln() }
+                if d1 == d2 { d1 } else { (d1 - d2) / ((d1 - d2) / d2).ln_1p() }
             }
             "lmtd_F" => {
                 let (t1, t2, c1, c2) = (x(0, k), x(1, k), x(2, k), x(3, k));
                 if t1 == c1 { return fail("lmtd_F: the two inlets are at the same temperature: no heat flows.", at); }
+                // The hotter stream cools and the colder warms, neither past the other's inlet.
+                let ok = if t1 > c1 { t2 <= t1 && c2 >= c1 && t2 >= c1 && c2 <= t1 } else { t2 >= t1 && c2 <= c1 && t2 <= c1 && c2 >= t1 };
+                if !ok { return fail("lmtd_F: these streams do not exchange heat with each other: the hotter one must cool and the colder one warm, neither past the other's inlet (shell T₁ → T₂, tube t₁ → t₂).", at); }
                 // One stream at a constant temperature (a condenser or boiler): any arrangement is as good as counterflow.
                 if c1 == c2 || t1 == t2 { res.push(1.0); continue; }
                 let r = (t1 - t2) / (c2 - c1);
@@ -143,19 +151,19 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 fv.min(1.0)
             }
             "eff_counter" => eff_counter(ntu()?, cr(1)?),
-            "eff_parallel" => { let (t, c) = (ntu()?, cr(1)?); (1.0 - (-t * (1.0 + c)).exp()) / (1.0 + c) }
+            "eff_parallel" => { let (t, c) = (ntu()?, cr(1)?); -(-t * (1.0 + c)).exp_m1() / (1.0 + c) }
             "eff_shell" => { let (t, c) = (ntu()?, cr(1)?); if t == 0.0 { 0.0 } else { eff_shell(t, c) } }
             "eff_cross" => {
                 let (t, c) = (ntu()?, cr(1)?);
-                if c == 0.0 { 1.0 - (-t).exp() } else { 1.0 - ((1.0 / c) * t.powf(0.22) * ((-c * t.powf(0.78)).exp() - 1.0)).exp() }
+                if c == 0.0 { -(-t).exp_m1() } else { -((1.0 / c) * t.powf(0.22) * (-c * t.powf(0.78)).exp_m1()).exp_m1() }
             }
             "ntu_counter" | "ntu_shell" => {
                 let (e, c) = (x(0, k), cr(1)?);
                 // Counterflow approaches ε = 1 at any Cr as NTU grows; one shell pass approaches 2/(1 + Cr + √(1 + Cr²)).
                 let top = if f == "ntu_counter" { 1.0 } else { 2.0 / (1.0 + c + (1.0 + c * c).sqrt()) };
                 if !(e >= 0.0 && e < top) { return fail(format!("{f}: ε = {} cannot be reached at Cr = {}: the most is {}.", fmt(e), fmt(c), fmt(top)), at); }
-                if f == "ntu_counter" {
-                    if (1.0 - c).abs() < 1e-9 { e / (1.0 - e) } else { ((e - 1.0) / (e * c - 1.0)).ln() / (c - 1.0) }
+                if e == 0.0 { 0.0 } else if f == "ntu_counter" {
+                    if c == 1.0 { e / (1.0 - e) } else { (e * (1.0 - c) / (e * c - 1.0)).ln_1p() / (c - 1.0) }
                 } else {
                     let s = (1.0 + c * c).sqrt();
                     let ee = (2.0 / e - (1.0 + c)) / s;
@@ -167,7 +175,8 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 range("Re", re, 1e4, f64::INFINITY, "the Dittus–Boelter equation")?;
                 range("Pr", pr, 0.6, 160.0, "the Dittus–Boelter equation")?;
                 let nexp = if n == 3 { x(2, k) } else { 0.4 };
-                if nexp != 0.4 && nexp != 0.3 { return fail("nu_dittus: the exponent of Pr is 0.4 (fluid heated) or 0.3 (fluid cooled).", at); }
+                let nexp = if (nexp - 0.4).abs() < 1e-9 { 0.4 } else if (nexp - 0.3).abs() < 1e-9 { 0.3 } else { f64::NAN };
+                if nexp.is_nan() { return fail("nu_dittus: the exponent of Pr is 0.4 (fluid heated) or 0.3 (fluid cooled).", at); }
                 0.023 * re.powf(0.8) * pr.powf(nexp)
             }
             "nu_gnielinski" => {

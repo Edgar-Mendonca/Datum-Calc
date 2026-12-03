@@ -2045,6 +2045,26 @@ fn heat_transfer() {
 }
 
 #[test]
+fn heat_transfer_review() {
+    // From the 0.2.14 review, against 50-digit arithmetic: streams that do not exchange heat with each other are refused
+    // (also for one stream at a constant temperature), and a mix of temperatures and differences; crossflow at Cr 1e-17
+    // is 1 − e⁻¹ = 0.63212056; Cr near 1 and tiny NTU keep their figures; ntu_shell(0) is 0; an exponent 0.1·3 is 0.3.
+    let o = run(&[
+        "lmtd_F(90 °C, 150 °C, 70 °C, 30 °C)", "lmtd_F(100 °C, 100 °C, 20 °C, 120 °C)", "lmtd_F(150 °C, 10 °C, 30 °C, 30 °C)", "lmtd_F(150 °C, 90 °C, 30 °C, 70 K)",
+        "a = lmtd_F(30 °C, 70 °C, 150 °C, 90 °C)", "b = eff_cross(1, 1e-17)", "check abs(eff_counter(1, 0.99999999)/0.5 - 1) <= 1e-8", "d = eff_shell(1e-17, 0.5)*1e17",
+        "e1 = ntu_shell(0, 0.5)", "f = nu_dittus(1e4, 0.7, 0.1*3)", "check abs(lmtd(60 K, 60.0000001 K)/(60.00000005 K) - 1) <= 1e-12",
+    ]);
+    let x = |n: &str| o.regions.iter().find(|r| r.name == n).and_then(|r| r.value.replace(' ', "").replace('−', "-").parse::<f64>().ok()).unwrap_or(f64::NAN);
+    assert!((x("a") - 0.9105).abs() < 1e-4 && (x("b") - 0.632_120_56).abs() < 1e-4 && (x("d") - 1.0).abs() < 1e-4 && x("e1") == 0.0);
+    // ε at Cr = 1 − 1e-8 differs from Cr = 1 (0.5) by about 1e-9 relative; 4 figures show 0 for both, the value must not be off by more.
+    assert!(o.regions.iter().filter_map(|r| r.check.as_ref()).filter(|c| c.pass).count() == 2, "Cr near 1 and nearly equal differences");
+    assert!((x("f") - 0.023 * 1e4f64.powf(0.8) * 0.7f64.powf(0.3)).abs() < 1e-2);
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    assert_eq!(errs.iter().filter(|e| e.contains("do not exchange heat with each other")).count(), 3, "{errs:?}");
+    assert!(errs.iter().any(|e| e.contains("of the same kind")) && errs.len() == 4, "{errs:?}");
+}
+
+#[test]
 fn word_export() {
     // The parts of a .docx, read back from our own zip: names, sizes and CRC-32 as stored.
     fn parts(z: &[u8]) -> Vec<(String, Vec<u8>)> {
