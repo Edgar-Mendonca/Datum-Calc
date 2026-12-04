@@ -2256,6 +2256,46 @@ fn hvac_review() {
 }
 
 #[test]
+fn calculus() {
+    // scipy.integrate.quad: ∫ e^(−x²) over −10 … 10 = √π = 1.7724539; ∫ 1/√x over 0 … 1 = 2; ∫ (1000 + 0.2(T − 300 K)) dT
+    // from 20 °C to 80 °C = 60 277.8 J/kg. Derivatives: d(x³)/dx at 2 = 12, d²(sin x)/dx² at 1 = −sin 1 = −0.84147098,
+    // d³(x⁴) and d⁴(x⁴) at 1 = 24, d(g t²/2)/dt at 3 s = 29.43 m/s. Roots of x³ − 6x² + 11x − 6 are 1, 2, 3; of x² + 1, ±j.
+    let o = run(&[
+        "a1 = integral(x^2, x, 0, 3)", "a2 = integral(exp(-x^2), x, -10, 10)", "a3 = integral(1/sqrt(x), x, 0, 1)",
+        "c_p(T) = 1000 J/(kg*K) + 0.2 J/(kg*K^2)*(T - 300 K)", "a4 = integral(c_p(T), T, 20 °C, 80 °C)", "a5 = integral(x, x, 3, 0)",
+        "x = 7 m", "a6 = integral(x^2, x, 0, 1)", "a7 = x",
+        "b1 = derivative(x^3, x, 2)", "b2 = derivative(sin(x), x, 1, 2)", "b3 = derivative(x^4, x, 1, 3)", "b4 = derivative(x^4, x, 1, 4)", "b5 = derivative(t^2*9.81 m/s^2/2, t, 3 s)",
+        "c1 = polyroots([-6, 11, -6, 1])", "c2 = polyroots([1, 0, 1])",
+        "integral(x^2, x, 0 m, 3 s)", "integral([x, x], x, 0, 1)", "derivative(x, x, 1, 5)", "integral(x, 3, 0, 1)", "polyroots([3])", "integral(1/(x - 0.5)^2, x, 0, 1)",
+    ]);
+    let res = |n: &str| o.regions.iter().find(|r| r.name == n).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!((res("a1"), res("a2"), res("a3"), res("a4"), res("a5")), ("9".into(), "1.772".into(), "2".into(), "60.28 kJ/kg".into(), "-4.5".into()));
+    assert_eq!((res("a6"), res("a7")), ("0.3333".into(), "7 m".into()), "the variable is the line's own; x keeps its value");
+    assert_eq!((res("b1"), res("b2"), res("b3"), res("b4"), res("b5")), ("12".into(), "-0.8415".into(), "24".into(), "24".into(), "29.43 m/s".into()));
+    assert_eq!((res("c1"), res("c2")), ("[1, 2, 3]".into(), "[1j, -1j]".into()));
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["same units", "one value at each point", "order is 1, 2, 3 or 4", "variable's name", "needs a power of x", "at x = 0.5, division by zero"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 6, "{errs:?}");
+    // Drawn as written by hand.
+    assert!(o.regions[0].latex.contains("\\int_{0}^{3}") && o.regions[10].latex.contains("\\frac{\\mathrm{d}^{2}}{\\mathrm{d}x^{2}}"), "{}", o.regions[10].latex);
+}
+
+#[test]
+fn units_and_names_that_clash() {
+    // A name of the sheet's that is also a unit's symbol reads as the name after a number, and the line says so; units
+    // in brackets are units.
+    let o = run(&["m = 2 kg", "a = 998 kg/m^3", "b = 998 (kg/m^3)", "L = 3 m", "c = 2 N*L", "d = 2 (N*L)", "e2 = 5 kg/s"]);
+    let r = |n: &str| o.regions.iter().find(|r| r.name == n).unwrap();
+    assert!(r("a").warn.contains("m is read as your name m") && r("a").result == "124.8 1/kg²", "{:?}", r("a").warn);
+    assert!(r("b").warn.is_empty() && r("b").result == "998 kg/m³", "{} {}", r("b").result, r("b").warn);
+    assert!(r("c").warn.contains("L is read as your name L") && r("c").result == "6 N·m");
+    assert!(r("d").warn.is_empty() && r("d").result == "2 N·L", "{}", r("d").result);
+    assert!(r("e2").warn.is_empty());
+}
+
+#[test]
 fn word_export() {
     // The parts of a .docx, read back from our own zip: names, sizes and CRC-32 as stored.
     fn parts(z: &[u8]) -> Vec<(String, Vec<u8>)> {

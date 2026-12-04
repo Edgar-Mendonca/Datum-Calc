@@ -134,7 +134,11 @@ impl UnitParser<'_> {
             }
             Tok::Op("(") => {
                 self.i += 1;
-                let Some(inner) = self.expr_inner(true) else { self.i = save; return None };
+                // Inside brackets every symbol is a unit, even one the sheet also uses as a name: 998 (kg/m^3).
+                let known = std::mem::take(&mut self.known);
+                let inner = self.expr_inner(true);
+                self.known = known;
+                let Some(inner) = inner else { self.i = save; return None };
                 if self.peek(0) != Some(Tok::Op(")")) { self.i = save; return None; }
                 self.i += 1;
                 UnitExpr { text: format!("({})", inner.text), ..inner }
@@ -167,7 +171,18 @@ impl UnitParser<'_> {
         }
         Some(u)
     }
-    pub fn expr(&mut self) -> Option<UnitExpr> { self.expr_inner(true) }
+    /// A unit after a number; brackets around the whole of it (998 (kg/m^3)) are only the way it was typed.
+    pub fn expr(&mut self) -> Option<UnitExpr> {
+        let mut u = self.expr_inner(true)?;
+        let t = &u.text;
+        if t.starts_with('(') && t.ends_with(')') {
+            // Only when the first bracket closes at the very end: (kg/m^3), not (m/s)*(kg).
+            let mut depth = 0;
+            let whole = t.char_indices().all(|(i, c)| { if c == '(' { depth += 1; } else if c == ')' { depth -= 1; } depth > 0 || i == t.len() - 1 });
+            if whole { u.text = t[1..t.len() - 1].to_string(); }
+        }
+        Some(u)
+    }
 }
 
 struct P<'a> { t: Vec<(Tok, Span)>, i: usize, known: &'a [String], end: usize, depth: u32 }

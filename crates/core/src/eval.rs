@@ -94,7 +94,7 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
 pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -300,6 +300,8 @@ impl Env {
             for (p, v) in saved.into_iter().rev() { match v { Some(v) => { self.vars.insert(p, v); } None => { self.vars.remove(&p); } } }
             return r.map_err(|e| if e.at.0 < body.at.0 || e.at.1 > body.at.1 { e } else { Error { msg: format!("In {f}: {}", e.msg), at } });
         }
+        // Calculus (0.2.18): integral and derivative bind their variable while the expression is worked out.
+        if crate::calculus::is_fn(f) { return crate::calculus::call(self, f, args, at); }
         // Dynamic systems (0.2.11) take a transfer function by its name: poles(G), step(G, t).
         if crate::dynsys::is_fn(f) { return crate::dynsys::call(self, f, args, at); }
         // Gas properties name the gas first: gas_cp(air, 300 K).
@@ -1172,6 +1174,42 @@ thread_local! { static LATER_UNITS: std::cell::RefCell<std::collections::HashSet
 /// The same, for the display unit of a result (set where the sheet starts).
 fn env_has_later_unit(u: &str) -> bool { LATER_UNITS.with(|l| l.borrow().contains(u)) }
 
+/// The expressions of a statement.
+fn stmt_nodes(st: &Stmt) -> Vec<&Node> {
+    match st {
+        Stmt::Assign { e, .. } | Stmt::Func { e, .. } | Stmt::Check { e } | Stmt::UnitDef { e, .. } | Stmt::Show { e } => vec![e],
+        Stmt::Range { start, next, end, .. } => [Some(start), next.as_ref(), Some(end)].into_iter().flatten().collect(),
+        Stmt::Solve { lhs, rhs, lo, hi, .. } => vec![lhs, rhs, lo, hi],
+        Stmt::SolveSys { eqs, vars } => eqs.iter().flat_map(|(a, b)| [a, b]).chain(vars.iter().map(|v| &v.1)).collect(),
+        Stmt::Fit { model, xs, ys, params, .. } => [model, xs, ys].into_iter().chain(params.iter().filter_map(|p| p.1.as_ref())).collect(),
+        Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
+        Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Empty => vec![],
+    }
+}
+
+/// A number with a unit, then × or ÷ and a name of the sheet's that is also a unit symbol: (the unit typed, the name).
+fn clash(n: &Node, known: &[String]) -> Option<(String, String)> {
+    fn first(n: &Node) -> Option<&str> { match &n.e { E::Var(v) => Some(v), E::Bin(_, a, _) | E::Index(a, _) => first(a), _ => None } }
+    match &n.e {
+        E::Bin(op, a, b) => {
+            if matches!(*op, "*" | "/") {
+                if let (E::Num(_, Some(u)), Some(v)) = (&a.e, first(b)) {
+                    if known.iter().any(|k| k == v) && units::find(v).is_some() { return Some((format!("{} {}", typed_num(a), u.text), v.to_string())); }
+                }
+            }
+            clash(a, known).or_else(|| clash(b, known))
+        }
+        E::Neg(a) | E::Group(a) | E::Unit(a, _) | E::Im(_, a) => clash(a, known),
+        E::Call(_, args) => args.iter().find_map(|x| clash(x, known)),
+        E::Mat(_, rows) => rows.iter().flatten().find_map(|x| clash(x, known)),
+        E::Index(a, ix) => clash(a, known).or_else(|| ix.iter().find_map(|x| clash(x, known))),
+        E::Var(_) | E::Num(..) => None,
+    }
+}
+
+fn typed_num(n: &Node) -> String { match &n.e { E::Num(x, _) => { let t = format!("{x}"); if t.len() > 12 { format!("{x:e}") } else { t } } _ => String::new() } }
+
 /// Every name in an expression.
 fn names_in(n: &Node, out: &mut Vec<String>) {
     match &n.e {
@@ -1317,6 +1355,12 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             return o;
         }
     };
+    // A name of the sheet's that is also a unit's symbol stops a unit after a number (998 kg/m^3 divides by the m above):
+    // say so, and how to write the unit.
+    if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, known)) {
+        let full = units::find(&name).and_then(|_| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1)).unwrap_or("the unit");
+        o.warn = format!("After {unit}, {name} is read as your name {name} defined above, not {name} the unit ({full}). For the unit, put the units in brackets, such as 998 (kg/m^3); or give your {name} another name.");
+    }
     if r.kind == Kind::Check && !matches!(st, Stmt::Check { .. } | Stmt::Empty) {
         o.latex = latex::stmt(&st);
         o.error = Some(ErrOut { msg: "A check starts with “check”, such as check sigma <= sigma_allow.".into(), from: 0, to: code.chars().count() });

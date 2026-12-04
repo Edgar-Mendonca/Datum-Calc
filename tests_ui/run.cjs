@@ -289,6 +289,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Tab indents selected program lines, Shift+Tab outdents, Ctrl+Z undoes", tabbed.startsWith("  s = 0\n  for i in 1 .. 10\n") && back.startsWith("s = 0\nfor i in") && (await ed.inputValue()) === back, JSON.stringify([tabbed.slice(0, 40), back.slice(0, 30)]));
   await p7.keyboard.press("Escape"); await p7.waitForTimeout(100);
   await p7.click(".tabs > button:text-is('Math')"); await p7.waitForTimeout(100);
+  check("the Math tab has the Calculus keys, and an integral draws as ∫ with its result", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["∫", "d/dx", "roots"].includes(t)).length === 3 && algText.includes("∫") && algText.includes("=9"), algText.slice(-80));
   check("the Math tab has the Algebra keys", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["simplify", "expand", "factor"].includes(t)).length === 3);
   await p7.click(".tabs > button:text-is('Engineering')"); await p7.waitForTimeout(100);
   check("the Engineering tab has the Properties keys, and properties draw with their fluid", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["water", "steam", "gas"].includes(t)).length === 3 && algText.includes("3214kJ/kg") && algText.includes("CO2") && (await p7.$$(".cpage .katex-error")).length === 0, algText.slice(-200));

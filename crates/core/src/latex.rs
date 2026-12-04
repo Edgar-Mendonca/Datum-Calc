@@ -155,7 +155,13 @@ fn nd(n: &Node, s: &Sub) -> String {
                 "log" if a.len() == 1 => format!("\\log_{{10}}\\left({}\\right)", a[0]),
                 f if (f.starts_with("water_") || f.starts_with("gas_")) && crate::eval::builtin_name(f) => fluid(f, args, &a),
                 f if FUNCS.contains(&f) => format!("\\{}\\left({}\\right)", if matches!(f, "atan2" | "round" | "floor" | "ceil" | "sum" | "mean" | "len" | "asin" | "acos" | "atan" | "abs" | "re" | "im" | "arg" | "conj" | "db" | "par" | "simplify" | "expand" | "factor" | "lsolve" | "identity" | "dot" | "cross" | "rows" | "cols" | "points") { format!("operatorname{{{f}}}") } else { f.to_string() }, a.join(", ")),
-                f if crate::dynsys::is_fn(f) || crate::signal::is_fn(f) || crate::pipeflow::is_fn(f) || crate::heat::is_fn(f) || crate::electrical::is_fn(f) || crate::mechanical::is_fn(f) || crate::hvac::is_fn(f) => format!("\\operatorname{{{}}}\\left({}\\right)", f.replace('_', "\\_"), a.join(", ")),
+                // ∫ₐᵇ f dx and the derivative at a point, as written by hand.
+                "integral" if a.len() == 4 => format!("\\int_{{{}}}^{{{}}} {} \\,\\mathrm{{d}}{}", a[2], a[3], a[0], a[1]),
+                "derivative" if a.len() == 3 || a.len() == 4 => {
+                    let n = if a.len() == 4 { format!("^{{{}}}", a[3]) } else { String::new() };
+                    format!("\\left.\\frac{{\\mathrm{{d}}{n}}}{{\\mathrm{{d}}{}{n}}}\\left({}\\right)\\right|_{{{} = {}}}", a[1], a[0], a[1], a[2])
+                }
+                f if crate::dynsys::is_fn(f) || crate::signal::is_fn(f) || crate::pipeflow::is_fn(f) || crate::heat::is_fn(f) || crate::electrical::is_fn(f) || crate::mechanical::is_fn(f) || crate::hvac::is_fn(f) || f == "polyroots" => format!("\\operatorname{{{}}}\\left({}\\right)", f.replace('_', "\\_"), a.join(", ")),
                 f => format!("{}\\left({}\\right)", name(f), a.join(", ")),
             }
         }

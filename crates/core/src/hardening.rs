@@ -193,8 +193,11 @@ fn random_expr(r: &mut Rng, depth: u32) -> String {
     // HVAC (0.2.17): moist air at and beyond its ranges.
     const AIR: [&str; 12] = ["psy_w(v*10 °C, 0.5)", "psy_w(20 °C, b, 1 Pa)", "psy_rh(20 °C, v/100)", "psy_dew(v/1000)", "psy_wb(-90 °C, 1e-6)", "psy_wb(199 °C, 1e300)",
         "psy_h(1e300 K, 0.01)", "psy_v(20 °C, v, 1e7 Pa)", "psy_rho(a/(1 m)*1 K, 0.01)", "psy_t(1e300 J/kg, 0.01)", "psy_pws(v*1 K)", "deq_rect(a, 1e-300 m)"];
+    // Calculus (0.2.18): integrals and derivatives of odd functions over odd ranges, and roots.
+    const CALC: [&str; 10] = ["integral(x^2*a, x, 0, b)", "integral(1/x, x, -1, 1)", "integral(v, x, 0, 1)", "integral(sin(1/x), x, 1e-3, 1)", "derivative(abs(x)*a, x, 0, 4)",
+        "derivative(1e300*x^4, x, 1e300, 2)", "derivative(sqrt(x), x, 0)", "polyroots(v)", "polyroots([1e300, 1e-300, 1])", "integral(f(x), x, -1e300, 1e300)"];
     if depth == 0 || r.below(4) == 0 {
-        return match r.below(14) { 13 => AIR[r.below(12)].into(), 12 => MECH[r.below(12)].into(), 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
+        return match r.below(15) { 14 => CALC[r.below(10)].into(), 13 => AIR[r.below(12)].into(), 12 => MECH[r.below(12)].into(), 11 => ELEC[r.below(12)].into(), 10 => HEAT[r.below(12)].into(), 9 => FLOWS[r.below(12)].into(), 8 => SIG[r.below(16)].into(), 7 => DYN[r.below(14)].into(), 6 => FLUID[r.below(12)].into(), 5 => MAT[r.below(14)].into(), 4 => CX[r.below(13)].into(), 0 => NUMS[r.below(10)].into(), 1 => format!("{} {}", NUMS[r.below(10)], UNITS[r.below(15)]), 2 => ["a", "b", "v", "g", "pi", "zz"][r.below(6)].into(), _ => format!("({})", random_expr(r, depth.saturating_sub(1))) };
     }
     match r.below(4) {
         0 | 1 => format!("{} {} {}", random_expr(r, depth - 1), ["+", "-", "*", "/", "^", "<=", ">"][r.below(7)], random_expr(r, depth - 1)),

@@ -90,6 +90,11 @@ pub fn node(n: &Node) -> String {
                 "sqrt" if a.len() == 1 => format!("<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e>{}</m:e></m:rad>", a[0]),
                 "cbrt" if a.len() == 1 => format!("<m:rad><m:deg>{}</m:deg><m:e>{}</m:e></m:rad>", r("3"), a[0]),
                 "abs" if a.len() == 1 => delim("|", "|", &a[0]),
+                "integral" if a.len() == 4 => format!("<m:nary><m:naryPr><m:chr m:val=\"∫\"/></m:naryPr><m:sub>{}</m:sub><m:sup>{}</m:sup><m:e>{}{}{}</m:e></m:nary>", a[2], a[3], a[0], rp("\u{2009}d"), a[1]),
+                "derivative" if a.len() == 3 || a.len() == 4 => {
+                    let n = |x: String| if a.len() == 4 { sup(&x, &a[3]) } else { x };
+                    format!("{}{}{}", frac(&n(rp("d")), &n(format!("{}{}", rp("d"), a[1]))), paren(&a[0]), sub(&r("|"), &format!("{}{}{}", a[1], r("="), a[2])))
+                }
                 "exp" if a.len() == 1 => sup(&r("e"), &a[0]),
                 "log" if a.len() == 1 => format!("<m:func><m:fName>{}</m:fName><m:e>{}</m:e></m:func>", sub(&rp("log"), &r("10")), paren(&a[0])),
                 f if (f.starts_with("water_") || f.starts_with("gas_")) && crate::eval::builtin_name(f) => fluid(f, args, &a),

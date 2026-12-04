@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.18 — 2026-12-04
+
+Calculus: integrals and derivatives with units, and polynomial roots; a warning when a name of yours reads in a unit's place.
+
+**Calculus**
+- integral(f, x, a, b): the definite integral of an expression in a variable you name, with units (the units of f times those of x), drawn as ∫ on the sheet. Adaptive Gauss–Kronrod, to about 11 figures; an integrand that is unbounded or jumps inside the range is reported, with the point.
+- derivative(f, x, x0) and derivative(f, x, x0, n): the first to fourth derivative at a point, drawn as d/dx; central differences extrapolated to a zero step (Ridders), about 10 figures for a smooth function.
+- polyroots([v0, v1, …]): every root of a polynomial, complex roots in pairs.
+- The variable belongs to the line: x keeps its own value elsewhere on the sheet.
+- Math › Calculus keys and a help card.
+
+**Units and names**
+- A name of yours that is also a unit's symbol (m, s, h, L, A, K) reads as your name after a number, as before, but the line now says so: with a mass m defined, 998 kg/m^3 divides by it. Units in brackets are always units: 998 (kg/m^3).
+
+**Checks**
+- Integrals against scipy, derivatives against their exact values, the bracket rule and the warning in their own tests. 126 engine tests, with calculus in the grammar fuzz, and 131 UI tests.
+
 ## 0.2.17 — 2026-12-03
 
 HVAC: moist air (psychrometrics) with units, and rectangular ducts. This completes the engineering modules.

@@ -7,6 +7,7 @@ pub mod heat;
 pub mod electrical;
 pub mod mechanical;
 pub mod hvac;
+pub mod calculus;
 pub mod eval;
 pub mod fluids;
 pub mod latex;
