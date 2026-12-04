@@ -127,17 +127,22 @@ impl UnitParser<'_> {
         let save = self.i;
         let mut u = match self.peek(0)? {
             Tok::Id(s) => {
-                if !first && self.known.contains(&s) { return None; }
+                if self.known.contains(&s) && units::find(&s).is_some() {
+                    // Noted when a bracket starts with the name (1.5 (m*g) looks like names), not after a unit (kg/m^3).
+                    if FORCE.with(|f| f.get()) { if first { AS_UNITS.with(|a| { let mut a = a.borrow_mut(); if !a.contains(&s) { a.push(s.clone()); } }); } }
+                    else if !first { return None; }
+                }
                 let (factor, dim, offset) = units::find(&s)?;
                 self.i += 1;
                 UnitExpr { factor, dim, offset, text: s }
             }
             Tok::Op("(") => {
                 self.i += 1;
-                // Inside brackets every symbol is a unit, even one the sheet also uses as a name: 998 (kg/m^3).
-                let known = std::mem::take(&mut self.known);
+                // Inside brackets every symbol is a unit, even one the sheet also uses as a name: 998 (kg/m^3). Such names
+                // are noted, so the line can say it read them as units.
+                let outer = FORCE.with(|f| f.replace(true));
                 let inner = self.expr_inner(true);
-                self.known = known;
+                FORCE.with(|f| f.set(outer));
                 let Some(inner) = inner else { self.i = save; return None };
                 if self.peek(0) != Some(Tok::Op(")")) { self.i = save; return None; }
                 self.i += 1;
@@ -400,8 +405,19 @@ pub fn depth(n: &Node) -> usize {
 /// Names that are never read as a unit after `*` or `/`: the built-in constants (g is gravity, not grams).
 const NOT_UNITS: [&str; 4] = ["g", "e", "R", "c_0"];
 
+thread_local! {
+    /// Inside the brackets of a unit after a number.
+    static FORCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The sheet's names read as units there, on the line parsed last.
+    static AS_UNITS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The sheet's own names that the line parsed last read as units, in brackets after a number: 1.5 (m*g).
+pub fn names_read_as_units() -> Vec<String> { AS_UNITS.with(|a| a.borrow().clone()) }
+
 /// Parses one region's text. `known` are the names defined above it (they stop unit continuation).
 pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
+    AS_UNITS.with(|a| a.borrow_mut().clear());
     let s2 = s.trim_end();
     let s2 = s2.strip_suffix('=').unwrap_or(s2);
     let t = lex(s2)?;

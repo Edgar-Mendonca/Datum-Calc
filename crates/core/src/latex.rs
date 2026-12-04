@@ -156,7 +156,10 @@ fn nd(n: &Node, s: &Sub) -> String {
                 f if (f.starts_with("water_") || f.starts_with("gas_")) && crate::eval::builtin_name(f) => fluid(f, args, &a),
                 f if FUNCS.contains(&f) => format!("\\{}\\left({}\\right)", if matches!(f, "atan2" | "round" | "floor" | "ceil" | "sum" | "mean" | "len" | "asin" | "acos" | "atan" | "abs" | "re" | "im" | "arg" | "conj" | "db" | "par" | "simplify" | "expand" | "factor" | "lsolve" | "identity" | "dot" | "cross" | "rows" | "cols" | "points") { format!("operatorname{{{f}}}") } else { f.to_string() }, a.join(", ")),
                 // ∫ₐᵇ f dx and the derivative at a point, as written by hand.
-                "integral" if a.len() == 4 => format!("\\int_{{{}}}^{{{}}} {} \\,\\mathrm{{d}}{}", a[2], a[3], a[0], a[1]),
+                "integral" if a.len() == 4 => {
+                    let body = if matches!(args[0].e, E::Bin("+" | "-", ..)) { format!("\\left({}\\right)", a[0]) } else { a[0].clone() };
+                    format!("\\int_{{{}}}^{{{}}} {} \\,\\mathrm{{d}}{}", a[2], a[3], body, a[1])
+                }
                 "derivative" if a.len() == 3 || a.len() == 4 => {
                     let n = if a.len() == 4 { format!("^{{{}}}", a[3]) } else { String::new() };
                     format!("\\left.\\frac{{\\mathrm{{d}}{n}}}{{\\mathrm{{d}}{}{n}}}\\left({}\\right)\\right|_{{{} = {}}}", a[1], a[0], a[1], a[2])

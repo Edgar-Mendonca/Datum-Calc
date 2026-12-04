@@ -9,6 +9,10 @@ use crate::units::{self, Dim};
 type R<T> = Result<T, Error>;
 fn fail<T>(msg: impl Into<String>, at: Span) -> R<T> { Err(Error { msg: msg.into(), at }) }
 
+/// Evaluations of the expression allowed for one line, nested integrals and derivatives included.
+const BUDGET: u64 = 2_000_000;
+thread_local! { static WORK: std::cell::Cell<(u32, u64)> = const { std::cell::Cell::new((0, 0)) }; }
+
 /// The functions of this module: name, arguments, what it does (for help and the window's menus).
 pub const FUNCTIONS: [(&str, &str); 3] = [
     ("integral(f, x, a, b)", "definite integral of the expression f in the variable x from a to b, with units: integral(x^2, x, 0, 3) is 9"),
@@ -23,38 +27,44 @@ const XGK: [f64; 8] = [0.991_455_371_120_812_6, 0.949_107_912_342_758_5, 0.864_8
 const WGK: [f64; 8] = [0.022_935_322_010_529_22, 0.063_092_092_629_978_55, 0.104_790_010_322_250_2, 0.140_653_259_715_525_9, 0.169_004_726_639_267_9, 0.190_350_578_064_785_4, 0.204_432_940_075_298_9, 0.209_482_141_084_727_8];
 const WG: [f64; 4] = [0.129_484_966_168_869_7, 0.279_705_391_489_276_7, 0.381_830_050_505_118_9, 0.417_959_183_673_469_4];
 
-/// The integral over [a, b] and the Gauss–Kronrod error estimate.
-fn gk15(g: &mut dyn FnMut(f64) -> R<f64>, a: f64, b: f64) -> R<(f64, f64)> {
+/// The integral over [a, b], the Gauss–Kronrod error estimate, and the integral of |f| (for the scale of the error).
+fn gk15(g: &mut dyn FnMut(f64) -> R<f64>, a: f64, b: f64) -> R<(f64, f64, f64)> {
     let (c, h) = ((a + b) / 2.0, (b - a) / 2.0);
     let fc = g(c)?;
-    let (mut k, mut gs) = (fc * WGK[7], fc * WG[3]);
+    let (mut k, mut gs, mut ab) = (fc * WGK[7], fc * WG[3], fc.abs() * WGK[7]);
     for j in 0..7 {
         let dx = h * XGK[j];
-        let s = g(c - dx)? + g(c + dx)?;
-        k += WGK[j] * s;
-        if j % 2 == 1 { gs += WG[j / 2] * s; }
+        let (f1, f2) = (g(c - dx)?, g(c + dx)?);
+        k += WGK[j] * (f1 + f2);
+        ab += WGK[j] * (f1.abs() + f2.abs());
+        if j % 2 == 1 { gs += WG[j / 2] * (f1 + f2); }
     }
-    Ok((k * h, ((k - gs) * h).abs()))
+    Ok((k * h, ((k - gs) * h).abs(), ab * h.abs()))
 }
 
-/// Adaptive integration: split the interval with the largest error until the total is within tolerance.
-fn integrate(g: &mut dyn FnMut(f64) -> R<f64>, a: f64, b: f64, at: Span) -> R<f64> {
+/// Adaptive integration: split the interval with the largest error until the total is within tolerance, relative to
+/// the integral or (for one that comes out near zero, as a whole period of a sine) to the integral of |f|.
+fn integrate(g: &mut dyn FnMut(f64) -> R<f64>, a: f64, b: f64, at: Span, show: &dyn Fn(f64) -> String) -> R<f64> {
     let mut parts = vec![(a, b, gk15(g, a, b)?)];
+    let done = |parts: &[(f64, f64, (f64, f64, f64))], tol: f64| {
+        let (t, e, s) = parts.iter().fold((0.0, 0.0, 0.0), |m, p| (m.0 + p.2 .0, m.1 + p.2 .1, m.2 + p.2 .2));
+        // An integral below round-off of ∫|f| (a whole period of a sine) is 0: what is left is only rounding.
+        (if t.abs() <= 1e-13 * s { 0.0 } else { t }, e, e <= tol * t.abs() || e <= 1e-14 * s || e <= 1e-300)
+    };
     for _ in 0..2000 {
-        let total: f64 = parts.iter().map(|p| p.2 .0).sum();
-        let err: f64 = parts.iter().map(|p| p.2 .1).sum();
-        if err <= 1e-11 * total.abs() || err <= 1e-300 { return Ok(total); }
+        if let (t, _, true) = done(&parts, 1e-11) { return Ok(t); }
         let (i, _) = parts.iter().enumerate().max_by(|x, y| x.1 .2 .1.total_cmp(&y.1 .2 .1)).unwrap();
         let (lo, hi, _) = parts.swap_remove(i);
         let mid = (lo + hi) / 2.0;
-        if mid == lo || mid == hi { break; }
+        if mid == lo || mid == hi { parts.push((lo, hi, (0.0, f64::INFINITY, 0.0))); break; }
         parts.push((lo, mid, gk15(g, lo, mid)?));
         parts.push((mid, hi, gk15(g, mid, hi)?));
     }
-    let total: f64 = parts.iter().map(|p| p.2 .0).sum();
-    let err: f64 = parts.iter().map(|p| p.2 .1).sum();
-    if err <= 1e-6 * total.abs().max(1e-300) { return Ok(total); }
-    fail(format!("The integral does not settle (its error is about {:.1e} of its value): the function may be unbounded, or jump, inside the range; split the range at the trouble.", err / total.abs().max(1e-300)), at)
+    if let (t, _, true) = done(&parts, 1e-6) { return Ok(t); }
+    let (_, e, _) = done(&parts, 0.0);
+    let worst = parts.iter().max_by(|x, y| x.2 .1.total_cmp(&y.2 .1)).map(|p| (p.0 + p.1) / 2.0).unwrap_or(a);
+    let t: f64 = parts.iter().map(|p| p.2 .0).sum();
+    fail(format!("The integral does not settle (its error is about {:.1e} of its value), worst near {}: the function may be unbounded there; split the range at that point.", e / t.abs().max(1e-300), show(worst)), at)
 }
 
 /// The n-th central difference over step h (each with error in even powers of h).
@@ -105,6 +115,15 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
         let cx = r.iter().any(|z| z.1 != 0.0);
         return Ok(Val { v: r.iter().map(|z| z.0).collect(), im: if cx { r.iter().map(|z| z.1).collect() } else { vec![] }, dim: units::NONE, vec: true, ..Default::default() });
     }
+    // A shared budget: nested integrals multiply their work.
+    let (depth, used) = WORK.with(|w| w.get());
+    WORK.with(|w| w.set((depth + 1, if depth == 0 { 0 } else { used })));
+    let r = calc(env, f, args, at);
+    WORK.with(|w| { let (_, u) = w.get(); w.set((depth, if depth == 0 { 0 } else { u })); });
+    r
+}
+
+fn calc(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
     let want = if f == "integral" { 4..=4 } else { 3..=4 };
     if !want.contains(&args.len()) {
         return fail(if f == "integral" { "integral takes the expression, its variable and the two limits: integral(x^2, x, 0 m, 3 m)." } else { "derivative takes the expression, its variable and the point: derivative(x^3, x, 2); a fourth value for the 2nd, 3rd or 4th derivative." }, at);
@@ -128,14 +147,18 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
         return fail("integral: the two limits need the same units (and both temperatures, or both differences).", at);
     }
     let (xdim, xabs) = (pts[0].dim, pts[0].abs);
+    // A point of the variable for a message, in the units typed for a temperature, else in SI with its unit.
+    let show = move |x: f64| if xabs { format!("{} °C", fmt(x - 273.15)) } else if units::is_none(&xdim) { fmt(x) } else { format!("{} {}", fmt(x), units::label(&xdim)) };
     // The variable is bound while the expression is worked out, then put back as it was.
     let saved = env.vars.get(&name).cloned();
     let mut ydim: Option<(Dim, bool)> = None;
     let body = &args[0];
     let result = {
         let mut g = |x: f64| -> R<f64> {
+            let over = WORK.with(|w| { let (d, u) = w.get(); w.set((d, u + 1)); u + 1 > BUDGET });
+            if over { return fail(format!("{f}: this is too much work (more than {BUDGET} evaluations, as nested integrals of a hard function take); simplify the inner function or its range."), at); }
             env.vars.insert(name.clone(), Val { v: vec![x], dim: xdim, abs: xabs, ..Default::default() });
-            let y = env.eval(body).map_err(|e| Error { msg: format!("{f}: at {name} = {}, {}{}", fmt(x), e.msg.chars().next().map(|c| c.to_lowercase().to_string()).unwrap_or_default(), e.msg.chars().skip(1).collect::<String>()), at: e.at })?;
+            let y = env.eval(body).map_err(|e| Error { msg: format!("{f}: at {name} = {}, {}{}", show(x), e.msg.chars().next().map(|c| c.to_lowercase().to_string()).unwrap_or_default(), e.msg.chars().skip(1).collect::<String>()), at: e.at })?;
             if y.vec || y.mat() { return fail(format!("{f}: the expression must give one value at each point, not a vector."), body.at); }
             if y.cx() { return fail(format!("{f}: the expression is complex here; {f} works on real values (take re or abs first)."), body.at); }
             match ydim {
@@ -144,20 +167,34 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
                 _ => {}
             }
             let v = y.x();
-            if !v.is_finite() { return fail(format!("{f}: the expression is not finite at {name} = {}.", fmt(x)), body.at); }
+            if !v.is_finite() { return fail(format!("{f}: the expression is not finite at {name} = {}.", show(x)), body.at); }
             Ok(v)
         };
         if f == "integral" {
             let (a, b) = (pts[0].x(), pts[1].x());
-            if a == b { Ok(0.0) } else { integrate(&mut g, a.min(b), a.max(b), at).map(|v| if a > b { -v } else { v }) }
+            // Equal limits: 0, in the units the integrand has there.
+            if a == b { g(a).map(|_| 0.0) } else { integrate(&mut g, a.min(b), a.max(b), at, &show).map(|v| if a > b { -v } else { v }) }
         } else {
             let x0 = pts[0].x();
-            let h0 = if x0 != 0.0 { 0.1 * x0.abs() } else { 0.1 };
-            ridders(&mut g, x0, h0, order).and_then(|(v, e)| {
-                if e.is_finite() && e <= 1e-5 * v.abs().max(1e-300) || e <= 1e-12 { Ok(v) } else {
-                    fail(format!("{f}: the derivative does not settle at this point (the function may have a kink or jump there, or change too fast)."), at)
+            // First steps from a tenth of the point's size (of 10 for a temperature, so 1 K) down by tens; the one with the
+            // smallest error is kept, so a fast function, a large or small x0 and a narrow range of validity all work.
+            let m = if xabs { 10.0 } else { x0.abs().max(1.0) };
+            let fx = g(x0)?;
+            let mut best: Option<(f64, f64)> = None;
+            let mut first_err = None;
+            for k in 0..7 {
+                match ridders(&mut g, x0, 0.1 * m * 10f64.powi(-k), order) {
+                    Ok((v, e)) if best.is_none_or(|b| e < b.1) => best = Some((v, e)),
+                    Ok(_) => {}
+                    Err(e) => { if first_err.is_none() { first_err = Some(e); } }
                 }
-            })
+            }
+            match best {
+                // Settled: relative to the result, or to the function's own size over the scale of x.
+                Some((v, e)) if e.is_finite() && (e <= 1e-5 * v.abs() || e <= 1e-9 * fx.abs().max(1e-300) / m.powi(order as i32)) => Ok(v),
+                Some(_) => fail(format!("{f}: the derivative does not settle at this point (the function may have a kink or jump there, or change too fast)."), at),
+                None => Err(first_err.unwrap_or_else(|| Error { msg: format!("{f}: no derivative here."), at })),
+            }
         }
     };
     match saved { Some(v) => { env.vars.insert(name.clone(), v); } None => { env.vars.remove(&name); } }
@@ -168,17 +205,23 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
     Ok(Val::num(v, dim))
 }
 
-fn fmt(x: f64) -> String { let t = format!("{x:.6}"); t.trim_end_matches('0').trim_end_matches('.').to_string() }
+/// A number for a message: up to six decimals, or in powers of ten when large or small.
+fn fmt(x: f64) -> String {
+    if x != 0.0 && !(1e-4..1e9).contains(&x.abs()) { return format!("{x:.4e}"); }
+    let t = format!("{x:.6}");
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn rules() {
+        let show = |x: f64| fmt(x);
         let mut sq = |x: f64| -> R<f64> { Ok(x * x) };
-        assert!((integrate(&mut sq, 0.0, 3.0, (0, 0)).unwrap() - 9.0).abs() < 1e-13);
+        assert!((integrate(&mut sq, 0.0, 3.0, (0, 0), &show).unwrap() - 9.0).abs() < 1e-13);
         let mut s = |x: f64| -> R<f64> { Ok(x.sin()) };
-        assert!((integrate(&mut s, 0.0, std::f64::consts::PI, (0, 0)).unwrap() - 2.0).abs() < 1e-13);
+        assert!((integrate(&mut s, 0.0, std::f64::consts::PI, (0, 0), &show).unwrap() - 2.0).abs() < 1e-13);
         let mut e = |x: f64| -> R<f64> { Ok(x.exp()) };
         let (d, _) = ridders(&mut e, 1.0, 0.1, 1).unwrap();
         assert!((d - 1f64.exp()).abs() < 1e-10);

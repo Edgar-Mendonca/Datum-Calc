@@ -2296,6 +2296,28 @@ fn units_and_names_that_clash() {
 }
 
 #[test]
+fn calculus_review() {
+    // From the 0.2.18 review: derivatives at a large point, of a fast function and of water at 20 °C (a step of 1 K, not
+    // 29 K); integrals that come out near zero (a whole period, nested); a sum as the integrand drawn in brackets; the
+    // clash warned through 2*998 kg/m^3 and −998 kg/m^3 and for a bracket that reads a name as a unit; not for a
+    // function's own parameter, nor for a product typed with spaces. Exact: cos(100) = 0.86231887, sin(50) = −0.26237485,
+    // 1000·cos(1000) = 562.37964.
+    let o = run(&[
+        "a1 = derivative(sin(x), x, 100)", "a2 = derivative(sin(x), x, 50, 4)", "a3 = derivative(sin(1000*x), x, 1)", "a4 = derivative(water_h(T, 1 bar), T, 20 °C)",
+        "b1 = integral(sin(y + 0.24), y, 0, 2*pi)", "b2 = integral(integral(sin(y)*exp(x), y, 0, 2*pi), x, 0, 1)", "b3 = integral(x - 0.5, x, 0, 1)",
+        "m = 3 kg", "c1 = 2*998 kg/m^3", "c2 = -998 kg/m^3", "c3 = 1.5 (m*s)", "f(m) = 2 kg*m", "c4 = 2 N * m",
+    ]);
+    let r = |n: &str| o.regions.iter().find(|r| r.name == n).unwrap();
+    assert_eq!((r("a1").result.as_str(), r("a2").result.as_str(), r("a3").result.as_str()), ("0.8623", "-0.2624", "562.4"));
+    assert!(r("a4").result.starts_with("4.18") && r("a4").error.is_none(), "{} {:?}", r("a4").result, r("a4").error);
+    assert_eq!((r("b1").result.as_str(), r("b2").result.as_str(), r("b3").result.as_str()), ("0", "0", "0"));
+    assert!(r("b3").latex.contains("\\left(x - 0.5\\right)"), "{}", r("b3").latex);
+    assert!(r("c1").warn.contains("m is read as your name m") && r("c2").warn.contains("m is read as your name m"));
+    assert!(r("c3").warn.contains("read as the unit m"), "{}", r("c3").warn);
+    assert!(r("f").warn.is_empty() && r("c4").warn.is_empty(), "{} | {}", r("f").warn, r("c4").warn);
+}
+
+#[test]
 fn word_export() {
     // The parts of a .docx, read back from our own zip: names, sizes and CRC-32 as stored.
     fn parts(z: &[u8]) -> Vec<(String, Vec<u8>)> {

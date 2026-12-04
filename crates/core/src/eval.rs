@@ -1188,22 +1188,28 @@ fn stmt_nodes(st: &Stmt) -> Vec<&Node> {
     }
 }
 
-/// A number with a unit, then × or ÷ and a name of the sheet's that is also a unit symbol: (the unit typed, the name).
-fn clash(n: &Node, known: &[String]) -> Option<(String, String)> {
+/// A number with a unit, then × or ÷ (typed without spaces, as a unit is) and a name of the sheet's that is also a unit
+/// symbol: (the number and unit typed, the name). `2 N * L` with spaces is a product meant as such.
+fn clash(n: &Node, known: &[String], code: &str) -> Option<(String, String)> {
     fn first(n: &Node) -> Option<&str> { match &n.e { E::Var(v) => Some(v), E::Bin(_, a, _) | E::Index(a, _) => first(a), _ => None } }
+    // The number just before the operator: 2*998 kg/m^3 and −998 kg/m^3 end in 998 kg.
+    fn last(n: &Node) -> Option<&Node> { match &n.e { E::Num(_, Some(_)) => Some(n), E::Bin("*" | "/", _, b) => last(b), E::Neg(a) => last(a), _ => None } }
     match &n.e {
         E::Bin(op, a, b) => {
             if matches!(*op, "*" | "/") {
-                if let (E::Num(_, Some(u)), Some(v)) = (&a.e, first(b)) {
-                    if known.iter().any(|k| k == v) && units::find(v).is_some() { return Some((format!("{} {}", typed_num(a), u.text), v.to_string())); }
+                if let (Some(num), Some(v)) = (last(a), first(b)) {
+                    let gap: String = code.chars().skip(num.at.1).take(b.at.0.saturating_sub(num.at.1)).collect();
+                    if let E::Num(_, Some(u)) = &num.e {
+                        if !gap.contains(' ') && known.iter().any(|k| k == v) && units::find(v).is_some() { return Some((format!("{} {}", typed_num(num), u.text), v.to_string())); }
+                    }
                 }
             }
-            clash(a, known).or_else(|| clash(b, known))
+            clash(a, known, code).or_else(|| clash(b, known, code))
         }
-        E::Neg(a) | E::Group(a) | E::Unit(a, _) | E::Im(_, a) => clash(a, known),
-        E::Call(_, args) => args.iter().find_map(|x| clash(x, known)),
-        E::Mat(_, rows) => rows.iter().flatten().find_map(|x| clash(x, known)),
-        E::Index(a, ix) => clash(a, known).or_else(|| ix.iter().find_map(|x| clash(x, known))),
+        E::Neg(a) | E::Group(a) | E::Unit(a, _) | E::Im(_, a) => clash(a, known, code),
+        E::Call(_, args) => args.iter().find_map(|x| clash(x, known, code)),
+        E::Mat(_, rows) => rows.iter().flatten().find_map(|x| clash(x, known, code)),
+        E::Index(a, ix) => clash(a, known, code).or_else(|| ix.iter().find_map(|x| clash(x, known, code))),
         E::Var(_) | E::Num(..) => None,
     }
 }
@@ -1357,9 +1363,14 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
     };
     // A name of the sheet's that is also a unit's symbol stops a unit after a number (998 kg/m^3 divides by the m above):
     // say so, and how to write the unit.
-    if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, known)) {
-        let full = units::find(&name).and_then(|_| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1)).unwrap_or("the unit");
-        o.warn = format!("After {unit}, {name} is read as your name {name} defined above, not {name} the unit ({full}). For the unit, put the units in brackets, such as 998 (kg/m^3); or give your {name} another name.");
+    // The line's own names (a function's parameters, the unknown of solve or plot) are meant as names.
+    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), _ => vec![] };
+    let sheet_names: Vec<String> = known.iter().filter(|k| !own.contains(k)).cloned().collect();
+    let full = |name: &str| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1).unwrap_or("the unit");
+    if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, &sheet_names, code)) {
+        o.warn = format!("After {unit}, {name} is read as your name {name} defined above, not {name} the unit ({}). For the unit, put the units in brackets, such as 998 (kg/m^3); or give your {name} another name.", full(&name));
+    } else if let Some(name) = parse::names_read_as_units().into_iter().find(|n| sheet_names.contains(n)) {
+        o.warn = format!("In brackets after a number, {name} is read as the unit {name} ({}), not your name {name}: brackets after a number hold units. For your name, write the number and a *: 1.5*({name}…).", full(&name));
     }
     if r.kind == Kind::Check && !matches!(st, Stmt::Check { .. } | Stmt::Empty) {
         o.latex = latex::stmt(&st);
@@ -2039,7 +2050,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
 fn set_result(o: &mut RegionOut, v: &Val, r: &Region, f: &Fmt) {
     let (t, x, val, unit) = show_val(v, &r.unit, f);
     if !r.unit.trim().is_empty() && !v.logic {
-        if let Ok(u) = units::parse(&r.unit) { if !units::same(&u.dim, &v.dim) { o.warn = format!("{} cannot show {}; shown in {}.", units::pretty(&r.unit), dim_name(&v.dim), if unit.is_empty() { "plain numbers".into() } else { unit.clone() }); } }
+        if let Ok(u) = units::parse(&r.unit) { if !units::same(&u.dim, &v.dim) { let w = format!("{} cannot show {}; shown in {}.", units::pretty(&r.unit), dim_name(&v.dim), if unit.is_empty() { "plain numbers".into() } else { unit.clone() }); o.warn = if o.warn.is_empty() { w } else { format!("{} {w}", o.warn) }; } }
         else if env_has_later_unit(&r.unit) { o.warn = format!("{} is a unit defined further down: move its line above this one.", r.unit); }
         else { o.warn = format!("“{}” is not a unit.", r.unit); }
     }
