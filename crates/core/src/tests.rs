@@ -2478,6 +2478,32 @@ fn optimisation() {
         assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
     }
     assert_eq!(errs.len(), 8, "{errs:?}");
+    // From the 0.2.19 review: objectives that grow faster than the penalty (x·y·z, b·h², an area with a volume),
+    // constraints with both sides zero at the guesses, strict inequalities, checks of equalities, guesses of zero,
+    // poles, and values without a least one. References: SLSQP or exact.
+    let o2 = run(&[
+        "maximize x*y*z for x = 1 m, y = 1 m, z = 1 m with x + 2*y + 2*z <= 72 m, x >= 0 m, y >= 0 m, z >= 0 m",
+        "maximize b*h^2/6 for b = 100 mm, h = 100 mm with b*h <= 0.01 m^2, b >= 50 mm, h <= 400 mm",
+        "minimize 2*pi*r^2 + 2*pi*r*h for r = 10 cm, h = 10 cm with pi*r^2*h >= 330 mL, r >= 1 mm, h >= 1 mm",
+        "minimize (x - 5 nm)^2/(1 nm^2) + (y - 3 nm)^2/(1 nm^2) for x = 1 nm, y = 1 nm with x - y <= 0 m", "check x - y <= 0 m",
+        "minimize (T - 50 °C)^2/(1 K^2) for T = 20 °C with T - 30 °C <= 0 K", "check T - 30 °C <= 0 K",
+        "minimize (w + 5)^2 for w = 1 with w > 0", "check w > 0",
+        "minimize v^2 + q^2 for v = 3, q = 4 with v - q = 1", "check v - q == 1",
+        "minimize (s - 300 MPa)^2/(1 MPa^2) for s = 0 Pa",
+        "minimize k^2 + n^2 for k = 0, n = 0 with k + n >= 1e-6",
+        "minimize 1/(a - 1) for a in 0 .. 2", "minimize -c^2 for c = 1", "minimize d^2 for d in 0 .. 5",
+        "minimize f for e = 1, f = 1 with e^2 + f^2 <= 1, (e - 2)^2 + f^2 <= 1",
+    ]);
+    let rs: Vec<String> = o2.regions.iter().map(|r| r.error.as_ref().map(|e| format!("ERR {}", e.msg)).unwrap_or(r.result.clone())).collect();
+    assert_eq!(rs[0], "x = 24 m, y = 12 m, z = 12 m; max = 3456 m³, limited by x + 2*y + 2*z <= 72 m");
+    assert_eq!(rs[1], "b = 50 mm, h = 200 mm; max = 333\u{2009}300 mm³, limited by b*h <= 0.01 m^2 and b >= 50 mm");
+    assert_eq!(rs[2], "r = 37.45 mm, h = 74.9 mm; min = 26\u{2009}440 mm², limited by pi*r^2*h >= 330 mL");
+    assert!(rs[3].starts_with("x = 4×10⁻⁶ mm, y = 4×10⁻⁶ mm; min = 2, limited by x - y <= 0 m"), "{}", rs[3]);
+    assert!(rs[5].ends_with("limited by T - 30 °C <= 0 K") && rs[7].ends_with("limited by w > 0") && rs[9].starts_with("v = 0.5, q = -0.5"), "{rs:?}");
+    for i in [4, 6, 8, 10] { assert!(o2.regions[i].check.as_ref().unwrap().pass, "{}", rs[i]); }
+    assert!(rs[11].starts_with("s = 300 MPa") && rs[12].starts_with("k = 500×10⁻⁹, n = 500×10⁻⁹"), "{} {}", rs[11], rs[12]);
+    assert!(rs[13].contains("falls without limit near a = 1") && rs[14].contains("no least value") && rs[15].starts_with("d = 0;") && o2.regions[15].warn.contains("end"), "{rs:?}");
+    assert!(rs[16].contains("does not settle"), "{}", rs[16]);
     // The variables are defined for the lines below; drawn as min over the variables.
     assert!(o.regions[0].latex.starts_with("\\min_{r, h}") && o.regions[5].latex.starts_with("\\max_{k \\in"), "{}", o.regions[5].latex);
 }

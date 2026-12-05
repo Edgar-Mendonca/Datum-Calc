@@ -9,34 +9,44 @@ pub enum Fail {
     Unbounded,
     /// The constraints cannot all be met near the guesses: the largest scaled violation left.
     Infeasible(f64),
+    /// The search did not settle (constraints that leave almost no room, or a value without a least one).
+    Unsettled,
+    /// Over a range, the value falls without limit near this point (a pole).
+    Pole(f64),
     /// The objective cannot be worked out at the guesses.
     Undefined,
 }
 
 /// The least value of f over [a, b]: the best of 200 evenly spaced points, then Brent's method between its
 /// neighbours, so the result is the global least value unless a narrower dip hides between two points.
-/// Points where f cannot be worked out are skipped. None if it can be worked out nowhere.
-pub fn min_range(f: &mut dyn FnMut(f64) -> Option<f64>, a: f64, b: f64) -> Option<f64> {
+/// Points where f cannot be worked out are skipped (Undefined if it can be worked out nowhere). A least value far
+/// below every point of the scan, between two of them, is a pole: the value falls without limit there.
+pub fn min_range(f: &mut dyn FnMut(f64) -> Option<f64>, a: f64, b: f64) -> Result<f64, Fail> {
     const N: usize = 200;
     let xs: Vec<f64> = (0..=N).map(|i| if i == N { b } else { a + (b - a) * i as f64 / N as f64 }).collect();
     let fs: Vec<f64> = xs.iter().map(|&x| f(x).filter(|v| !v.is_nan()).unwrap_or(f64::INFINITY)).collect();
-    let i = (0..=N).min_by(|&p, &q| fs[p].total_cmp(&fs[q]))?;
-    if fs[i] == f64::INFINITY { return None; }
+    let i = (0..=N).min_by(|&p, &q| fs[p].total_cmp(&fs[q])).ok_or(Fail::Undefined)?;
+    if fs[i] == f64::INFINITY { return Err(Fail::Undefined); }
+    if fs[i] == f64::NEG_INFINITY { return Err(Fail::Pole(xs[i])); }
     let (lo, hi) = (xs[i.saturating_sub(1)], xs[(i + 1).min(N)]);
     let mut g = |x: f64| f(x).filter(|v| !v.is_nan()).unwrap_or(f64::INFINITY);
-    let x = brent(&mut g, lo, hi, xs[i], fs[i]);
-    Some(if g(x) <= fs[i] { x } else { xs[i] })
+    let x = brent(&mut g, lo, hi, xs[i], fs[i], (b - a).abs());
+    let gx = g(x);
+    let top = fs.iter().filter(|v| v.is_finite()).fold(fs[i], |m, v| m.max(*v));
+    if gx < fs[i] - 1e3 * ((top - fs[i]) + fs[i].abs()) || gx == f64::NEG_INFINITY { return Err(Fail::Pole(x)); }
+    Ok(if gx <= fs[i] { x } else { xs[i] })
 }
 
 /// Brent's minimisation on [a, b] from the point x (value fx): golden sections, with parabolic steps when they fit.
-fn brent(f: &mut dyn FnMut(f64) -> f64, mut a: f64, mut b: f64, x: f64, fx: f64) -> f64 {
+/// `width` is that of the whole range, for the tolerance near zero.
+fn brent(f: &mut dyn FnMut(f64) -> f64, mut a: f64, mut b: f64, x: f64, fx: f64, width: f64) -> f64 {
     const C: f64 = 0.381_966_011_250_105_1;
     let (mut x, mut w, mut v) = (x, x, x);
     let (mut fx, mut fw, mut fv) = (fx, fx, fx);
     let (mut d, mut e) = (0.0f64, 0.0f64);
     for _ in 0..200 {
         let m = 0.5 * (a + b);
-        let tol = 1e-10 * x.abs() + 1e-14 * (b - a).abs().max(f64::MIN_POSITIVE);
+        let tol = 1e-10 * x.abs() + 1e-14 * width.max(f64::MIN_POSITIVE);
         let t2 = 2.0 * tol;
         if (x - m).abs() <= t2 - 0.5 * (b - a) { break; }
         let mut golden = true;
@@ -90,10 +100,10 @@ pub fn min_from(p: &mut Problem, z0: &[f64], eq: &[bool]) -> Result<Vec<f64>, Fa
     let fs = if fs > 0.0 && fs.is_finite() { fs } else { 1.0 };
     let m = c0.len();
     let (mut lam, mut mu) = (vec![0.0; m], 10.0);
-    let mut z = z0.to_vec();
-    let mut viol_prev = f64::INFINITY;
     let viol = |c: &[f64]| c.iter().zip(eq).fold(0.0f64, |m, (v, &e)| m.max(if e { v.abs() } else { v.max(0.0) }));
-    for _ in 0..60 {
+    let (mut z, mut good, mut v_good) = (z0.to_vec(), z0.to_vec(), viol(&c0));
+    let mut viol_prev = f64::INFINITY;
+    for _ in 0..100 {
         // The augmented Lagrangian for these multipliers and this penalty.
         let mut lag = |z: &[f64]| -> f64 {
             let Some((f, c)) = p(z) else { return f64::INFINITY };
@@ -103,20 +113,67 @@ pub fn min_from(p: &mut Problem, z0: &[f64], eq: &[bool]) -> Result<Vec<f64>, Fa
             }
             if l.is_nan() { f64::INFINITY } else { l }
         };
-        z = bfgs(&mut lag, &z)?;
-        let Some((f, c)) = p(&z) else { return Err(Fail::Undefined) };
-        if !f.is_finite() || f / fs < -1e12 || z.iter().any(|v| v.abs() > 1e12) { return Err(Fail::Unbounded); }
+        let zn = match bfgs(&mut lag, &z) { Ok(zn) => Some(zn), Err(Fail::Unbounded) if m > 0 => None, Err(e) => return Err(e) };
+        let pc = zn.as_ref().and_then(|zn| p(zn));
+        // A subproblem with no least value, or one that runs far off: the penalty is too weak for the objective (x·y
+        // grows faster than it), so stronger, from the last good point. With no constraints, or at the strongest
+        // penalty, the value has no least value.
+        let bad = match (&zn, &pc) {
+            (Some(zn), Some((f, c))) => !f.is_finite() || zn.iter().any(|v| v.abs() > 1e9) || (viol(c) > 1.0 && viol(c) > 10.0 * v_good),
+            _ => true,
+        };
+        if bad {
+            if m == 0 || mu >= 1e12 { return Err(Fail::Unbounded); }
+            mu *= 10.0;
+            z = good.clone();
+            continue;
+        }
+        let (Some(zn), Some((f, c))) = (zn, pc) else { return Err(Fail::Undefined) };
+        if f / fs < -1e12 { return Err(Fail::Unbounded); }
+        z = zn;
         let v = viol(&c);
-        let old = lam.clone();
-        for i in 0..m { lam[i] = if eq[i] { lam[i] + mu * c[i] } else { (lam[i] + mu * c[i]).max(0.0) }; }
-        let dl = lam.iter().zip(&old).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-        if v <= 1e-10 && dl <= 1e-8 * (1.0 + lam.iter().fold(0.0f64, |m, a| m.max(a.abs()))) { return Ok(z); }
         if m == 0 { return Ok(z); }
-        if v > 0.25 * viol_prev { mu = (mu * 10.0).min(1e12); }
-        viol_prev = v;
+        // The point is stationary for the multipliers λ + μc (which the update below takes), so once it is feasible
+        // and an inequality left inside has no multiplier (|max(c, −λ/μ)| small), it is the optimum; the projection
+        // then meets the active constraints to round-off.
+        let kkt = (0..m).fold(0.0f64, |k, i| k.max(if eq[i] { c[i].abs() } else { c[i].max(-lam[i] / mu).abs() }));
+        if kkt <= 1e-9 { return Ok(polish(p, z, eq)); }
+        for i in 0..m { lam[i] = if eq[i] { lam[i] + mu * c[i] } else { (lam[i] + mu * c[i]).max(0.0) }; }
+        (good, v_good) = (z.clone(), v);
+        if kkt > 0.25 * viol_prev { mu = (mu * 10.0).min(1e12); }
+        viol_prev = kkt;
     }
+    // Not settled: constraints that are met (to round-off) but whose multipliers keep growing leave almost no room
+    // (two circles that touch); constraints not met cannot be.
     let v = p(&z).map(|(_, c)| viol(&c)).unwrap_or(f64::INFINITY);
-    if v <= 1e-7 { Ok(z) } else { Err(Fail::Infeasible(v)) }
+    if v <= 1e-6 { Err(Fail::Unsettled) } else { Err(Fail::Infeasible(v)) }
+}
+
+/// The optimum moved onto its active constraints (the equalities and the inequalities at their limits) by
+/// least-change Newton steps, so they hold to round-off rather than to the optimiser's tolerance.
+fn polish(p: &mut Problem, mut z: Vec<f64>, eq: &[bool]) -> Vec<f64> {
+    let n = z.len();
+    let tot = |c: &[f64]| c.iter().zip(eq).fold(0.0f64, |m, (v, &e)| m.max(if e { v.abs() } else { v.max(0.0) }));
+    for _ in 0..4 {
+        let Some((_, c)) = p(&z) else { break };
+        let act: Vec<usize> = (0..c.len()).filter(|&i| eq[i] || c[i] > -1e-9).collect();
+        let res = |c: &[f64]| act.iter().fold(0.0f64, |m, &i| m.max(c[i].abs()));
+        if act.is_empty() || act.len() > n || res(&c) < 1e-15 { break; }
+        let mut jac = vec![vec![0.0; n]; act.len()];
+        for j in 0..n {
+            let h = 1e-7 * z[j].abs().max(1.0);
+            let mut zz = z.clone();
+            zz[j] += h;
+            let Some((_, ch)) = p(&zz) else { return z };
+            for (k, &i) in act.iter().enumerate() { jac[k][j] = (ch[i] - c[i]) / h; }
+        }
+        let jjt: Vec<Vec<f64>> = jac.iter().map(|a| jac.iter().map(|b| a.iter().zip(b).map(|(x, y)| x * y).sum()).collect()).collect();
+        let Some(y) = crate::solve::linear(jjt, act.iter().map(|&i| -c[i]).collect()) else { break };
+        let zn: Vec<f64> = (0..n).map(|j| z[j] + jac.iter().zip(&y).map(|(r, y)| r[j] * y).sum::<f64>()).collect();
+        let Some((_, cn)) = p(&zn) else { break };
+        if res(&cn) < res(&c) && tot(&cn) <= tot(&c) + 1e-14 { z = zn; } else { break; }
+    }
+    z
 }
 
 /// The gradient by central differences.
@@ -142,12 +199,13 @@ fn bfgs(f: &mut dyn FnMut(&[f64]) -> f64, z0: &[f64]) -> Result<Vec<f64>, Fail> 
     let mut z = z0.to_vec();
     let mut fz = f(&z);
     if !fz.is_finite() { return Err(Fail::Undefined); }
+    let f_start = fz;
     let mut g = grad(f, &z, fz);
     let mut h = vec![vec![0.0; n]; n];
     for (i, r) in h.iter_mut().enumerate() { r[i] = 1.0; }
     let mut fresh = true;
     for _ in 0..2000 {
-        if g.iter().all(|v| v.abs() <= 1e-10 * fz.abs().max(1.0)) { break; }
+        if g.iter().zip(&z).all(|(v, x)| v.abs() * x.abs().max(1.0) <= 1e-10 * fz.abs().max(1.0)) { break; }
         let mut d: Vec<f64> = h.iter().map(|r| -r.iter().zip(&g).map(|(a, b)| a * b).sum::<f64>()).collect();
         let mut slope: f64 = d.iter().zip(&g).map(|(a, b)| a * b).sum();
         // Not downhill (the update has lost its way): start again from the gradient.
@@ -159,7 +217,8 @@ fn bfgs(f: &mut dyn FnMut(&[f64]) -> f64, z0: &[f64]) -> Result<Vec<f64>, Fail> 
         }
         // A first step of at most 1 in the scaled variables (they are of order one).
         let len = d.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-        let mut a = if fresh && len > 1.0 { 1.0 / len } else { 1.0 };
+        let a0 = if fresh && len > 1.0 { 1.0 / len } else { 1.0 };
+        let mut a = a0;
         let at = |a: f64| -> Vec<f64> { z.iter().zip(&d).map(|(x, s)| x + a * s).collect() };
         let found = loop {
             let zn = at(a);
@@ -178,7 +237,7 @@ fn bfgs(f: &mut dyn FnMut(&[f64]) -> f64, z0: &[f64]) -> Result<Vec<f64>, Fail> 
         };
         // A full step that fell as fast as the slope said (no curvature yet): go further while it keeps falling,
         // so a long way to the optimum, or none at all, is found in few steps.
-        if a == 1.0 && fnew - fz <= 0.9 * slope {
+        if a == a0 && fnew - fz <= 0.9 * a * slope {
             for _ in 0..60 {
                 a *= 2.0;
                 let z2 = at(a);
@@ -188,7 +247,7 @@ fn bfgs(f: &mut dyn FnMut(&[f64]) -> f64, z0: &[f64]) -> Result<Vec<f64>, Fail> 
                 if zn.iter().any(|v| v.abs() > 1e12) { break; }
             }
         }
-        if fnew < -1e12 * fz.abs().max(1.0) || zn.iter().any(|v| v.abs() > 1e12) { return Err(Fail::Unbounded); }
+        if fnew < f_start - 1e12 * f_start.abs().max(1.0) || zn.iter().any(|v| v.abs() > 1e12) { return Err(Fail::Unbounded); }
         let gn = grad(f, &zn, fnew);
         let s: Vec<f64> = zn.iter().zip(&z).map(|(a, b)| a - b).collect();
         let y: Vec<f64> = gn.iter().zip(&g).map(|(a, b)| a - b).collect();
@@ -224,13 +283,15 @@ mod tests {
         // (x − 2)² + 1 on [0, 5]; an end point; a function undefined over part of the range.
         let x = min_range(&mut |x| Some((x - 2.0).powi(2) + 1.0), 0.0, 5.0).unwrap();
         assert!((x - 2.0).abs() < 1e-7, "{x}");
-        assert_eq!(min_range(&mut |x| Some(x), 1.0, 3.0), Some(1.0));
+        assert_eq!(min_range(&mut |x| Some(x), 1.0, 3.0), Ok(1.0));
+        assert_eq!(min_range(&mut |x| Some(x * x), 0.0, 5.0), Ok(0.0));
+        assert!(matches!(min_range(&mut |x| Some(1.0 / (x - 1.0)), 0.0, 2.0), Err(Fail::Pole(_))));
         let x = min_range(&mut |x: f64| if x < 1.0 { None } else { Some(x.ln() - x / 3.0) }, 0.0, 9.0).unwrap();
         assert!((x - 9.0).abs() < 1e-9, "{x}");
         // The global least value of a function with several dips.
         let x = min_range(&mut |x: f64| Some(x.sin() + 0.1 * x), 0.0, 20.0).unwrap();
         assert!((x - (2.0 * std::f64::consts::PI - (-0.1f64).acos())).abs() < 1e-7, "{x}");
-        assert_eq!(min_range(&mut |_| None, 0.0, 1.0), None);
+        assert_eq!(min_range(&mut |_| None, 0.0, 1.0), Err(Fail::Undefined));
     }
 
     #[test]
@@ -238,6 +299,7 @@ mod tests {
         let z = min_from(&mut |z: &[f64]| Some(((1.0 - z[0]).powi(2) + 100.0 * (z[1] - z[0] * z[0]).powi(2), vec![])), &[-1.2, 1.0], &[]).unwrap();
         assert!((z[0] - 1.0).abs() < 1e-6 && (z[1] - 1.0).abs() < 1e-6, "{z:?}");
         assert_eq!(min_from(&mut |z: &[f64]| Some((z[0], vec![])), &[1.0], &[]), Err(Fail::Unbounded));
+        assert_eq!(min_from(&mut |z: &[f64]| Some((-z[0] * z[0], vec![])), &[1.0], &[]), Err(Fail::Unbounded));
     }
 
     #[test]
@@ -249,6 +311,14 @@ mod tests {
         // An inequality that binds, and one that does not: least (x−3)² + (y−2)² with x + y ≤ 4, x ≥ 0.
         let z = min_from(&mut |z: &[f64]| Some(((z[0] - 3.0).powi(2) + (z[1] - 2.0).powi(2), vec![z[0] + z[1] - 4.0, -z[0]])), &[1.0, 1.0], &[false, false]).unwrap();
         assert!((z[0] - 2.5).abs() < 1e-8 && (z[1] - 1.5).abs() < 1e-8, "{z:?}");
+        // Most x·y with x + y ≤ 10 and both ≥ 0: 5, 5, though x·y grows faster than the penalty (from several guesses).
+        for g in [[1.0, 1.0], [2.0, 2.0], [1.0, 2.0]] {
+            let z = min_from(&mut |z: &[f64]| Some((-z[0] * z[1], vec![(z[0] + z[1] - 10.0) / 10.0, -z[0], -z[1]])), &g, &[false; 3]).unwrap();
+            assert!((z[0] - 5.0).abs() < 1e-6 && (z[1] - 5.0).abs() < 1e-6, "{g:?} {z:?}");
+        }
+        // Equalities hold to round-off after the projection.
+        let z = min_from(&mut |z: &[f64]| Some((z[0] * z[0] + z[1] * z[1], vec![z[0] - z[1] - 1.0])), &[3.0, 4.0], &[true]).unwrap();
+        assert!((z[0] - z[1] - 1.0).abs() < 1e-15, "{z:?}");
         // Constraints that cannot be met.
         assert!(matches!(min_from(&mut |z: &[f64]| Some((z[0], vec![z[0] * z[0] + 1.0])), &[1.0], &[true]), Err(Fail::Infeasible(_))));
     }

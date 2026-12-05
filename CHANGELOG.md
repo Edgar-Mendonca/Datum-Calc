@@ -5,10 +5,10 @@
 Optimisation: the least or greatest value of an expression, over a range or from starting guesses with constraints.
 
 **Optimisation**
-- minimize f for x in a .. b (and maximize): the least value over a range, from 200 points and then Brent's method near the best, so it is the least over the whole range; a least value at an end of the range is warned.
-- minimize f for x = 1 m, y = 2 m with g <= 10 kN, h = 2 m: several variables from starting guesses, with constraints (<=, >=, =) in units; a local optimum by an augmented Lagrangian with quasi-Newton steps, to about 8 figures. The line defines each variable at the optimum, shows the least value and names the constraints that hold it; inequalities are kept just inside their limits, so checks of them pass, and a variable at a bound of zero is exactly zero.
-- An objective that falls without limit, constraints that cannot be met, and units that do not match are reported on the line; integrals inside share one budget of work.
-- Goal seek is solve, as before; the help says so.
+- minimize f for x in a .. b (and maximize): the least value over a range, from 200 points and then Brent's method near the best, so it is the least over the whole range unless a dip narrower than a 200th of it hides between points; a least value at an end of the range is warned, and a pole (a value falling without limit) is reported.
+- minimize f for x = 1 m, y = 2 m with g <= 10 kN, h = 2 m: several variables from starting guesses, with constraints (<=, >=, =) in units; a local optimum by an augmented Lagrangian with quasi-Newton steps and a projection onto the limits that hold, to about 8 figures for a smooth problem. The line defines each variable at the optimum, shows the least value and names the constraints that hold it; inequalities are kept just inside their limits and equalities met to round-off, so checks of them pass, and a variable at a bound of zero is exactly zero.
+- An objective that falls without limit, constraints that cannot be met or that leave no room, and units that do not match are reported on the line; integrals inside share one budget of work.
+- For the input that gives a target value, solve is the tool, as before; the help says so.
 - Math › Calculus gains min and max keys; the help card covers both forms.
 
 **Packs**
@@ -18,7 +18,7 @@ Optimisation: the least or greatest value of an expression, over a range or from
 - A value that rounds to 1 of a unit takes that unit: 0.99999 m shows as 1 m, not 1000 mm.
 
 **Checks**
-- Against scipy.optimize and exact optima (a tank of least surface, Rosenbrock's valley, a test problem with ten constraints, a box of most volume, optima over ranges). 132 engine tests, with optimisation in the grammar fuzz, and 131 UI tests.
+- Against scipy.optimize and exact optima (a tank of least surface, Rosenbrock's valley, a test problem with ten constraints, a box of most volume, optima over ranges); an independent review's cases fixed (objectives that grow faster than the penalty, such as x·y·z, constraints with both sides zero at the guesses, strict inequalities, checks of equalities, guesses of zero, poles). 132 engine tests, with optimisation in the grammar fuzz, and 131 UI tests.
 
 ## 0.2.18 — 2026-12-04
 

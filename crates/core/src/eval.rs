@@ -2001,6 +2001,8 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let put = |env: &mut Env, x: &[f64]| for (i, k) in keys.iter().enumerate() { env.vars.insert(k.clone(), Val { v: vec![x[i]], ..guess[i].clone() }); };
                 let at_all = (obj.at.0, cons.last().map(|c| c.2.at.1).or(range.as_ref().map(|r| r.2.at.1)).or(vars.last().map(|v| v.1.at.1)).unwrap_or(obj.at.1));
                 let mut first_err: Option<Error> = None;
+                // Each constraint's size at the guesses (for its scale and for naming the limits that hold).
+                let mut size: Vec<f64> = vec![];
                 // At most 100 000 evaluations, with the integrals inside sharing one budget.
                 let (mut calls, mut over) = (0u32, false);
                 let (res, spent) = crate::calculus::shared(|| -> R<Vec<f64>> {
@@ -2009,90 +2011,122 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                             put(env, &[x]);
                             match env.eval(obj).and_then(|v| { one(&v, obj.at)?; Ok(v) }) { Ok(v) => Some(sgn * v.x()), Err(e) => { if first_err.is_none() { first_err = Some(e); } None } }
                         };
-                        let x = crate::optim::min_range(&mut fx, a.x().min(b.x()), a.x().max(b.x()));
-                        return x.map(|x| vec![x]).ok_or_else(|| first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out anywhere in the range.".into(), at: obj.at }));
+                        return match crate::optim::min_range(&mut fx, a.x().min(b.x()), a.x().max(b.x())) {
+                            Ok(x) => Ok(vec![x]),
+                            Err(crate::optim::Fail::Pole(x)) => fail(format!("There is no {}: the value {} without limit near {} = {}.", if *max { "greatest value" } else { "least value" }, if *max { "grows" } else { "falls" }, canon(&keys[0]), show_val(&Val { v: vec![x], ..a.clone() }, "", f).0), obj.at),
+                            Err(_) => Err(first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out anywhere in the range.".into(), at: obj.at })),
+                        };
                     }
-                    // At the guesses, every part is worked out strictly, so a mismatch of units is reported as such. Each
-                    // constraint is left − right (≤ 0, or = 0) over the size of its sides at the guesses; an inequality is
-                    // kept a billionth of its sides inside, so a check of it at the optimum passes.
+                    // At the guesses, every part is worked out strictly, so a mismatch of units is reported as such.
                     let x0: Vec<f64> = guess.iter().map(|g| g.x()).collect();
                     put(env, &x0);
                     let f0 = env.eval(obj)?;
                     one(&f0, obj.at)?;
-                    let mut size = vec![];
                     for (l, op, r) in cons {
                         let (a, b) = (env.eval(l)?, env.eval(r)?);
                         for (v, e) in [(&a, l), (&b, r)] { real(v, "A constraint", e.at)?; if v.vec { return fail("Each side of a constraint is one value: write one constraint per entry.", e.at); } }
                         same_or(&a, &b, "compare", (l.at.0, r.at.1))?;
                         if a.abs != b.abs && *op != "=" && *op != "==" { return fail("Compare a temperature with a temperature (both in °C, or both differences).", (l.at.0, r.at.1)); }
-                        let s = a.x().abs().max(b.x().abs());
+                    }
+                    // Each variable over the size of its guess; a guess of zero over its unit (0 MPa: 1 MPa), else 1 in SI.
+                    let mut cs: Vec<f64> = x0.iter().zip(vars).map(|(x, (_, e))| if *x != 0.0 { x.abs() } else {
+                        match &e.e { E::Num(_, Some(u)) if u.factor > 0.0 && u.factor.is_finite() => u.factor, _ => 1.0 }
+                    }).collect();
+                    // Each constraint is left − right (≤ 0, or = 0) over its size at the guesses: the larger side, or how
+                    // much it moves when the variables move by their scales (x − y <= 0 m from x = y), else 1 in SI.
+                    let side = |env: &mut Env, x: &[f64], i: usize| -> Option<(f64, f64)> {
+                        put(env, x);
+                        let (l, _, r) = &cons[i];
+                        let (a, b) = (env.eval(l).ok()?, env.eval(r).ok()?);
+                        if a.cx() || b.cx() || a.vec || b.vec { return None; }
+                        Some((a.x(), b.x()))
+                    };
+                    for i in 0..cons.len() {
+                        let (a, b) = side(env, &x0, i).unwrap_or((0.0, 0.0));
+                        let mut s = a.abs().max(b.abs());
+                        for j in 0..x0.len() {
+                            let mut xh = x0.clone();
+                            xh[j] += 0.01 * cs[j];
+                            if let Some((ah, bh)) = side(env, &xh, i) { let m = ((ah - bh) - (a - b)).abs() / 0.01; if m.is_finite() { s = s.max(m); } }
+                        }
                         size.push(if s > 0.0 && s.is_finite() { s } else { 1.0 });
                     }
                     let eq: Vec<bool> = cons.iter().map(|c| matches!(c.1, "=" | "==")).collect();
                     let ge: Vec<bool> = cons.iter().map(|c| matches!(c.1, ">=" | ">")).collect();
-                    // Each variable over the size of its guess (1 in SI for a guess of zero).
-                    let cs: Vec<f64> = x0.iter().map(|x| if *x != 0.0 { x.abs() } else { 1.0 }).collect();
-                    let mut prob = |z: &[f64]| -> Option<(f64, Vec<f64>)> {
-                        calls += 1;
-                        if calls > 100_000 { over = true; return None; }
-                        let x: Vec<f64> = z.iter().zip(&cs).map(|(z, c)| z * c).collect();
-                        put(env, &x);
-                        let r: R<(f64, Vec<f64>)> = (|| {
-                            let v = env.eval(obj)?;
-                            one(&v, obj.at)?;
-                            let mut c = vec![];
-                            for (i, (l, _, r)) in cons.iter().enumerate() {
-                                let (a, b) = (env.eval(l)?, env.eval(r)?);
-                                if a.cx() || b.cx() || a.vec || b.vec { return fail("A constraint has no real value here.", (l.at.0, r.at.1)); }
-                                let margin = if eq[i] { 0.0 } else { 1e-9 * a.x().abs().max(b.x().abs()) };
-                                c.push((if ge[i] { b.x() - a.x() } else { a.x() - b.x() } + margin) / size[i]);
-                            }
-                            Ok((sgn * v.x(), c))
-                        })();
-                        match r { Ok(v) => Some(v), Err(e) => { if first_err.is_none() { first_err = Some(e); } None } }
-                    };
-                    let z0: Vec<f64> = x0.iter().zip(&cs).map(|(x, c)| x / c).collect();
-                    match crate::optim::min_from(&mut prob, &z0, &eq) {
-                        Ok(z) => {
-                            let mut x: Vec<f64> = z.iter().zip(&cs).map(|(z, c)| z * c).collect();
-                            // A variable within 1e-4 of its scale of zero is 0 (a bound at zero, y >= 0 m, is met exactly),
-                            // where zero meets every constraint and the value is no worse.
-                            let near: Vec<usize> = (0..x.len()).filter(|&j| x[j] != 0.0 && x[j].abs() <= 1e-4 * cs[j]).collect();
-                            if !near.is_empty() {
-                                let mut y = x.clone();
-                                for &j in &near { y[j] = 0.0; }
-                                let mut raw = |x: &[f64]| -> Option<(f64, bool)> {
-                                    put(env, x);
-                                    let v = env.eval(obj).ok()?;
-                                    let mut ok = true;
+                    let strict: Vec<bool> = cons.iter().map(|c| matches!(c.1, "<" | ">")).collect();
+                    let (mut x, cs0) = (x0.clone(), cs.clone());
+                    for pass in 0..3 {
+                        let found = {
+                            // An inequality is kept a billionth of its sides (and 1e-13 of its size) inside, so a check
+                            // of it at the optimum passes.
+                            let mut prob = |z: &[f64]| -> Option<(f64, Vec<f64>)> {
+                                calls += 1;
+                                if calls > 100_000 { over = true; return None; }
+                                let x: Vec<f64> = z.iter().zip(&cs).map(|(z, c)| z * c).collect();
+                                put(env, &x);
+                                let r: R<(f64, Vec<f64>)> = (|| {
+                                    let v = env.eval(obj)?;
+                                    one(&v, obj.at)?;
+                                    let mut c = vec![];
                                     for (i, (l, _, r)) in cons.iter().enumerate() {
-                                        let (a, b) = (env.eval(l).ok()?, env.eval(r).ok()?);
-                                        let d = if ge[i] { b.x() - a.x() } else { a.x() - b.x() };
-                                        ok &= if eq[i] { d.abs() <= 1e-9 * size[i] } else { d <= 0.0 };
+                                        let (a, b) = (env.eval(l)?, env.eval(r)?);
+                                        if a.cx() || b.cx() || a.vec || b.vec { return fail("A constraint has no real value here.", (l.at.0, r.at.1)); }
+                                        let margin = if eq[i] { 0.0 } else { 1e-9 * a.x().abs().max(b.x().abs()) + 1e-13 * size[i] };
+                                        c.push((if ge[i] { b.x() - a.x() } else { a.x() - b.x() } + margin) / size[i]);
                                     }
-                                    Some((sgn * v.x(), ok))
-                                };
-                                // From a point that misses a constraint by round-off, zero may cost that round-off.
-                                if let (Some((fx, okx)), Some((fy, true))) = (raw(&x), raw(&y)) {
-                                    if fy <= fx + if okx { 1e-12 } else { 1e-9 } * fx.abs().max(f0.x().abs()).max(1e-300) { x = y; }
-                                }
-                            }
-                            Ok(x)
+                                    Ok((sgn * v.x(), c))
+                                })();
+                                match r { Ok(v) => Some(v), Err(e) => { if first_err.is_none() { first_err = Some(e); } None } }
+                            };
+                            let z0: Vec<f64> = x.iter().zip(&cs).map(|(x, c)| x / c).collect();
+                            crate::optim::min_from(&mut prob, &z0, &eq)
+                        };
+                        match found {
+                            Ok(z) => x = z.iter().zip(&cs).map(|(z, c)| z * c).collect(),
+                            Err(crate::optim::Fail::Unbounded) => return fail(format!("There is no {}: the value {} without limit. Add constraints that bound the variables, such as x >= 0 m or x <= 2 m.", if *max { "greatest value" } else { "least value" }, if *max { "grows" } else { "falls" }), at_all),
+                            Err(crate::optim::Fail::Infeasible(v)) => return fail(format!("The constraints cannot all be met near these guesses (the nearest point found misses one by {:.2} % of its size): check that they agree, or try other guesses.", v * 100.0), at_all),
+                            Err(crate::optim::Fail::Unsettled) => return fail("The search does not settle: the constraints may leave almost no room (meeting at a single point), or the value may have no least value near these guesses. Check the constraints, or try other guesses.", at_all),
+                            Err(_) => return Err(first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out at these guesses.".into(), at: obj.at })),
                         }
-                        Err(crate::optim::Fail::Unbounded) => fail(format!("There is no {}: the value {} without limit. Add constraints that bound the variables, such as x >= 0 m or x <= 2 m.", if *max { "greatest value" } else { "least value" }, if *max { "grows" } else { "falls" }), at_all),
-                        Err(crate::optim::Fail::Infeasible(v)) => fail(format!("The constraints cannot all be met near these guesses (the nearest point found misses one by {:.2} % of its size): check that they agree, or try other guesses.", v * 100.0), at_all),
-                        Err(crate::optim::Fail::Undefined) => Err(first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out at these guesses.".into(), at: obj.at })),
+                        // Far from the scales it started from (a guess of zero, or of the wrong size): again, scaled by the
+                        // answer, for its full accuracy.
+                        let off = x.iter().zip(&cs).any(|(x, c)| { let q = x.abs() / c; q > 30.0 || (q > 1e-10 && q < 0.03) });
+                        if !off || pass == 2 { break; }
+                        cs = x.iter().zip(&cs).map(|(x, c)| if x.abs() > 1e-10 * c { x.abs() } else { *c }).collect();
                     }
+                    // A variable within a millionth of its scale of zero is 0 (a bound at zero, y >= 0 m, is met exactly),
+                    // where zero meets every constraint and the value is no worse.
+                    let near: Vec<usize> = (0..x.len()).filter(|&j| x[j] != 0.0 && x[j].abs() <= 1e-6 * cs0[j]).collect();
+                    if !near.is_empty() {
+                        let mut y = x.clone();
+                        for &j in &near { y[j] = 0.0; }
+                        let mut raw = |x: &[f64]| -> Option<(f64, bool)> {
+                            put(env, x);
+                            let v = env.eval(obj).ok()?;
+                            let mut ok = true;
+                            for i in 0..cons.len() {
+                                let (a, b) = side(env, x, i)?;
+                                let d = if ge[i] { b - a } else { a - b };
+                                ok &= if eq[i] { d.abs() <= 1e-12 * size[i] } else if strict[i] { d < 0.0 } else { d <= 0.0 };
+                            }
+                            Some((sgn * v.x(), ok && v.x().is_finite()))
+                        };
+                        // From a point that misses a constraint by round-off, zero may cost that round-off.
+                        if let (Some((fx, okx)), Some((fy, true))) = (raw(&x), raw(&y)) {
+                            if fy <= fx + if okx { 1e-14 } else { 1e-9 } * fx.abs().max(f0.x().abs()).max(1e-300) { x = y; }
+                        }
+                    }
+                    Ok(x)
                 });
                 let res = if over || spent { fail(format!("{}: this is too much work (more than 100 000 evaluations, or two million inside its integrals): try guesses closer to the answer, or fewer variables.", if *max { "maximize" } else { "minimize" }), at_all) } else { res };
                 let x = match res { Ok(x) => x, Err(e) => { restore(env); return Err(e); } };
                 put(env, &x);
                 let best = match env.eval(obj) { Ok(v) => v, Err(e) => { restore(env); return Err(e); } };
-                // Which inequality constraints hold the optimum (their sides equal to a millionth).
+                // Which inequality constraints hold the optimum (their sides equal to a millionth of their size).
                 let mut limits = vec![];
-                for (l, op, r) in cons.iter().filter(|c| !matches!(c.1, "=" | "==")) {
+                for (i, (l, op, r)) in cons.iter().enumerate().filter(|c| !matches!(c.1 .1, "=" | "==")) {
                     if let (Ok(a), Ok(b)) = (env.eval(l), env.eval(r)) {
-                        if (a.x() - b.x()).abs() <= 1e-6 * a.x().abs().max(b.x().abs()).max(1e-300) {
+                        if (a.x() - b.x()).abs() <= 1e-6 * a.x().abs().max(b.x().abs()).max(size.get(i).copied().unwrap_or(0.0)).max(1e-300) {
                             let sym = match *op { "<=" | "<" => "\\le", _ => "\\ge" };
                             limits.push((code.chars().skip(l.at.0).take(r.at.1.saturating_sub(l.at.0)).collect::<String>(), format!("{} {sym} {}", latex::node(l), latex::node(r))));
                         }
