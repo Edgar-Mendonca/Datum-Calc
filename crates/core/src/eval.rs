@@ -2084,7 +2084,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         match found {
                             Ok(z) => x = z.iter().zip(&cs).map(|(z, c)| z * c).collect(),
                             Err(crate::optim::Fail::Unbounded) => return fail(format!("There is no {}: the value {} without limit. Add constraints that bound the variables, such as x >= 0 m or x <= 2 m.", if *max { "greatest value" } else { "least value" }, if *max { "grows" } else { "falls" }), at_all),
-                            Err(crate::optim::Fail::Infeasible(v)) => return fail(format!("The constraints cannot all be met near these guesses (the nearest point found misses one by {:.2} % of its size): check that they agree, or try other guesses.", v * 100.0), at_all),
+                            Err(crate::optim::Fail::Infeasible(v)) => return fail(format!("The constraints cannot all be met near these guesses (the nearest point found misses one by {} % of its size): check that they agree, or try other guesses.", if v < 0.1 { format!("{:.1e}", v * 100.0) } else { format!("{:.1}", v * 100.0) }), at_all),
                             Err(crate::optim::Fail::Unsettled) => return fail("The search does not settle: the constraints may leave almost no room (meeting at a single point), or the value may have no least value near these guesses. Check the constraints, or try other guesses.", at_all),
                             Err(_) => return Err(first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out at these guesses.".into(), at: obj.at })),
                         }

@@ -144,9 +144,10 @@ pub fn min_from(p: &mut Problem, z0: &[f64], eq: &[bool]) -> Result<Vec<f64>, Fa
         viol_prev = kkt;
     }
     // Not settled: constraints that are met (to round-off) but whose multipliers keep growing leave almost no room
-    // (two circles that touch); constraints not met cannot be.
+    // (two circles that touch); constraints missed by more than a thousandth of their size cannot be met. The stall
+    // of a point-like feasible set ends anywhere below that, by platform and round-off.
     let v = p(&z).map(|(_, c)| viol(&c)).unwrap_or(f64::INFINITY);
-    if v <= 1e-6 { Err(Fail::Unsettled) } else { Err(Fail::Infeasible(v)) }
+    if v <= 1e-3 { Err(Fail::Unsettled) } else { Err(Fail::Infeasible(v)) }
 }
 
 /// The optimum moved onto its active constraints (the equalities and the inequalities at their limits) by
