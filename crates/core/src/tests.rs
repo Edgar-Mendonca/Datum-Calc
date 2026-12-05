@@ -491,7 +491,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 37);
+        assert_eq!(cards.len(), 38);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -815,6 +815,22 @@ mod packs {
         assert!(close(v(&e, "σ_m'"), 79_942_689.836_159_83, 1e-10) && close(v(&e, "n_f"), 2.237_185_366_502_493_4, 1e-10));
         assert!(close(v(&e, "n_y"), 5.253_115_664_848_773, 1e-10) && close(v(&e, "L_10h") / 3600.0, 21_285.107_494_252_872, 1e-10));
         assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 3 && o.regions.iter().all(|r| r.error.is_none()));
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn box_beam() {
+        // scipy.optimize.minimize (SLSQP, from four starts, all to the same point): b 0.12260859 m, h 0.30652147 m,
+        // t 4 mm, A 3.3690405e-3 m²; the deflection limit, the thinnest wall and h = 2.5b bind; σ 308.97364 MPa,
+        // δ 24 mm, mass 158.68181 kg.
+        let (o, e) = run("box-beam");
+        assert!(close(v(&e, "b"), 0.122_608_59, 1e-7) && close(v(&e, "h"), 0.306_521_47, 1e-7) && close(v(&e, "t"), 0.004, 1e-8));
+        assert!(close(v(&e, "A"), 3.369_040_463_767_685e-3, 1e-8) && close(v(&e, "m"), 158.681_805_843_453_1, 1e-8));
+        assert!(close(v(&e, "sigma"), 308_973_641.739, 1e-7) && close(v(&e, "delta"), 0.024, 1e-8));
+        // Every check passes, the deflection's at its limit.
+        assert!(checks(&o).iter().all(|c| c.0) && checks(&o).len() == 4, "{:?}", checks(&o));
+        let opt = o.regions.iter().find(|r| r.result.contains("min =")).unwrap();
+        assert!(opt.result.contains("limited by 5*w_s*L^4/(384*E*I_x(b, h, t)) <= delta_max and t >= t_min and h <= 2.5*b"), "{}", opt.result);
         assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 1);
     }
 
@@ -2419,4 +2435,49 @@ fn word_export() {
     assert!(p.iter().any(|x| x.0 == "word/media/image1.png"));
     assert!(crate::units::custom_list().is_empty(), "the sheet's units do not stay behind");
     assert!(crate::docx::picture(b"GIF89a....".to_vec()).is_none() && crate::docx::picture_from_data_url("data:image/png;base64,/9j/4AAQ").is_none());
+}
+
+#[test]
+fn optimisation() {
+    // Exact or from scipy.optimize: a tank of 1 m³ with the least surface has r = (1/(2π))^(1/3) = 0.54192607 m and
+    // h = 2r; Rosenbrock's valley from (−1.2, 1) ends at (1, 1); the least x + y on the unit circle is at −1/√2 each;
+    // problem 71 of Hock and Schittkowski is 17.014017 at (1, 4.7429997, 3.8211499, 1.3794083) (SLSQP); a box of 6 m²
+    // of surface holds most as a cube of 1 m. Over a range: (1 − cos k)/k is greatest at k = 2.3311224 (0.72461135),
+    // x ln x least at 1/e, and x least at the range's end, with a warning.
+    let s = sheet(&[
+        "minimize 2*pi*r^2 + 2*pi*r*h for r = 0.5 m, h = 1 m with pi*r^2*h = 1 m^3",
+        "minimize (1 - a)^2 + 100*(b - a^2)^2 for a = -1.2, b = 1",
+        "minimize x + y for x = 1 m, y = 0.5 m with x^2 + y^2 = 1 m^2",
+        "minimize p*s*(p + q + u) + u for p = 1, q = 5, u = 5, s = 1 with p*q*u*s >= 25, p^2 + q^2 + u^2 + s^2 = 40, p >= 1, q >= 1, u >= 1, s >= 1, p <= 5, q <= 5, u <= 5, s <= 5",
+        "maximize c_x*c_y*c_z for c_x = 2 m, c_y = 1 m, c_z = 0.5 m with 2*c_x*c_y + 2*c_y*c_z + 2*c_x*c_z = 6 m^2",
+        "maximize (1 - cos(k))/k for k in 0.1 .. 10",
+        "minimize w*ln(w) for w in 0.1 .. 2",
+        "minimize z for z in 1 m .. 3 m",
+        "minimize y_1^2 + y_2 for y_1 = 1 m, y_2 = 1 m^2 with y_2 >= 0 m^2", "check y_2 >= 0 m^2",
+        "minimize (n - 1 m)^2 + (o - 10 um)^2 for n = 3 m, o = 2 m with o >= 0 m",
+        "minimize g_1 for g_1 = 1", "minimize g_2 for g_2 = 1 with g_2^2 = -1", "minimize g_3 + 1 m for g_3 = 1 s", "minimize [g_4, 1] for g_4 in 0 .. 1",
+        "minimize g_5 for g_5 in 0 .. 1 with g_5 > 0", "minimize for g_6 = 1", "minimize g_7 for g_7 = 1, g_7 = 2", "minimize sqrt(g_8 - 9) for g_8 in 0 .. 5",
+    ]);
+    let (o, e) = eval::run_env(&s, &eval::Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+    let v = |n: &str| e.vars.get(n).unwrap_or_else(|| panic!("{n}")).x();
+    let r0 = (1.0 / (2.0 * std::f64::consts::PI)).cbrt();
+    assert!(close(v("r"), r0, 1e-8) && close(v("h"), 2.0 * r0, 1e-8), "{} {}", v("r"), v("h"));
+    assert!(close(v("a"), 1.0, 1e-7) && close(v("b"), 1.0, 1e-7));
+    assert!(close(v("x"), -(0.5f64).sqrt(), 1e-8) && close(v("y"), -(0.5f64).sqrt(), 1e-8));
+    assert!(close(v("p"), 1.0, 1e-8) && close(v("q"), 4.742_999_67, 1e-7) && close(v("u"), 3.821_149_94, 1e-7) && close(v("s"), 1.379_408_3, 1e-7));
+    assert!(close(v("c_x"), 1.0, 1e-8) && close(v("c_y"), 1.0, 1e-8) && close(v("c_z"), 1.0, 1e-8));
+    assert!(close(v("k"), 2.331_122_370_414_423, 1e-8) && close(v("w"), (-1.0f64).exp(), 1e-8) && v("z") == 1.0);
+    // A bound at zero is met exactly, so its check passes; a value just inside a bound is kept.
+    assert!(v("y_2") == 0.0 && o.regions[9].check.as_ref().unwrap().pass && close(v("o"), 1e-5, 1e-6), "{} {}", v("y_2"), v("o"));
+    let res = |i: usize| o.regions[i].result.clone();
+    assert_eq!((res(0).as_str(), res(5).as_str()), ("r = 541.9 mm, h = 1.084 m; min = 5.536 m²", "k = 2.331; max = 0.7246"));
+    assert!(res(3).ends_with("min = 17.01, limited by p*q*u*s >= 25 and p >= 1"), "{}", res(3));
+    assert!(o.regions[7].warn.contains("end of the range") && o.regions[0].warn.is_empty());
+    let errs: Vec<String> = o.regions.iter().filter_map(|r| r.error.as_ref().map(|e| e.msg.clone())).collect();
+    for want in ["no least value", "cannot all be met", "Cannot add a time and a length", "one value, not a vector", "need a starting guess", "Write what to make least", "given twice", "sqrt of a negative"] {
+        assert!(errs.iter().any(|e| e.contains(want)), "{want}: {errs:?}");
+    }
+    assert_eq!(errs.len(), 8, "{errs:?}");
+    // The variables are defined for the lines below; drawn as min over the variables.
+    assert!(o.regions[0].latex.starts_with("\\min_{r, h}") && o.regions[5].latex.starts_with("\\max_{k \\in"), "{}", o.regions[5].latex);
 }

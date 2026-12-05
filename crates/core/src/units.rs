@@ -287,7 +287,8 @@ pub fn display(si: f64, dim: &Dim, abs: bool, want: &str, us: bool) -> (f64, f64
     }
     if let Some(l) = ladder(dim, us) {
         let mut pick = l[0];
-        for s in l { if let Ok(u) = parse(s) { if si.abs() / u.factor >= 1.0 { pick = s; } } }
+        // A value that rounds to 1 of a unit takes that unit: 0.99999 m is 1 m, not 1000 mm.
+        for s in l { if let Ok(u) = parse(s) { if si.abs() / u.factor >= 0.99995 { pick = s; } } }
         if let Ok(u) = parse(pick) { return (u.factor, 0.0, pretty(pick)); }
     }
     (1.0, 0.0, label(dim))

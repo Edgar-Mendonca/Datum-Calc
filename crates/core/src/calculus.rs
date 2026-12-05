@@ -116,11 +116,18 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
         return Ok(Val { v: r.iter().map(|z| z.0).collect(), im: if cx { r.iter().map(|z| z.1).collect() } else { vec![] }, dim: units::NONE, vec: true, ..Default::default() });
     }
     // A shared budget: nested integrals multiply their work.
+    shared(|| calc(env, f, args, at)).0
+}
+
+/// Runs `f` with the integrals and derivatives inside sharing one budget of evaluations (nested ones, or the many
+/// evaluations of an optimisation); also says whether the budget ran out.
+pub(crate) fn shared<T>(f: impl FnOnce() -> T) -> (T, bool) {
     let (depth, used) = WORK.with(|w| w.get());
     WORK.with(|w| w.set((depth + 1, if depth == 0 { 0 } else { used })));
-    let r = calc(env, f, args, at);
-    WORK.with(|w| { let (_, u) = w.get(); w.set((depth, if depth == 0 { 0 } else { u })); });
-    r
+    let r = f();
+    let (_, u) = WORK.with(|w| w.get());
+    WORK.with(|w| w.set((depth, if depth == 0 { 0 } else { u })));
+    (r, u > BUDGET)
 }
 
 fn calc(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {

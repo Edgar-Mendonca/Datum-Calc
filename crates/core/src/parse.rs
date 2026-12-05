@@ -109,6 +109,10 @@ pub enum Stmt {
     /// Differential equations (0.2.8): `ode x'' = -k/m*x for t in 0 s .. 10 s from x = 1 cm, x' = 0 m/s`, each
     /// equation for the highest derivative of a state, and a starting value for every state and lower derivative.
     Ode { eqs: Vec<(String, Node)>, var: String, lo: Node, hi: Node, inits: Vec<(String, Node)> },
+    /// The least or greatest value (0.2.19): `minimize f for x in a .. b` over a range of one variable (`range`), or
+    /// `minimize f for x = 1 m, y = 2 m with g <= 0, h = 3` from starting guesses, with constraints (`cons`: left, the
+    /// comparison, right).
+    Optimize { max: bool, f: Node, vars: Vec<(String, Node)>, range: Option<(String, Node, Node)>, cons: Vec<(Node, &'static str, Node)> },
     /// A unit of the sheet's own (0.2.9): `unit bbl = 158.987 L`, for the lines below.
     UnitDef { name: String, at: Span, e: Node },
     /// `log` after the range: a logarithmic x axis (a frequency sweep for a Bode plot).
@@ -222,7 +226,7 @@ impl P<'_> {
             let Some(Tok::Op(op)) = self.peek().cloned() else {
                 if let Some(t) = self.peek() {
                     let log_scale = matches!(t, Tok::Id(w) if w == "log") && !matches!(self.t.get(self.i + 1), Some((Tok::Op("("), _)));
-                    if !log_scale && (matches!(t, Tok::Num(_)) || matches!(t, Tok::Id(w) if w != "for" && w != "in" && w != "to" && w != "from")) {
+                    if !log_scale && (matches!(t, Tok::Num(_)) || matches!(t, Tok::Id(w) if w != "for" && w != "in" && w != "to" && w != "from" && w != "with")) {
                         let a = self.at();
                         let what = match t { Tok::Id(s) if lhs_is_num(&lhs) => format!("“{s}” is not a unit. Put * before it to multiply."), Tok::Id(s) => format!("Put an operator (such as *) before “{s}”."), _ => "Put an operator (such as *) before this number.".into() };
                         return err(what, a);
@@ -431,7 +435,8 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
     // The unknowns after "for" (for x in …, or for x = guess, y = guess) are names on this line.
     if let Some(k) = t.iter().position(|x| x.0 == Tok::Id("for".into())) {
         if let Some((Tok::Id(n), _)) = t.get(k + 1) { names.push(n.clone()); }
-        for j in k + 1..t.len() { if let (Tok::Id(n), Some((Tok::Op("="), _))) = (&t[j].0, t.get(j + 1)) { names.push(n.clone()); } }
+        let to = t.iter().position(|x| x.0 == Tok::Id("with".into())).unwrap_or(t.len()).max(k + 1);
+        for j in k + 1..to { if let (Tok::Id(n), Some((Tok::Op("="), _))) = (&t[j].0, t.get(j + 1)) { names.push(n.clone()); } }
     }
     // Words in a unit after a number or a bracket (1 s, 0.5 m^3/h, 10 W/(m^2*K), (2 + 3) mm/s) stay units: the
     // same reader that reads them later marks them; the other words are names.
@@ -492,6 +497,37 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
                 let (var, lo, hi) = p.for_in()?;
                 Stmt::Solve { lhs, rhs, var, lo, hi }
             }
+        }
+        (Tok::Id(w), Some(_)) if w == "minimize" || w == "maximize" => {
+            let max = w == "maximize";
+            p.i = 1;
+            if p.word("for") { return err(format!("Write what to make {} first: {w} cost(D) for D in 50 mm .. 500 mm.", if max { "greatest" } else { "least" }), p.at()); }
+            let f = p.expr(1)?;
+            if !p.word("for") { return err("Say what to vary: … for x in 0 .. 10 (over a range), or for x = 1 m, y = 2 m (from starting guesses).", p.at()); }
+            let (mut vars, mut range) = (vec![], None);
+            if matches!(p.t.get(p.i + 2).map(|x| &x.0), Some(Tok::Op("="))) {
+                p.i += 1;
+                loop {
+                    let (n, _) = p.name()?;
+                    p.eat("=")?;
+                    if vars.iter().any(|v: &(String, Node)| v.0 == n) { return err(format!("{n} is given twice: give each variable one starting guess."), p.t[p.i - 2].1); }
+                    vars.push((n, p.expr(2)?));
+                    if p.is(",") { p.i += 1; } else { break; }
+                }
+            } else { range = Some(p.for_in()?); }
+            let mut cons = vec![];
+            if p.word("with") {
+                if range.is_some() { return err("Constraints need a starting guess for each variable: for x = 1 m with x <= 2 m.", p.at()); }
+                p.i += 1;
+                loop {
+                    let l = p.expr(2)?;
+                    let op = match p.peek() { Some(Tok::Op(o @ ("<=" | ">=" | "<" | ">" | "=" | "=="))) => *o, _ => return err("Write each constraint as a comparison: g <= 10 kN, h >= 0 m or A = 2 m^2.", p.at()) };
+                    p.i += 1;
+                    cons.push((l, op, p.expr(2)?));
+                    if p.is(",") { p.i += 1; } else { break; }
+                }
+            }
+            Stmt::Optimize { max, f, vars, range, cons }
         }
         (Tok::Id(w), Some(Tok::Id(_))) if w == "unit" && matches!(p.t.get(2).map(|x| &x.0), Some(Tok::Op("="))) => {
             let (name, at) = (match &p.t[1].0 { Tok::Id(n) => n.clone(), _ => unreachable!() }, p.t[1].1);
@@ -582,6 +618,7 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
         Stmt::Solve { lhs, rhs, lo, hi, .. } => vec![lhs, rhs, lo, hi],
         Stmt::SolveSys { eqs, vars } => eqs.iter().flat_map(|(a, b)| [a, b]).chain(vars.iter().map(|v| &v.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Optimize { f, vars, range, cons, .. } => std::iter::once(f).chain(vars.iter().map(|v| &v.1)).chain(range.iter().flat_map(|r| [&r.1, &r.2])).chain(cons.iter().flat_map(|c| [&c.0, &c.2])).collect(),
         Stmt::UnitDef { e, .. } => vec![e],
         Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
         Stmt::Fit { model, xs, ys, params, .. } => [model, xs, ys].into_iter().chain(params.iter().filter_map(|p| p.1.as_ref())).collect(),

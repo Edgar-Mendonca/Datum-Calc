@@ -189,6 +189,16 @@ pub fn stmt_with(s: &Stmt, sub: &Sub) -> String {
             eqs.iter().map(|(a, b)| format!("{} = {}", node(a), node(b))).collect::<Vec<_>>().join(" \\\\ "),
             vars.iter().map(|v| name(&v.0)).collect::<Vec<_>>().join(", "),
             vars.iter().map(|v| format!("{} = {}", name(&v.0), node(&v.1))).collect::<Vec<_>>().join(",\\; ")),
+        Stmt::Optimize { max, f, vars, range, cons } => {
+            let w = if *max { "\\max" } else { "\\min" };
+            let sym = |o: &str| match o { "<=" => "\\le", ">=" => "\\ge", "<" => "<", ">" => ">", _ => "=" };
+            let c = if cons.is_empty() { String::new() } else { format!(" \\quad \\text{{with }} {}", cons.iter().map(|(a, o, b)| format!("{} {} {}", node(a), sym(o), node(b))).collect::<Vec<_>>().join(",\\; ")) };
+            match range {
+                Some((v, lo, hi)) => format!("{w}_{{{} \\in \\left[{}, {}\\right]}} {}", name(v), node(lo), node(hi), node(f)),
+                None => format!("{w}_{{{}}} {}{c} \\quad \\text{{from }} {}", vars.iter().map(|v| name(&v.0)).collect::<Vec<_>>().join(", "), node(f),
+                    vars.iter().map(|v| format!("{} = {}", name(&v.0), node(&v.1))).collect::<Vec<_>>().join(",\\; ")),
+            }
+        }
         Stmt::Solve { lhs, rhs, var, lo, hi } => format!("{} = {} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]", node(lhs), node(rhs), name(var), node(lo), node(hi)),
         Stmt::Plot { ys, var, lo, hi, log } => format!("{} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]{}", ys.iter().map(&node).collect::<Vec<_>>().join(",\\; "), name(var), node(lo), node(hi), if *log { "\\;\\text{(log scale)}" } else { "" }),
         Stmt::UnitDef { name: n, e, .. } => format!("\\text{{unit }} 1\\,{} = {}", unit(n), node(e)),

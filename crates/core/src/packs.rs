@@ -5,7 +5,7 @@ use serde::Serialize;
 
 pub struct Pack { pub id: &'static str, pub json: &'static str }
 
-pub static PACKS: [Pack; 37] = [
+pub static PACKS: [Pack; 38] = [
     Pack { id: "pump-power", json: include_str!("../packs/pump-power.dcalc") },
     Pack { id: "npsh", json: include_str!("../packs/npsh.dcalc") },
     Pack { id: "pipe-dp", json: include_str!("../packs/pipe-dp.dcalc") },
@@ -43,6 +43,7 @@ pub static PACKS: [Pack; 37] = [
     Pack { id: "short-circuit", json: include_str!("../packs/short-circuit.dcalc") },
     Pack { id: "shaft-fatigue", json: include_str!("../packs/shaft-fatigue.dcalc") },
     Pack { id: "ahu-coil", json: include_str!("../packs/ahu-coil.dcalc") },
+    Pack { id: "box-beam", json: include_str!("../packs/box-beam.dcalc") },
 ];
 
 /// A pack card for File › New from pack.

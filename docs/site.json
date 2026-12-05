@@ -43,7 +43,7 @@
     "Electrical: conductor resistance at temperature, voltage drop, short-circuit currents by IEC 60909 with complex impedances, power-factor correction, symmetrical components and line constants.",
     "Mechanical: von Mises and principal stresses, fatigue by Goodman, Gerber and Soderberg, column buckling, thick cylinders and press fits, bearing life and gear-tooth bending.",
     "HVAC: moist air by ASHRAE's psychrometric relations (humidity ratio, dew point, wet bulb, enthalpy, density) with units, and rectangular duct sizes.",
-    "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial.",
+    "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
     "Thirty-seven ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
@@ -58,14 +58,14 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.19 →",
+      "v": "0.2.20 →",
       "title": "More numeric tools",
       "when": "Next",
       "items": [
-        "Optimisation and goal seek",
         "Splines, 2-D interpolation and eigenvalues",
         "Statistics and parameter studies",
-        "Contour plots, spreadsheet files and locked regions"
+        "Contour plots",
+        "Spreadsheet files and locked regions"
       ]
     },
     {

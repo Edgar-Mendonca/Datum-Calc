@@ -1,0 +1,293 @@
+{
+  "format": 1,
+  "name": "Least-mass box beam",
+  "title": {
+    "project": "",
+    "number": "PACK-38",
+    "title": "Least-mass box beam",
+    "by": "",
+    "checked": "",
+    "date": "",
+    "rev": "A",
+    "company": "",
+    "client": "",
+    "logo": ""
+  },
+  "page": {
+    "paper": "A4",
+    "margins": [
+      15.0,
+      15.0,
+      15.0,
+      20.0
+    ]
+  },
+  "units": "SI",
+  "digits": 4,
+  "next_id": 33,
+  "ui": {
+    "pack": {
+      "id": "box-beam",
+      "field": "Mechanical",
+      "desc": "The lightest rectangular hollow section for a simply supported beam: width, depth and wall found together by optimisation under limits on stress, deflection, wall slenderness and depth, with the governing limits shown."
+    }
+  },
+  "regions": [
+    {
+      "id": 1,
+      "kind": "text",
+      "text": "Least-mass box beam",
+      "unit": "",
+      "style": "heading",
+      "data": null
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "text": "A simply supported beam of welded or cold-formed rectangular hollow section carries a uniform load. The sheet finds the width, depth and wall of the lightest section that is strong enough, stiff enough and not too slender in its walls, with a depth limited by the headroom and to two and a half times the width for lateral stability, and shows which limits govern. Bending stress from the elastic modulus, deflection of a simply supported beam under a uniform load, and wall slenderness limits for class 3 sections in the manner of EN 1993-1-1, table 5.2.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "text": "Beam and loads",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 4,
+      "kind": "math",
+      "text": "L = 6 m  # span, simply supported",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 5,
+      "kind": "math",
+      "text": "w_d = 18 kN/m  # design load (strength)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 6,
+      "kind": "math",
+      "text": "w_s = 12 kN/m  # service load (deflection)",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 7,
+      "kind": "math",
+      "text": "E = 210 GPa",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 8,
+      "kind": "math",
+      "text": "f_y = 355 MPa  # yield strength",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 9,
+      "kind": "math",
+      "text": "gamma_M0 = 1  # partial factor",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 10,
+      "kind": "math",
+      "text": "rho_s = 7850 kg/m^3",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 11,
+      "kind": "text",
+      "text": "Limits",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 12,
+      "kind": "math",
+      "text": "delta_max = L/250  # deflection",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 13,
+      "kind": "math",
+      "text": "t_min = 4 mm  # thinnest wall made",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 14,
+      "kind": "math",
+      "text": "h_max = 400 mm  # headroom",
+      "unit": "",
+      "style": "input",
+      "data": null
+    },
+    {
+      "id": 15,
+      "kind": "math",
+      "text": "eps = sqrt(235 MPa/f_y)",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 16,
+      "kind": "text",
+      "text": "Section",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 17,
+      "kind": "math",
+      "text": "I_x(b, h, t) = (b*h^3 - (b - 2*t)*(h - 2*t)^3)/12  # second moment of area, square corners",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 18,
+      "kind": "math",
+      "text": "M_Ed = w_d*L^2/8  # largest bending moment",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 19,
+      "kind": "text",
+      "text": "Lightest section",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 20,
+      "kind": "math",
+      "text": "minimize 2*t*(b + h - 2*t) for b = 150 mm, h = 250 mm, t = 8 mm with M_Ed*h/(2*I_x(b, h, t)) <= f_y/gamma_M0, 5*w_s*L^4/(384*E*I_x(b, h, t)) <= delta_max, (b - 3*t)/t <= 42*eps, (h - 3*t)/t <= 124*eps, t >= t_min, h <= h_max, h <= 2.5*b",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 21,
+      "kind": "math",
+      "text": "A = 2*t*(b + h - 2*t)  # area of steel",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 22,
+      "kind": "math",
+      "text": "m = rho_s*A*L  # mass of the beam",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 23,
+      "kind": "text",
+      "text": "Checks",
+      "unit": "",
+      "style": "subheading",
+      "data": null
+    },
+    {
+      "id": 24,
+      "kind": "math",
+      "text": "sigma = M_Ed*h/(2*I_x(b, h, t))",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 25,
+      "kind": "math",
+      "text": "delta = 5*w_s*L^4/(384*E*I_x(b, h, t))",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 26,
+      "kind": "check",
+      "text": "check sigma <= f_y/gamma_M0",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 27,
+      "kind": "check",
+      "text": "check delta <= delta_max",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 28,
+      "kind": "check",
+      "text": "check (b - 3*t)/t <= 42*eps  # flange in compression",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 29,
+      "kind": "check",
+      "text": "check (h - 3*t)/t <= 124*eps  # web in bending",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 30,
+      "kind": "plot",
+      "text": "plot 5*w_s*L^4/(384*E*I_x(b, x, t)), delta_max for x in 200 mm .. 400 mm",
+      "unit": "",
+      "style": "",
+      "data": null
+    },
+    {
+      "id": 31,
+      "kind": "text",
+      "text": "The plot shows the deflection for other depths of the same width and wall: shallower sections bend too far. The least value sits where the deflection limit, the thinnest wall and the proportion of depth to width all bind; rounding up to a stocked size keeps every check.",
+      "unit": "",
+      "style": "note",
+      "data": null
+    },
+    {
+      "id": 32,
+      "kind": "text",
+      "text": "Ref: EN 1993-1-1:2005, 6.2.5 (bending resistance, elastic) and table 5.2 (width-to-thickness limits, c = b − 3t for hollow sections); deflection of a simply supported beam under a uniform load, 5wL⁴/(384EI).",
+      "unit": "",
+      "style": "ref",
+      "data": null
+    }
+  ]
+}

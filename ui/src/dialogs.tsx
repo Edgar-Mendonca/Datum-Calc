@@ -82,6 +82,7 @@ const GLOSSARY: [string, [string, string][]][] = [
     ["Complex number", "A value with a real and an imaginary part, used for AC circuits: (3 + 4j) Ω, or 5 Ω∠53.13°. Shown as 3 + 4j, or as magnitude and angle with View › Polar."],
     ["Property functions", "water_…(two of T, p, h, s, x) for water and steam by IAPWS-IF97, and gas_…(gas, T) for air and common gases as ideal gases, with units."],
     ["unit", "A unit of the sheet's own, for the lines below: unit bbl_oil = 158.987 L."],
+    ["minimize", "The least value of an expression (maximize: the greatest) over a range, or from starting guesses with constraints after with; the line defines the variables at the optimum and names the limits that govern (0.2.19)."],
     ["ode", "Differential equations in time (or any variable), solved with units from starting values; each state becomes a function of time, such as x(2 s)."],
     ["Humidity ratio", "The mass of water vapour per mass of dry air in moist air, W; it stays the same when air is heated, cooled without condensing, or mixed by dry-air mass. psy_w(T, RH) (0.2.17)."],
     ["Modified Goodman line", "The fatigue criterion σa/Se + σm/Sut = 1/n between the endurance limit and the ultimate strength; goodman(σa, σm, Se, Sut) gives n (0.2.16)."],

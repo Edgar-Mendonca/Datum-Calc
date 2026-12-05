@@ -1181,6 +1181,7 @@ fn stmt_nodes(st: &Stmt) -> Vec<&Node> {
         Stmt::Range { start, next, end, .. } => [Some(start), next.as_ref(), Some(end)].into_iter().flatten().collect(),
         Stmt::Solve { lhs, rhs, lo, hi, .. } => vec![lhs, rhs, lo, hi],
         Stmt::SolveSys { eqs, vars } => eqs.iter().flat_map(|(a, b)| [a, b]).chain(vars.iter().map(|v| &v.1)).collect(),
+        Stmt::Optimize { f, vars, range, cons, .. } => std::iter::once(f).chain(vars.iter().map(|v| &v.1)).chain(range.iter().flat_map(|r| [&r.1, &r.2])).chain(cons.iter().flat_map(|c| [&c.0, &c.2])).collect(),
         Stmt::Fit { model, xs, ys, params, .. } => [model, xs, ys].into_iter().chain(params.iter().filter_map(|p| p.1.as_ref())).collect(),
         Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
@@ -1283,6 +1284,13 @@ fn defined_names(t: &str) -> Vec<String> {
         }
         return out;
     }
+    if matches!(toks.first().map(|x| &x.0), Some(parse::Tok::Id(w)) if w == "minimize" || w == "maximize") {
+        let Some(k) = toks.iter().position(|x| x.0 == parse::Tok::Id("for".into())) else { return vec![] };
+        let to = toks.iter().position(|x| x.0 == parse::Tok::Id("with".into())).unwrap_or(toks.len()).max(k + 1);
+        let sys: Vec<String> = (k + 1..to).filter_map(|j| match (&toks[j].0, toks.get(j + 1).map(|x| &x.0)) { (parse::Tok::Id(n), Some(parse::Tok::Op("="))) => Some(n.clone()), _ => None }).collect();
+        if !sys.is_empty() { return sys; }
+        return match toks.get(k + 1) { Some((parse::Tok::Id(n), _)) => vec![n.clone()], _ => vec![] };
+    }
     if matches!(toks.first().map(|x| &x.0), Some(parse::Tok::Id(w)) if w == "solve") {
         if let Some(k) = toks.iter().position(|x| x.0 == parse::Tok::Id("for".into())) {
             let sys: Vec<String> = (k + 1..toks.len()).filter_map(|j| match (&toks[j].0, toks.get(j + 1).map(|x| &x.0)) { (parse::Tok::Id(n), Some(parse::Tok::Op("="))) => Some(n.clone()), _ => None }).collect();
@@ -1296,7 +1304,7 @@ fn defined_names(t: &str) -> Vec<String> {
 fn defined_name(t: &str) -> Option<String> {
     let toks = parse::lex(t).ok()?;
     match (toks.first().map(|x| &x.0), toks.get(1).map(|x| &x.0)) {
-        (Some(parse::Tok::Id(w)), _) if w == "solve" => toks.iter().position(|x| x.0 == parse::Tok::Id("for".into())).and_then(|i| match toks.get(i + 1) { Some((parse::Tok::Id(n), _)) => Some(n.clone()), _ => None }),
+        (Some(parse::Tok::Id(w)), _) if w == "solve" || w == "minimize" || w == "maximize" => toks.iter().position(|x| x.0 == parse::Tok::Id("for".into())).and_then(|i| match toks.get(i + 1) { Some((parse::Tok::Id(n), _)) => Some(n.clone()), _ => None }),
         (Some(parse::Tok::Id(n)), Some(parse::Tok::Op("=" | "("))) if n != "check" && n != "plot" => Some(n.clone()),
         _ => None,
     }
@@ -1364,7 +1372,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
     // A name of the sheet's that is also a unit's symbol stops a unit after a number (998 kg/m^3 divides by the m above):
     // say so, and how to write the unit.
     // The line's own names (a function's parameters, the unknown of solve or plot) are meant as names.
-    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), _ => vec![] };
+    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.clone()).chain(range.iter().map(|r| r.0.clone())).collect(), _ => vec![] };
     let sheet_names: Vec<String> = known.iter().filter(|k| !own.contains(k)).cloned().collect();
     let full = |name: &str| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1).unwrap_or("the unit");
     if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, &sheet_names, code)) {
@@ -1378,7 +1386,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
         return o;
     }
     // j and i, when they are the imaginary unit rather than a name of the sheet, are drawn upright like a unit.
-    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], _ => vec![] };
+    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.as_str()).chain(range.iter().map(|r| r.0.as_str())).collect(), _ => vec![] };
     o.latex = latex::stmt_with(&st, &|v| imag_unit(env, v).filter(|_| !bound.contains(&v)));
     // simplify, expand and factor give an exact expression, not a value.
     let sym_call = |e: &Node| match &e.e { E::Call(fname, args) if crate::sym::OPS.contains(&fname.as_str()) && args.len() == 1 => Some((fname.clone(), args[0].clone())), _ => None };
@@ -1417,7 +1425,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::UnitDef { name, at, e } => {
                 if units::find(name).is_some() { return fail(format!("{name} is a unit already: choose another symbol."), *at); }
                 // Words the sheet reads as keywords or functions cannot be units.
-                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
+                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
                     return fail(format!("{name} is a word the sheet reads itself: choose another symbol for the unit."), *at);
                 }
                 // A name anywhere on the sheet (above, or further down) would be read two ways.
@@ -1962,6 +1970,156 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 o.name = keys[0].clone();
                 o.result = texts.join(", ");
                 o.result_tex = format!("\\Rightarrow\\; {}", texes.join(",\\; "));
+            }
+            Stmt::Optimize { max, f: obj, vars, range, cons } => {
+                let (sgn, word) = if *max { (-1.0, "max") } else { (1.0, "min") };
+                // The objective is one real value, in the same unit wherever it is worked out.
+                let one = |v: &Val, at: Span| -> R<()> { real(v, "The value to make least or greatest", at)?; if v.vec { return fail("The value to make least or greatest is one value, not a vector: pick an entry, or use max or sum of it.", at); } Ok(()) };
+                let (keys, guess, lohi): (Vec<String>, Vec<Val>, Option<(Val, Val)>) = if let Some((var, lo, hi)) = range {
+                    let (a, b) = (env.eval(lo)?, env.eval(hi)?);
+                    real(&a, "A range", lo.at)?;
+                    real(&b, "A range", hi.at)?;
+                    same_or(&a, &b, "use", hi.at)?;
+                    if a.vec || b.vec { return fail("A range is between two single values.", (lo.at.0, hi.at.1)); }
+                    if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("The range must be two different finite values.", (lo.at.0, hi.at.1)); }
+                    (vec![canon(var)], vec![a.clone()], Some((a, b)))
+                } else {
+                    if vars.len() > 20 { return fail("At most 20 variables can be varied together.", vars[20].1.at); }
+                    let mut g = vec![];
+                    for (_, e) in vars {
+                        let v = env.eval(e)?;
+                        real(&v, "A starting guess", e.at)?;
+                        if v.vec { return fail("A starting guess is one value.", e.at); }
+                        if !v.x().is_finite() { return fail("A starting guess is a finite value.", e.at); }
+                        g.push(v);
+                    }
+                    (vars.iter().map(|v| canon(&v.0)).collect(), g, None)
+                };
+                let names: Vec<&String> = vars.iter().map(|v| &v.0).chain(range.iter().map(|r| &r.0)).collect();
+                let saved: Vec<Option<Val>> = keys.iter().map(|k| env.vars.get(k).cloned()).collect();
+                let restore = |env: &mut Env| for (k, s) in keys.iter().zip(&saved) { match s { Some(v) => { env.vars.insert(k.clone(), v.clone()); } None => { env.vars.remove(k); } } };
+                let put = |env: &mut Env, x: &[f64]| for (i, k) in keys.iter().enumerate() { env.vars.insert(k.clone(), Val { v: vec![x[i]], ..guess[i].clone() }); };
+                let at_all = (obj.at.0, cons.last().map(|c| c.2.at.1).or(range.as_ref().map(|r| r.2.at.1)).or(vars.last().map(|v| v.1.at.1)).unwrap_or(obj.at.1));
+                let mut first_err: Option<Error> = None;
+                // At most 100 000 evaluations, with the integrals inside sharing one budget.
+                let (mut calls, mut over) = (0u32, false);
+                let (res, spent) = crate::calculus::shared(|| -> R<Vec<f64>> {
+                    if let Some((a, b)) = &lohi {
+                        let mut fx = |x: f64| -> Option<f64> {
+                            put(env, &[x]);
+                            match env.eval(obj).and_then(|v| { one(&v, obj.at)?; Ok(v) }) { Ok(v) => Some(sgn * v.x()), Err(e) => { if first_err.is_none() { first_err = Some(e); } None } }
+                        };
+                        let x = crate::optim::min_range(&mut fx, a.x().min(b.x()), a.x().max(b.x()));
+                        return x.map(|x| vec![x]).ok_or_else(|| first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out anywhere in the range.".into(), at: obj.at }));
+                    }
+                    // At the guesses, every part is worked out strictly, so a mismatch of units is reported as such. Each
+                    // constraint is left − right (≤ 0, or = 0) over the size of its sides at the guesses; an inequality is
+                    // kept a billionth of its sides inside, so a check of it at the optimum passes.
+                    let x0: Vec<f64> = guess.iter().map(|g| g.x()).collect();
+                    put(env, &x0);
+                    let f0 = env.eval(obj)?;
+                    one(&f0, obj.at)?;
+                    let mut size = vec![];
+                    for (l, op, r) in cons {
+                        let (a, b) = (env.eval(l)?, env.eval(r)?);
+                        for (v, e) in [(&a, l), (&b, r)] { real(v, "A constraint", e.at)?; if v.vec { return fail("Each side of a constraint is one value: write one constraint per entry.", e.at); } }
+                        same_or(&a, &b, "compare", (l.at.0, r.at.1))?;
+                        if a.abs != b.abs && *op != "=" && *op != "==" { return fail("Compare a temperature with a temperature (both in °C, or both differences).", (l.at.0, r.at.1)); }
+                        let s = a.x().abs().max(b.x().abs());
+                        size.push(if s > 0.0 && s.is_finite() { s } else { 1.0 });
+                    }
+                    let eq: Vec<bool> = cons.iter().map(|c| matches!(c.1, "=" | "==")).collect();
+                    let ge: Vec<bool> = cons.iter().map(|c| matches!(c.1, ">=" | ">")).collect();
+                    // Each variable over the size of its guess (1 in SI for a guess of zero).
+                    let cs: Vec<f64> = x0.iter().map(|x| if *x != 0.0 { x.abs() } else { 1.0 }).collect();
+                    let mut prob = |z: &[f64]| -> Option<(f64, Vec<f64>)> {
+                        calls += 1;
+                        if calls > 100_000 { over = true; return None; }
+                        let x: Vec<f64> = z.iter().zip(&cs).map(|(z, c)| z * c).collect();
+                        put(env, &x);
+                        let r: R<(f64, Vec<f64>)> = (|| {
+                            let v = env.eval(obj)?;
+                            one(&v, obj.at)?;
+                            let mut c = vec![];
+                            for (i, (l, _, r)) in cons.iter().enumerate() {
+                                let (a, b) = (env.eval(l)?, env.eval(r)?);
+                                if a.cx() || b.cx() || a.vec || b.vec { return fail("A constraint has no real value here.", (l.at.0, r.at.1)); }
+                                let margin = if eq[i] { 0.0 } else { 1e-9 * a.x().abs().max(b.x().abs()) };
+                                c.push((if ge[i] { b.x() - a.x() } else { a.x() - b.x() } + margin) / size[i]);
+                            }
+                            Ok((sgn * v.x(), c))
+                        })();
+                        match r { Ok(v) => Some(v), Err(e) => { if first_err.is_none() { first_err = Some(e); } None } }
+                    };
+                    let z0: Vec<f64> = x0.iter().zip(&cs).map(|(x, c)| x / c).collect();
+                    match crate::optim::min_from(&mut prob, &z0, &eq) {
+                        Ok(z) => {
+                            let mut x: Vec<f64> = z.iter().zip(&cs).map(|(z, c)| z * c).collect();
+                            // A variable within 1e-4 of its scale of zero is 0 (a bound at zero, y >= 0 m, is met exactly),
+                            // where zero meets every constraint and the value is no worse.
+                            let near: Vec<usize> = (0..x.len()).filter(|&j| x[j] != 0.0 && x[j].abs() <= 1e-4 * cs[j]).collect();
+                            if !near.is_empty() {
+                                let mut y = x.clone();
+                                for &j in &near { y[j] = 0.0; }
+                                let mut raw = |x: &[f64]| -> Option<(f64, bool)> {
+                                    put(env, x);
+                                    let v = env.eval(obj).ok()?;
+                                    let mut ok = true;
+                                    for (i, (l, _, r)) in cons.iter().enumerate() {
+                                        let (a, b) = (env.eval(l).ok()?, env.eval(r).ok()?);
+                                        let d = if ge[i] { b.x() - a.x() } else { a.x() - b.x() };
+                                        ok &= if eq[i] { d.abs() <= 1e-9 * size[i] } else { d <= 0.0 };
+                                    }
+                                    Some((sgn * v.x(), ok))
+                                };
+                                // From a point that misses a constraint by round-off, zero may cost that round-off.
+                                if let (Some((fx, okx)), Some((fy, true))) = (raw(&x), raw(&y)) {
+                                    if fy <= fx + if okx { 1e-12 } else { 1e-9 } * fx.abs().max(f0.x().abs()).max(1e-300) { x = y; }
+                                }
+                            }
+                            Ok(x)
+                        }
+                        Err(crate::optim::Fail::Unbounded) => fail(format!("There is no {}: the value {} without limit. Add constraints that bound the variables, such as x >= 0 m or x <= 2 m.", if *max { "greatest value" } else { "least value" }, if *max { "grows" } else { "falls" }), at_all),
+                        Err(crate::optim::Fail::Infeasible(v)) => fail(format!("The constraints cannot all be met near these guesses (the nearest point found misses one by {:.2} % of its size): check that they agree, or try other guesses.", v * 100.0), at_all),
+                        Err(crate::optim::Fail::Undefined) => Err(first_err.take().unwrap_or_else(|| Error { msg: "The value cannot be worked out at these guesses.".into(), at: obj.at })),
+                    }
+                });
+                let res = if over || spent { fail(format!("{}: this is too much work (more than 100 000 evaluations, or two million inside its integrals): try guesses closer to the answer, or fewer variables.", if *max { "maximize" } else { "minimize" }), at_all) } else { res };
+                let x = match res { Ok(x) => x, Err(e) => { restore(env); return Err(e); } };
+                put(env, &x);
+                let best = match env.eval(obj) { Ok(v) => v, Err(e) => { restore(env); return Err(e); } };
+                // Which inequality constraints hold the optimum (their sides equal to a millionth).
+                let mut limits = vec![];
+                for (l, op, r) in cons.iter().filter(|c| !matches!(c.1, "=" | "==")) {
+                    if let (Ok(a), Ok(b)) = (env.eval(l), env.eval(r)) {
+                        if (a.x() - b.x()).abs() <= 1e-6 * a.x().abs().max(b.x().abs()).max(1e-300) {
+                            let sym = match *op { "<=" | "<" => "\\le", _ => "\\ge" };
+                            limits.push((code.chars().skip(l.at.0).take(r.at.1.saturating_sub(l.at.0)).collect::<String>(), format!("{} {sym} {}", latex::node(l), latex::node(r))));
+                        }
+                    }
+                }
+                let (mut texts, mut texes) = (vec![], vec![]);
+                for (i, name) in names.iter().enumerate() {
+                    let v = Val { v: vec![x[i]], ..guess[i].clone() };
+                    let (t, tx, value, unit) = show_val(&v, "", f);
+                    texts.push(format!("{} = {t}", canon(name)));
+                    texes.push(format!("{} = {tx}", latex::name(name)));
+                    o.defs.push(VarOut { name: keys[i].clone(), tex: latex::name(name), value, unit: unit.clone(), id: r.id });
+                    if !unit.is_empty() { env.shown.insert(keys[i].clone(), unit); }
+                    env.exprs.remove(&keys[i]);
+                    env.vars.insert(keys[i].clone(), v);
+                    known.push(name.to_string());
+                }
+                let (bt, btx, _, _) = show_val(&best, &r.unit, f);
+                o.name = keys[0].clone();
+                o.result = format!("{}; {word} = {bt}{}", texts.join(", "), if limits.is_empty() { String::new() } else { format!(", limited by {}", limits.iter().map(|l| l.0.trim().to_string()).collect::<Vec<_>>().join(" and ")) });
+                o.result_tex = format!("\\Rightarrow\\; {};\\quad \\{word} = {btx}{}", texes.join(",\\; "), if limits.is_empty() { String::new() } else { format!("\\quad \\text{{limited by }} {}", limits.iter().map(|l| l.1.clone()).collect::<Vec<_>>().join(",\\; ")) });
+                // At an end of the range: the value still falls (or grows) beyond it.
+                if let Some((a, b)) = &lohi {
+                    if x[0] == a.x() || x[0] == b.x() {
+                        o.warn = format!("The {} value is at the end of the range ({} = {}): it may go on {} beyond it, so widen the range if {} may go further.", if *max { "greatest" } else { "least" }, canon(names[0]), show_val(&Val { v: vec![x[0]], ..a.clone() }, "", f).0, if *max { "growing" } else { "falling" }, canon(names[0]));
+                    }
+                }
             }
             Stmt::Plot { ys, var, lo, hi, log } => {
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);
