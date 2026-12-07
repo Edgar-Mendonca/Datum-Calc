@@ -457,6 +457,17 @@ fn tables_define_columns_and_work_out_formulas() {
     let ow = eval::run(&w);
     assert!(ow.regions[0].warn.starts_with("The formula row of a, b each hold a single value"), "{}", ow.regions[0].warn);
     assert!(ow.regions[0].warn.ends_with("(the table has no rows yet)."), "{}", ow.regions[0].warn);
+    // A plain number in a % (or ppm) column takes the column's unit; one typed with a unit, or a name, keeps its own.
+    // A table of formulas only has a row for each value its first column works out.
+    let mut pc = sheet(&["f = 0.5"]);
+    pc.regions.push(Region { id: 2, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "eta", "unit": "%" }, { "name": "c", "unit": "ppm" }],
+        "rows": [["80"], ["75 %", "20"], ["f", "3 %"]] }), ..Default::default() });
+    pc.regions.push(Region { id: 3, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "a", "formula": "2*eta" }, { "name": "b", "formula": "1" }], "rows": [] }), ..Default::default() });
+    let (op, e) = eval::run_env(&pc, &Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+    assert_eq!(e.vars[&eval::canon("eta")].v, [0.8, 0.75, 0.5]);
+    assert!(close(e.vars["c"].v[1], 20e-6, 1e-12) && close(e.vars["c"].v[2], 0.03, 1e-12));
+    let t = op.regions[2].table.as_ref().unwrap();
+    assert_eq!((t.rows, &t.cols[0].cells, &t.cols[1].cells), (3, &vec!["1.6".to_string(), "1.5".into(), "1".into()], &vec!["1".to_string(); 3]));
     // A cell with the wrong kind of unit is an error on that column, not a crash.
     s.regions[1].data["rows"][1][1] = serde_json::json!("55 s");
     let o = eval::run(&s);
@@ -585,7 +596,7 @@ mod packs {
     #[test]
     fn all_packs_open_and_list() {
         let cards = crate::packs::cards();
-        assert_eq!(cards.len(), 38);
+        assert_eq!(cards.len(), 39);
         for c in &cards { assert!(!c.name.is_empty() && !c.desc.is_empty() && !c.field.is_empty() && c.checks > 0, "{}", c.id); }
     }
 
@@ -1058,6 +1069,29 @@ mod packs {
         assert!(close(v(&e, "T_2") - 273.15, 135.830_6, 1e-6));
         assert!(close(v(&e, "P_shaft"), 570_726.07, 1e-6));
         assert!(o.regions.iter().any(|r| r.result == "135.8 °C"), "the discharge temperature shows in °C");
+        assert!(checks(&o).iter().all(|c| c.0));
+    }
+
+    #[test]
+    fn compressor_datasheet() {
+        // Case 1, section 1: p 7.013 → 18.513 bar a, k̄ 1.255, η 80.5 %: x = 0.255/(1.255 × 0.805) = 0.252412;
+        // H = 0.9785 × 8.314463 × 313.15/0.0199/x × (2.63981^x − 1) = 140.823 kJ/kg; T_d = 313.15 × 0.982/0.975 × 2.63981^x
+        // = 129.815 °C; P = 52 000/3600 × H/0.805 = 2526.84 kW; Q = 9526.74 m³/h; 52.366 MMSCFD. Section 2: 123.641 kJ/kg,
+        // 2289.65 kW; P_tol = 1.04 × (2526.84 + 2289.65 + 180) = 5196.35 kW. Speed from the fitted curve 0.99930, turndown 32.87 %.
+        let (o, e) = run("compressor-datasheet");
+        assert!(close(v(&e, "H_1"), 140_822.625, 1e-7));
+        assert!(close(v(&e, "T_d1") - 273.15, 129.814_747, 1e-7));
+        assert!(close(v(&e, "P_1"), 2_526_837.99, 1e-7));
+        assert!(close(v(&e, "Q_s1") * 3600.0, 9_526.744_48, 1e-7));
+        assert!(close(v(&e, "Qstd_1") * 86_400.0 / 0.3048f64.powi(3) / 1e6, 52.366_412, 1e-7));
+        assert!(close(v(&e, "H_2"), 123_641.029, 1e-7));
+        assert!(close(v(&e, "P_tol"), 5_196_346.15, 1e-7));
+        assert!(close(v(&e, "s_1"), 0.999_303_05, 1e-6));
+        assert!(close(v(&e, "TD_1"), 0.328_675_23, 1e-5));
+        assert_eq!(e.vars[&eval::canon("P_1")].v.len(), 3, "a column per case");
+        let t = o.regions.iter().find_map(|r| r.table.as_ref().filter(|t| t.cols[0].name == "p_s1")).expect("the worked-out table");
+        assert_eq!((t.rows, t.cols[0].cells[0].as_str()), (3, "7.013"), "a table of formulas has a row per case");
+        assert_eq!(o.regions.iter().filter(|r| r.plot.is_some()).count(), 3);
         assert!(checks(&o).iter().all(|c| c.0));
     }
 

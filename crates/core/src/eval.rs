@@ -2286,11 +2286,26 @@ fn set_result(o: &mut RegionOut, v: &Val, r: &Region, f: &Fmt) {
     if !v.abs { for u in units::custom_like(&v.dim) { if !o.units.contains(&u) { o.units.push(u); } } }
 }
 
+/// Whether a cell has a unit or a name in it (5 %, 3 m, p_atm), so the column's unit does not apply to it again.
+fn has_unit(n: &Node) -> bool {
+    match &n.e {
+        E::Num(_, u) => u.is_some(),
+        E::Unit(..) | E::Var(_) => true,
+        E::Neg(a) | E::Group(a) | E::Im(_, a) => has_unit(a),
+        E::Bin(_, a, b) => has_unit(a) || has_unit(b),
+        E::Call(_, a) => a.iter().any(has_unit),
+        E::Mat(_, rows) => rows.iter().flatten().any(has_unit),
+        E::Index(a, i) => has_unit(a) || i.iter().any(has_unit),
+    }
+}
+
 /// A table: typed columns become vectors (a cell without a unit takes the column's unit); formula
 /// columns are worked out from the columns to their left and from names above, value by value.
 fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut RegionOut) {
     let d: TableData = serde_json::from_value(r.data.clone()).unwrap_or_default();
-    let n = d.rows.iter().rposition(|row| row.iter().any(|c| !c.trim().is_empty())).map(|i| i + 1).unwrap_or(0);
+    let mut n = d.rows.iter().rposition(|row| row.iter().any(|c| !c.trim().is_empty())).map(|i| i + 1).unwrap_or(0);
+    // A table of formulas only (results worked out from columns above) has as many rows as its first column has values.
+    let all_formulas = n == 0 && !d.cols.is_empty() && d.cols.iter().all(|c| !c.formula.trim().is_empty());
     let mut t = TableOut { cols: vec![], rows: n };
     let mut first_err: Option<String> = None;
     // Formulas that use no name (0.831, 35.71 + 273.15) are values typed in the wrong row: say so.
@@ -2316,10 +2331,11 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
             for (i, row) in d.rows.iter().take(n).enumerate() {
                 let cell = row.get(j).map(|x| x.trim()).unwrap_or("");
                 if cell.is_empty() { vals.push(f64::NAN); ims.push(0.0); continue; }
-                let v = match parse::statement(cell, known) { Ok(Stmt::Show { e }) => env.eval(&e).map_err(|e| e.msg), Ok(_) => Err("a cell holds a value".into()), Err(e) => Err(e.msg) };
+                // The column's unit applies to a plain number: 5 in a % column is 5 %.
+                let (v, bare) = match parse::statement(cell, known) { Ok(Stmt::Show { e }) => (env.eval(&e).map_err(|e| e.msg), !has_unit(&e)), Ok(_) => (Err("a cell holds a value".into()), false), Err(e) => (Err(e.msg), false) };
                 let v = match (v, &unit) {
                     (Ok(v), Some(u)) if v.cx() && u.offset != 0.0 => Err(format!("{} cannot be complex.", dim_name(&u.dim))),
-                    (Ok(v), Some(u)) if units::is_none(&v.dim) && !units::is_none(&u.dim) => { let (x, y) = v.at(0); Ok(Val { v: vec![x * u.factor + u.offset], im: if v.cx() { vec![y * u.factor] } else { vec![] }, dim: u.dim, abs: u.offset != 0.0, ..Default::default() }) }
+                    (Ok(v), Some(u)) if units::is_none(&v.dim) && (bare || !units::is_none(&u.dim)) => { let (x, y) = v.at(0); Ok(Val { v: vec![x * u.factor + u.offset], im: if v.cx() { vec![y * u.factor] } else { vec![] }, dim: u.dim, abs: u.offset != 0.0, ..Default::default() }) }
                     (v, _) => v,
                 };
                 match v {
@@ -2336,6 +2352,7 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
             let im = if ims.iter().any(|y| *y != 0.0) { ims } else { vec![] };
             res.map(|_| Val { v: vals, im, dim: dim.or(unit.as_ref().map(|u| u.dim)).unwrap_or(units::NONE), abs, vec: true, ..Default::default() })
         };
+        if all_formulas && j == 0 { if let Ok(v) = &val { if v.vec && !v.mat() { n = v.v.len(); t.rows = n; co.cells = vec![String::new(); n]; } } }
         match val {
             Ok(v) => {
                 if v.v.len() != n && n > 0 { co.error = format!("{} values for {} rows.", v.v.len(), n); }

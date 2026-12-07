@@ -1,0 +1,906 @@
+{
+ "format": 1,
+ "name": "Centrifugal compressor data sheet",
+ "title": {
+  "project": "",
+  "number": "PACK-39",
+  "title": "Centrifugal compressor data sheet (API 617)",
+  "by": "",
+  "checked": "",
+  "date": "",
+  "rev": "A",
+  "company": "",
+  "client": "",
+  "logo": ""
+ },
+ "page": {
+  "paper": "A4",
+  "margins": [
+   15.0,
+   15.0,
+   15.0,
+   20.0
+  ]
+ },
+ "units": "SI",
+ "digits": 4,
+ "next_id": 56,
+ "ui": {
+  "pack": {
+   "id": "compressor-datasheet",
+   "field": "Rotating equipment",
+   "desc": "Operating conditions of a two-section centrifugal compressor per case, train power with the API tolerance, and the performance map from the vendor's curve."
+  }
+ },
+ "regions": [
+  {
+   "id": 1,
+   "kind": "text",
+   "text": "Centrifugal compressor data sheet (API 617)",
+   "unit": "",
+   "style": "heading",
+   "data": null
+  },
+  {
+   "id": 2,
+   "kind": "text",
+   "text": "Operating conditions and performance curves of a two-section centrifugal compressor, laid out like the API 617 data sheet. Type the process data in the input tables, one row per case (row 1 is the rated case); Calc works out the inlet volume flow, polytropic head, discharge temperature and power of each section, the train power with the API tolerance, and draws the performance map from the vendor's 100 % speed curve by the fan laws. Service, tag and item numbers go in the title block. Every value here is an example.",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 3,
+   "kind": "text",
+   "text": "Site and standard conditions",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 4,
+   "kind": "math",
+   "text": "p_atm = 1.013 bar  # barometer at site (the pressures below are gauge)",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 5,
+   "kind": "math",
+   "text": "T_std = 15 °C  # standard temperature, for standard flow",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 6,
+   "kind": "math",
+   "text": "p_std = 1.01325 bar  # standard pressure",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 7,
+   "kind": "math",
+   "text": "unit MMSCFD = 1e6 ft^3/day  # million standard cubic feet per day",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 8,
+   "kind": "text",
+   "text": "Gas analysis",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 9,
+   "kind": "text",
+   "text": "Rows, top to bottom: methane, ethane, propane, i-butane, n-butane, i-pentane, n-pentane, hexanes and heavier, nitrogen, carbon dioxide, hydrogen sulphide, water. M is the molar mass of each component, y its mole fraction.",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 10,
+   "kind": "table",
+   "text": "Gas analysis, mol %",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "M",
+      "unit": "kg/kmol",
+      "formula": ""
+     },
+     {
+      "name": "y",
+      "unit": "%",
+      "formula": ""
+     }
+    ],
+    "rows": [
+     [
+      "16.043",
+      "84.0"
+     ],
+     [
+      "30.069",
+      "6.5"
+     ],
+     [
+      "44.096",
+      "3.2"
+     ],
+     [
+      "58.122",
+      "0.7"
+     ],
+     [
+      "58.122",
+      "0.9"
+     ],
+     [
+      "72.149",
+      "0.3"
+     ],
+     [
+      "72.149",
+      "0.3"
+     ],
+     [
+      "86.175",
+      "0.3"
+     ],
+     [
+      "28.014",
+      "1.3"
+     ],
+     [
+      "44.01",
+      "2.0"
+     ],
+     [
+      "34.081",
+      "0.0"
+     ],
+     [
+      "18.015",
+      "0.5"
+     ]
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "kind": "math",
+   "text": "MW_gas = sum(y*M)/sum(y)  # molecular weight of the gas",
+   "unit": "kg/kmol",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 12,
+   "kind": "check",
+   "text": "check abs(sum(y) - 100 %) <= 0.1 %",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 13,
+   "kind": "text",
+   "text": "Section 1 (first stage)",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 14,
+   "kind": "table",
+   "text": "Section 1: process data, one row per case",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "case",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "m_1",
+      "unit": "kg/h",
+      "formula": ""
+     },
+     {
+      "name": "pg_s1",
+      "unit": "bar",
+      "formula": ""
+     },
+     {
+      "name": "T_s1",
+      "unit": "°C",
+      "formula": ""
+     },
+     {
+      "name": "MW_1",
+      "unit": "kg/kmol",
+      "formula": ""
+     },
+     {
+      "name": "Z_s1",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "k_s1",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "pg_d1",
+      "unit": "bar",
+      "formula": ""
+     },
+     {
+      "name": "Z_d1",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "k_d1",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "eta_1",
+      "unit": "%",
+      "formula": ""
+     }
+    ],
+    "rows": [
+     [
+      "1",
+      "52000",
+      "6.0",
+      "40",
+      "19.9",
+      "0.982",
+      "1.265",
+      "17.5",
+      "0.975",
+      "1.245",
+      "80.5"
+     ],
+     [
+      "2",
+      "46000",
+      "6.0",
+      "35",
+      "19.9",
+      "0.983",
+      "1.268",
+      "17.5",
+      "0.976",
+      "1.248",
+      "81.0"
+     ],
+     [
+      "3",
+      "40000",
+      "6.0",
+      "40",
+      "20.2",
+      "0.981",
+      "1.263",
+      "17.5",
+      "0.974",
+      "1.244",
+      "79.5"
+     ]
+    ]
+   }
+  },
+  {
+   "id": 15,
+   "kind": "table",
+   "text": "Section 1: worked out",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "p_s1",
+      "unit": "bar",
+      "formula": "pg_s1 + p_atm"
+     },
+     {
+      "name": "p_d1",
+      "unit": "bar",
+      "formula": "pg_d1 + p_atm"
+     },
+     {
+      "name": "rho_s1",
+      "unit": "kg/m^3",
+      "formula": "p_s1*MW_1/(Z_s1*R*T_s1)"
+     },
+     {
+      "name": "Q_s1",
+      "unit": "m^3/h",
+      "formula": "m_1/rho_s1"
+     },
+     {
+      "name": "Qstd_1",
+      "unit": "MMSCFD",
+      "formula": "m_1/MW_1*R*T_std/p_std"
+     },
+     {
+      "name": "n_1",
+      "unit": "",
+      "formula": "1/(1 - ((k_s1 + k_d1)/2 - 1)/((k_s1 + k_d1)/2*eta_1))"
+     },
+     {
+      "name": "x_1",
+      "unit": "",
+      "formula": "((k_s1 + k_d1)/2 - 1)/((k_s1 + k_d1)/2*eta_1)"
+     },
+     {
+      "name": "H_1",
+      "unit": "kJ/kg",
+      "formula": "(Z_s1 + Z_d1)/2*R*T_s1/MW_1/x_1*((p_d1/p_s1)^x_1 - 1)"
+     },
+     {
+      "name": "T_d1",
+      "unit": "°C",
+      "formula": "T_s1*Z_s1/Z_d1*(p_d1/p_s1)^x_1"
+     },
+     {
+      "name": "P_1",
+      "unit": "kW",
+      "formula": "m_1*H_1/eta_1"
+     }
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": 16,
+   "kind": "text",
+   "text": "Section 2 (after the intercooler)",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 17,
+   "kind": "table",
+   "text": "Section 2: process data, one row per case",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "m_2",
+      "unit": "kg/h",
+      "formula": ""
+     },
+     {
+      "name": "pg_s2",
+      "unit": "bar",
+      "formula": ""
+     },
+     {
+      "name": "T_s2",
+      "unit": "°C",
+      "formula": ""
+     },
+     {
+      "name": "MW_2",
+      "unit": "kg/kmol",
+      "formula": ""
+     },
+     {
+      "name": "Z_s2",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "k_s2",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "pg_d2",
+      "unit": "bar",
+      "formula": ""
+     },
+     {
+      "name": "Z_d2",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "k_d2",
+      "unit": "",
+      "formula": ""
+     },
+     {
+      "name": "eta_2",
+      "unit": "%",
+      "formula": ""
+     }
+    ],
+    "rows": [
+     [
+      "1",
+      "52000",
+      "17.0",
+      "45",
+      "19.9",
+      "0.952",
+      "1.29",
+      "42.0",
+      "0.935",
+      "1.27",
+      "78.0"
+     ],
+     [
+      "2",
+      "46000",
+      "17.0",
+      "45",
+      "19.9",
+      "0.953",
+      "1.292",
+      "42.0",
+      "0.936",
+      "1.272",
+      "78.5"
+     ],
+     [
+      "3",
+      "40000",
+      "17.0",
+      "45",
+      "20.2",
+      "0.951",
+      "1.288",
+      "42.0",
+      "0.934",
+      "1.268",
+      "77.0"
+     ]
+    ]
+   }
+  },
+  {
+   "id": 18,
+   "kind": "table",
+   "text": "Section 2: worked out",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "p_s2",
+      "unit": "bar",
+      "formula": "pg_s2 + p_atm"
+     },
+     {
+      "name": "p_d2",
+      "unit": "bar",
+      "formula": "pg_d2 + p_atm"
+     },
+     {
+      "name": "rho_s2",
+      "unit": "kg/m^3",
+      "formula": "p_s2*MW_2/(Z_s2*R*T_s2)"
+     },
+     {
+      "name": "Q_s2",
+      "unit": "m^3/h",
+      "formula": "m_2/rho_s2"
+     },
+     {
+      "name": "Qstd_2",
+      "unit": "MMSCFD",
+      "formula": "m_2/MW_2*R*T_std/p_std"
+     },
+     {
+      "name": "n_2",
+      "unit": "",
+      "formula": "1/(1 - ((k_s2 + k_d2)/2 - 1)/((k_s2 + k_d2)/2*eta_2))"
+     },
+     {
+      "name": "x_2",
+      "unit": "",
+      "formula": "((k_s2 + k_d2)/2 - 1)/((k_s2 + k_d2)/2*eta_2)"
+     },
+     {
+      "name": "H_2",
+      "unit": "kJ/kg",
+      "formula": "(Z_s2 + Z_d2)/2*R*T_s2/MW_2/x_2*((p_d2/p_s2)^x_2 - 1)"
+     },
+     {
+      "name": "T_d2",
+      "unit": "°C",
+      "formula": "T_s2*Z_s2/Z_d2*(p_d2/p_s2)^x_2"
+     },
+     {
+      "name": "P_2",
+      "unit": "kW",
+      "formula": "m_2*H_2/eta_2"
+     }
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": 19,
+   "kind": "text",
+   "text": "p absolute; rho inlet density; Q inlet volume flow; Qstd standard flow; x = (n − 1)/n, the polytropic exponent from the mean k and the polytropic efficiency; H polytropic head (mean Z); T_d discharge temperature along p·vⁿ = constant; P gas power.",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 20,
+   "kind": "text",
+   "text": "Train power and limits",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 21,
+   "kind": "math",
+   "text": "P_loss = 180 kW  # mechanical losses: bearings, seals, gear",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 22,
+   "kind": "math",
+   "text": "P_motor = 6000 kW  # driver rating",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 23,
+   "kind": "math",
+   "text": "T_max = 160 °C  # discharge temperature limit",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 24,
+   "kind": "math",
+   "text": "P_gas = P_1 + P_2  # gas power of the train, per case",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 25,
+   "kind": "math",
+   "text": "P_train = P_gas + P_loss  # shaft power at the coupling",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 26,
+   "kind": "math",
+   "text": "P_tol = 1.04*P_train  # with the +4 % power tolerance of API 617",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 27,
+   "kind": "check",
+   "text": "check P_motor >= 1.1*max(P_tol)  # driver rated 10 % above the worst case",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 28,
+   "kind": "check",
+   "text": "check max(T_d1) <= T_max",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 29,
+   "kind": "check",
+   "text": "check max(T_d2) <= T_max",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 30,
+   "kind": "text",
+   "text": "Performance curves, section 1",
+   "unit": "",
+   "style": "subheading",
+   "data": null
+  },
+  {
+   "id": 31,
+   "kind": "text",
+   "text": "The vendor's curve of section 1 at 100 % speed, from surge (first row) to the end of the curve (last row), at the rated inlet conditions. Paste the points from the vendor's curve. Quadratics are fitted through them; the other speeds follow by the fan laws (flow ∝ N, head ∝ N², the same efficiency at corresponding flow), and the surge line is a parabola through the origin.",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 32,
+   "kind": "table",
+   "text": "Vendor curve, 100 % speed",
+   "unit": "",
+   "style": "",
+   "data": {
+    "cols": [
+     {
+      "name": "Q",
+      "unit": "m^3/h",
+      "formula": ""
+     },
+     {
+      "name": "H",
+      "unit": "kJ/kg",
+      "formula": ""
+     },
+     {
+      "name": "eta",
+      "unit": "%",
+      "formula": ""
+     }
+    ],
+    "rows": [
+     [
+      "6400",
+      "157.4",
+      "74.0"
+     ],
+     [
+      "7200",
+      "156.0",
+      "77.5"
+     ],
+     [
+      "8000",
+      "152.4",
+      "79.5"
+     ],
+     [
+      "8800",
+      "147.5",
+      "80.5"
+     ],
+     [
+      "9600",
+      "140.5",
+      "80.5"
+     ],
+     [
+      "10400",
+      "131.4",
+      "79.5"
+     ],
+     [
+      "11200",
+      "119.4",
+      "77.0"
+     ],
+     [
+      "12000",
+      "105.4",
+      "73.0"
+     ]
+    ]
+   }
+  },
+  {
+   "id": 33,
+   "kind": "math",
+   "text": "N_r = 10500 rpm  # 100 % speed",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 34,
+   "kind": "math",
+   "text": "s_max = 1.05  # maximum continuous speed, a fraction of N_r",
+   "unit": "",
+   "style": "input",
+   "data": null
+  },
+  {
+   "id": 35,
+   "kind": "math",
+   "text": "fit H_c(q) = h_0 + h_1*q + h_2*q^2 to Q, H  # head at 100 % speed",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 36,
+   "kind": "math",
+   "text": "fit E_c(q) = e_0 + e_1*q + e_2*q^2 to Q, eta  # efficiency at 100 % speed",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 37,
+   "kind": "math",
+   "text": "Q_su = Q[1]  # surge flow at 100 % speed",
+   "unit": "m^3/h",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 38,
+   "kind": "math",
+   "text": "Q_end = Q[len(Q)]  # last flow of the curve",
+   "unit": "m^3/h",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 39,
+   "kind": "text",
+   "text": "The speed each case needs, from s²·H_c(Q/s) = H, a quadratic in the speed fraction s; the turndown is the flow above surge at that speed.",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 40,
+   "kind": "math",
+   "text": "s_1 = (-h_1*Q_s1 + sqrt((h_1*Q_s1)^2 - 4*h_0*(h_2*Q_s1^2 - H_1)))/(2*h_0)  # speed fraction, per case",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 41,
+   "kind": "math",
+   "text": "N_1 = s_1*N_r  # speed, per case",
+   "unit": "rpm",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 42,
+   "kind": "math",
+   "text": "TD_1 = 1 - s_1*Q_su/Q_s1  # turndown to surge, per case",
+   "unit": "%",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 43,
+   "kind": "math",
+   "text": "eta_c1 = E_c(Q_s1/s_1)  # efficiency the curve gives, to compare with eta_1",
+   "unit": "%",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 44,
+   "kind": "check",
+   "text": "check max(s_1) <= s_max",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 45,
+   "kind": "check",
+   "text": "check min(TD_1) >= 10 %  # surge margin",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 46,
+   "kind": "text",
+   "text": "The curves at each speed are blank outside their flow range (0/0 leaves a gap).",
+   "unit": "",
+   "style": "note",
+   "data": null
+  },
+  {
+   "id": 47,
+   "kind": "math",
+   "text": "H_N(q, s) = if(q < s*Q_su, 0/0, if(q > s*Q_end, 0/0, s^2*H_c(q/s)))  # head at speed fraction s",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 48,
+   "kind": "math",
+   "text": "E_N(q, s) = if(q < s*Q_su, 0/0, if(q > s*Q_end, 0/0, E_c(q/s)))  # efficiency at speed fraction s",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 49,
+   "kind": "math",
+   "text": "P_N(q, s) = rho_s1[1]*q*H_N(q, s)/E_N(q, s)  # gas power at the rated inlet density",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 50,
+   "kind": "math",
+   "text": "H_surge(q) = if(q < 0.65*Q_su, 0/0, if(q > s_max*Q_su, 0/0, H_c(Q_su)*(q/Q_su)^2))  # surge line",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 51,
+   "kind": "plot",
+   "text": "plot H_N(q, 0.7), H_N(q, 0.8), H_N(q, 0.9), H_N(q, 1), H_N(q, s_max), H_surge(q), points(Q_s1, H_1) for q in 0.6*Q_su .. 1.08*Q_end",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 52,
+   "kind": "plot",
+   "text": "plot E_N(q, 0.7), E_N(q, 0.8), E_N(q, 0.9), E_N(q, 1), E_N(q, s_max), points(Q_s1, eta_1) for q in 0.6*Q_su .. 1.08*Q_end",
+   "unit": "%",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 53,
+   "kind": "plot",
+   "text": "plot P_N(q, 0.7), P_N(q, 0.8), P_N(q, 0.9), P_N(q, 1), P_N(q, s_max), points(Q_s1, P_1) for q in 0.6*Q_su .. 1.08*Q_end",
+   "unit": "",
+   "style": "",
+   "data": null
+  },
+  {
+   "id": 54,
+   "kind": "text",
+   "text": "Ref: API 617, Axial and Centrifugal Compressors and Expander-compressors, 9th ed. (data sheet layout; the +4 % power tolerance).",
+   "unit": "",
+   "style": "ref",
+   "data": null
+  },
+  {
+   "id": 55,
+   "kind": "text",
+   "text": "Ref: R. N. Brown, Compressors: Selection and Sizing, 3rd ed., ch. 2 (polytropic head, discharge temperature) and ch. 5 (fan laws, surge).",
+   "unit": "",
+   "style": "ref",
+   "data": null
+  }
+ ]
+}
