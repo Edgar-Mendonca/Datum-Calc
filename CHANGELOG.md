@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.20 — 2026-12-07
+
+A fix for powers worked out from a table.
+
+**Fixed**
+- A power worked out from a table's columns now works. A table's columns are vectors even with one row, so (p2/p1)^((n - 1)/n) had a one-entry vector as its power, and ^ refused it with "A power must be a plain number". A vector of plain-number powers now works entry by entry, as * and / do; on a value with units every entry must be the same power, so the result keeps one unit; a power with units says which units it has.
+
 ## 0.2.19 — 2026-12-05
 
 Optimisation: the least or greatest value of an expression, over a range or from starting guesses with constraints.

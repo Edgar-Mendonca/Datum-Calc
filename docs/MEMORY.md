@@ -233,7 +233,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.2.16 | Mechanical and structural: von Mises, Tresca, principal stresses, Goodman/Gerber/Soderberg, Euler/Johnson buckling, Lamé and press fits, L10 life, Lewis bending; shaft-fatigue pack (36) | ✅ |
 | 0.2.18 | Calculus: integral and derivative of an expression in a named variable, with units; polynomial roots; the unit/name clash warned, brackets force units | ✅ |
 | 0.2.19 | Optimisation: minimize/maximize over a range, or from guesses with constraints; least-mass box-beam pack (38); a target value is found with solve | ✅ |
-| 0.2.20 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
+| 0.2.20 | Fix: a vector of powers (from a one-row table) works entry by entry | ✅ |
+| 0.2.21 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
 | 0.2.17 | HVAC: psychrometrics (W, RH, dew point, wet bulb, enthalpy, volume, density, T from h; p_ws over water and ice) and rectangular ducts; AHU cooling-coil pack (37). Completes the engineering modules | ✅ |
 | 1.0 | Validation report, user guide, signed installer | ⬜ |
 
@@ -453,8 +454,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - Review (12 findings, all but the documented limits fixed): bilinear and cubic objectives gave a false "no greatest value" or a wrong optimum (the first penalty too weak: now raised from the last good point); the stop ignored complementarity once multipliers were updated (now |max(c, −λ/μ)|); constraints with both sides zero at the guess were scaled by 1 SI unit (now by their change too); checks of zero-sided, strict and equality constraints failed by round-off (margin, strict snap, projection); zero guesses gave few figures (unit scale, rescaled passes, gradient test relative to the variables); the snap could discard a small optimum (window 1e-6, 1e-14); degenerate feasible sets and poles are reported; Brent's tolerance near zero; the wording for finding a target value no longer borrows a spreadsheet feature's name.
 - Checks: 132 engine tests, fuzz with minimize/maximize, 131 UI tests.
 
-### 2026-12-07: Session 1, continued (fix after 0.2.19, ships with the next release)
-- A user's sheet failed with "A power must be a plain number": a table's columns are vectors even with one row, so an exponent worked out from them is a one-entry vector, and `^` took only a single number. A plain-number vector of powers now works entry by entry (as `*` and `/` do); on a base with units every entry's power must be the same, so the result keeps one unit, with a clear message otherwise; a power with units names its units. Test `powers_from_a_table_work_entry_by_entry` uses generic values. CHANGELOG line to add at the next release: "A power worked out from a table's columns (a vector, even of one row) now works entry by entry."
+### 2026-12-07: Session 1, continued (0.2.20)
+- A user's sheet failed with "A power must be a plain number": a table's columns are vectors even with one row, so an exponent worked out from them is a one-entry vector, and `^` took only a single number. A plain-number vector of powers now works entry by entry (as `*` and `/` do); on a base with units every entry's power must be the same, so the result keeps one unit, with a clear message otherwise; a power with units names its units. Test `powers_from_a_table_work_entry_by_entry` uses generic values. Shipped alone as 0.2.20 at the user's request; splines, 2-D interpolation and eigenvalues move to 0.2.21.
 - Decision: user reports and screenshots from companies stay private: no names, data or images in the repo, tests, commits or notes; reproduce with generic values.
 
 ## 5. Known limits and next steps
