@@ -466,9 +466,10 @@ fn powers_from_a_table_work_entry_by_entry() {
     // A table's columns are vectors even with one row, so a power worked out from them is a vector too.
     let mut s = sheet(&[]);
     s.regions.push(Region { id: 1, kind: Kind::Table, data: serde_json::json!({
-        "cols": [{ "name": "pa" }, { "name": "pb" }, { "name": "n" }], "rows": [["1", "4", "1.25"]] }), ..Default::default() });
+        "cols": [{ "name": "pa" }, { "name": "pb" }, { "name": "n" }, { "name": "nb" }], "rows": [["1", "4", "1.25", ""]] }), ..Default::default() });
     for t in ["k = (n - 1)/n", "W = n/(n - 1)*((pb/pa)^k - 1)", "W2 = (pb/pa)^((n - 1)/n)", "v = 0 .. 3", "q = 2^v", "w = 1 .. 3", "r = w^w", "z = v^w",
-              "u = (2 m)^(n/n*2)", "e = (2 m)^w", "f = 2^(1 m)"] {
+              "u = (2 m)^(n/n*2)", "e = (2 m)^w", "f = 2^(1 m)",
+              "g = (2 m)^((n/n*0.1 + 0.2)*10)", "h = (0.5 rad)^w", "j = (2 m)^nb"] {
         s.regions.push(Region { id: s.regions.len() as u32 + 1, kind: Kind::Math, text: t.into(), ..Default::default() });
     }
     let o = eval::run(&s);
@@ -482,6 +483,9 @@ fn powers_from_a_table_work_entry_by_entry() {
     assert_eq!(r(9), "[4] m²");
     assert!(r(10).contains("one power for every entry"), "{}", r(10));
     assert!(r(11).contains("plain number, not"), "{}", r(11));
+    assert_eq!(r(12), "[8] m³", "equal to round-off is one power");
+    assert_eq!(r(13), "[0.5, 0.25, 0.125]", "an angle's tag is dropped by a power");
+    assert!(r(14).contains("not a number"), "{}", r(14));
 }
 
 #[test]

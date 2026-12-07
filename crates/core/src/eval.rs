@@ -523,6 +523,13 @@ fn count(a: &Val, b: &Val, at: Span) -> R<usize> {
     }
 }
 
+/// The one power of a vector of powers on a value with units: every entry the same (to round-off), so the result has one unit.
+fn one_power(b: &Val, rat: Span) -> R<f64> {
+    let p = match b.v.first() { Some(p) if !b.v.iter().any(|x| x.is_nan()) => *p, Some(_) => return fail("A power is blank or not a number.", rat), None => return fail("The vector of powers is empty.", rat) };
+    if b.v.iter().any(|x| (x - p).abs() > 1e-9 * p.abs().max(1.0)) { return fail("With units, a vector of powers must be one power for every entry, so the result has one unit: take the units out first, as (x/(1 m))^p.", rat); }
+    Ok(p)
+}
+
 fn bin_complex(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
     let n = count(&a, &b, at)?;
     let dim = match op {
@@ -531,9 +538,9 @@ fn bin_complex(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
         "/" => { if !b.vec && b.x() == 0.0 && b.at(0).1 == 0.0 { return fail("Division by zero.", rat); } units::div(&a.dim, &b.dim) }
         "^" => {
             if !units::is_none(&b.dim) { return fail(format!("A power must be a plain number, not {}.", dim_name(&b.dim)), rat); }
-            if b.vec && !units::is_none(&a.dim) && (b.cx() || b.v.iter().any(|p| *p != b.v[0])) { return fail("With units, a vector of powers must be one real power for every entry, so the result has one unit: take the units out first, as (x/(1 m))^p.", rat); }
             if b.cx() && !units::is_none(&a.dim) { return fail("A complex power needs a plain number below it.", at); }
-            if b.cx() { NONE } else { pow_dim(&a.dim, b.x(), at)? }
+            // A vector of powers on a plain number (an angle too, whose tag a power drops) works entry by entry.
+            if b.cx() || (b.vec && units::is_none(&a.dim)) { NONE } else { pow_dim(&a.dim, if b.vec { one_power(&b, rat)? } else { b.x() }, at)? }
         }
         "<" | "<=" | ">" | ">=" | "==" | "!=" => return fail("Complex values cannot be compared: compare abs(z), re(z) or im(z).", at),
         o => return fail(format!("“{o}” cannot be used here."), at),
@@ -617,10 +624,9 @@ fn bin_raw2(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
             if !units::is_none(&b.dim) { return fail(format!("A power must be a plain number, not {}.", dim_name(&b.dim)), rat); }
             // A vector of powers (a table's column, even of one row) works entry by entry on a plain number; with
             // units, every entry's power must be the same, so the result has one unit.
-            if units::is_none(&a.dim) && a.dim[7] == 0 { return Ok(mk(zip(&a, &b, at, f64::powf)?, NONE, false)); }
-            if b.vec && b.v.iter().any(|p| *p != b.v[0]) { return fail("With units, a vector of powers must be one power for every entry, so the result has one unit: take the units out first, as (x/(1 m))^p.", rat); }
+            if units::is_none(&a.dim) && (a.dim[7] == 0 || b.vec) { return Ok(mk(zip(&a, &b, at, f64::powf)?, NONE, false)); }
             if b.vec { count(&a, &b, at)?; }
-            let p = b.v.first().copied().unwrap_or(f64::NAN);
+            let p = if b.vec { one_power(&b, rat)? } else { b.x() };
             if b.vec && !a.vec { return Ok(mk(vec![a.x().powf(p); b.v.len()], pow_dim(&a.dim, p, at)?, false)); }
             // With units, the power must give whole exponents (x^2, x^0.5 of an area, x^(1/3) of a volume).
             Ok(mk(a.v.iter().map(|x| x.powf(p)).collect(), pow_dim(&a.dim, p, at)?, false))
