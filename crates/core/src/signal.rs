@@ -74,7 +74,7 @@ fn place(p: &[f64], k: usize) -> f64 {
 
 /// The sampling frequency, from a frequency or the time between samples.
 fn rate(v: &Val, at: Span) -> R<f64> {
-    if v.vec || v.cx() { return fail("The sampling rate is one value: a frequency such as 5 kHz, or the time step such as 0.2 ms.", at); }
+    if v.many() || v.cx() { return fail("The sampling rate is one value: a frequency such as 5 kHz, or the time step such as 0.2 ms.", at); }
     let fs = if units::same(&v.dim, &FREQ) { hz(v) } else if units::same(&v.dim, &TIME) { 1.0 / v.x() } else {
         return fail("The sampling rate is a frequency (5 kHz) or the time between samples (0.2 ms).", at);
     };
@@ -268,7 +268,7 @@ fn work(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             let x = signal(&a[0], f, at)?;
             let fs = rate(&a[1], at)?;
             let f1 = &a[2];
-            if !units::same(&f1.dim, &FREQ) || f1.vec || f1.cx() { return fail("The fundamental is a frequency, such as 50 Hz.", at); }
+            if !units::same(&f1.dim, &FREQ) || f1.many() || f1.cx() { return fail("The fundamental is a frequency, such as 50 Hz.", at); }
             let len = x.len() as f64;
             let f1 = hz(f1);
             let bin = f1 * len / fs;
@@ -294,11 +294,11 @@ fn work(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             let x = signal(&a[0], f, at)?;
             let fs = rate(&a[1], at)?;
             let fc = &a[2];
-            if !units::same(&fc.dim, &FREQ) || fc.vec || fc.cx() { return fail("The cut-off is a frequency, such as 100 Hz.", at); }
+            if !units::same(&fc.dim, &FREQ) || fc.many() || fc.cx() { return fail("The cut-off is a frequency, such as 100 Hz.", at); }
             let fcz = hz(fc);
             if !(fcz > 0.0 && fcz < fs / 2.0) { return fail(format!("The cut-off must be between 0 and half the sampling rate ({} Hz).", num(fs / 2.0)), at); }
             let order = match a.get(3) {
-                Some(o) if !o.vec && units::is_none(&o.dim) && o.x().fract() == 0.0 && (1.0..=MAX_ORDER as f64).contains(&o.x()) => o.x() as usize,
+                Some(o) if !o.many() && units::is_none(&o.dim) && o.x().fract() == 0.0 && (1.0..=MAX_ORDER as f64).contains(&o.x()) => o.x() as usize,
                 Some(_) => return fail(format!("The order is a whole number from 1 to {MAX_ORDER}."), at),
                 None => 2,
             };
@@ -335,7 +335,7 @@ fn work(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             want(&[2])?;
             let x = signal(&a[0], f, at)?;
             let w = &a[1];
-            if w.vec || !units::is_none(&w.dim) || w.x().fract() != 0.0 || w.x() < 1.0 { return fail("The window is a whole number of samples, 1 or more.", at); }
+            if w.many() || !units::is_none(&w.dim) || w.x().fract() != 0.0 || w.x() < 1.0 { return fail("The window is a whole number of samples, 1 or more.", at); }
             let w = w.x().min((2 * x.len() + 1) as f64) as usize;
             let (before, after) = (w / 2, (w - 1) / 2);
             let mut pre = vec![0.0; x.len() + 1];
@@ -362,7 +362,7 @@ fn work(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
         "hann" => {
             want(&[1])?;
             let m = &a[0];
-            if m.vec || !units::is_none(&m.dim) || m.x().fract() != 0.0 || !(1.0..=MAX_N as f64).contains(&m.x()) { return fail(format!("hann(n) takes a whole number of points, 1 to {MAX_N}."), at); }
+            if m.many() || !units::is_none(&m.dim) || m.x().fract() != 0.0 || !(1.0..=MAX_N as f64).contains(&m.x()) { return fail(format!("hann(n) takes a whole number of points, 1 to {MAX_N}."), at); }
             let m = m.x() as usize;
             Ok(vector((0..m).map(|k| if m == 1 { 1.0 } else { 0.5 - 0.5 * (2.0 * PI * k as f64 / (m - 1) as f64).cos() }).collect(), NONE))
         }

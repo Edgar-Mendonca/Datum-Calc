@@ -96,7 +96,7 @@ fn rat(env: &mut Env, n: &Node, cx: &mut Ctx, depth: usize) -> R<Rat> {
     let at = n.at;
     if !mentions(n, p) {
         let v = env.eval(n)?;
-        if v.vec || v.mat() { return fail("A transfer function is made of single values, not vectors.", at); }
+        if v.many() || v.mat() { return fail("A transfer function is made of single values, not vectors.", at); }
         if v.cx() { return fail("A transfer function has real coefficients: write j only in G(j*ω).", at); }
         if v.abs { return fail("A transfer function works with temperature differences, not temperatures in °C or °F.", at); }
         if !v.x().is_finite() { return fail("This value is not finite.", at); }
@@ -118,7 +118,7 @@ fn rat(env: &mut Env, n: &Node, cx: &mut Ctx, depth: usize) -> R<Rat> {
                 "^" => {
                     if mentions(b, p) { return fail("A power of s must be a whole number, not a function of s.", b.at); }
                     let k = env.eval(b)?;
-                    if !units::is_none(&k.dim) || k.vec || k.cx() || k.x().fract() != 0.0 || k.x().abs() > MAX_ORDER as f64 {
+                    if !units::is_none(&k.dim) || k.many() || k.cx() || k.x().fract() != 0.0 || k.x().abs() > MAX_ORDER as f64 {
                         return fail(format!("Powers in a transfer function are whole numbers up to {MAX_ORDER}."), b.at);
                     }
                     let mut r = Rat::konst(1.0, NONE);
@@ -531,7 +531,7 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
             if t.v.iter().any(|x| *x < 0.0) { return fail("The response starts at t = 0: give times of 0 s or more.", args[1].at); }
             if t.v.len() > 2000 { return fail(format!("{f} takes at most 2,000 times at once."), args[1].at); }
             let (k, kdim) = match args.get(2) {
-                Some(a) => { let u = env.eval(a)?; if u.vec || u.cx() || u.abs { return fail("The size of the step is one real value (a difference for temperatures).", a.at); } (u.x(), u.dim) }
+                Some(a) => { let u = env.eval(a)?; if u.many() || u.cx() || u.abs { return fail("The size of the step is one real value (a difference for temperatures).", a.at); } (u.x(), u.dim) }
                 None => (1.0, NONE),
             };
             let Some(y) = t.v.iter().map(|x| if f == "step" { g.step(*x) } else { g.impulse(*x) }.map(|y| k * y)).collect::<Option<Vec<f64>>>() else {

@@ -28,10 +28,10 @@ fn each(f: &str, a: &[Val], at: Span, mut g: impl FnMut(&[f64]) -> Result<f64, S
     if a.iter().any(|v| v.cx()) { return fail(format!("{f} needs real values, not complex ones."), at); }
     if a.iter().any(|v| v.mat()) { return fail(format!("{f} takes single values or vectors, not a matrix."), at); }
     let n = a.iter().filter(|v| v.vec).map(|v| v.v.len()).max();
-    if let Some(n) = n { if a.iter().any(|v| v.vec && v.v.len() != n) { return fail(format!("{f}: the vectors need the same length."), at); } }
+    if let Some(n) = n { if a.iter().any(|v| v.many() && v.v.len() != n) { return fail(format!("{f}: the vectors need the same length."), at); } }
     let mut out = vec![];
     for k in 0..n.unwrap_or(1) {
-        let xs: Vec<f64> = a.iter().map(|v| if v.vec { v.v[k] } else { v.x() }).collect();
+        let xs: Vec<f64> = a.iter().map(|v| if v.many() { v.v[k] } else { v.x() }).collect();
         let y = g(&xs).map_err(|m| Error { msg: m, at })?;
         if !y.is_finite() { return fail(format!("{f} has no value there."), at); }
         out.push(y);

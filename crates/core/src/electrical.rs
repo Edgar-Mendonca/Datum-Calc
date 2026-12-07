@@ -53,7 +53,7 @@ fn cadd(a: C, b: C) -> C { (a.0 + b.0, a.1 + b.1) }
 
 /// A phasor from a value: one complex number.
 fn phasor(v: &Val, f: &str, at: Span) -> R<C> {
-    if v.vec || v.mat() { return fail(format!("{f} takes three single phasors, such as 230 V∠0°."), at); }
+    if v.many() || v.mat() { return fail(format!("{f} takes three single phasors, such as 230 V∠0°."), at); }
     if v.abs { return fail(format!("{f} works on electrical quantities, not temperatures."), at); }
     Ok((v.x(), v.im.first().copied().unwrap_or(0.0)))
 }
@@ -69,7 +69,7 @@ fn three(c: [C; 3], dim: Dim) -> Val {
 }
 
 /// A frequency in cycles a second (rad/s and rpm divided by 2π, as everywhere on the sheet).
-fn hz(v: &Val, k: usize) -> f64 { let x = v.v[if v.vec { k } else { 0 }]; if v.w || v.dim[7] != 0 { x / (2.0 * PI) } else { x } }
+fn hz(v: &Val, k: usize) -> f64 { let x = v.v[if v.many() { k } else { 0 }]; if v.w || v.dim[7] != 0 { x / (2.0 * PI) } else { x } }
 
 /// One of this module's functions, with its arguments worked out.
 pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
@@ -99,13 +99,13 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
         "isc3" | "ipeak" => {
             want(if f == "isc3" { &[2, 3] } else { &[2] })?;
             let (u, z) = (&a[0], &a[1]);
-            if u.vec || z.vec || u.mat() || z.mat() { return fail(format!("{f} takes single values."), at); }
+            if u.many() || z.many() || u.mat() || z.mat() { return fail(format!("{f} takes single values."), at); }
             if !units::same(&z.dim, &OHM) { return fail(format!("{f}: Z is an impedance in Ω (R + jX), not {}.", units::label(&z.dim)), at); }
             let (r, x) = (z.x(), z.im.first().copied().unwrap_or(0.0));
             if f == "isc3" {
                 if !units::same(&u.dim, &VOLT) || u.cx() { return fail("isc3: U is the nominal line-to-line voltage, such as 400 V.", at); }
                 let c = match a.get(2) {
-                    Some(c) if units::is_none(&c.dim) && !c.vec && !c.cx() && (0.9..=1.2).contains(&c.x()) => c.x(),
+                    Some(c) if units::is_none(&c.dim) && !c.many() && !c.cx() && (0.9..=1.2).contains(&c.x()) => c.x(),
                     Some(_) => return fail("isc3: the voltage factor c is a plain number from 0.9 to 1.2 (IEC 60909: 1.05 or 1.10 for the largest current at low voltage, 0.95 for the smallest).", at),
                     None => 1.1,
                 };
@@ -147,11 +147,11 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
     }
     let len = a.iter().filter(|v| v.vec).map(|v| v.v.len()).max();
     if let Some(m) = len {
-        if a.iter().any(|v| v.vec && v.v.len() != m) { return fail(format!("{f}: the vectors given need the same length."), at); }
+        if a.iter().any(|v| v.many() && v.v.len() != m) { return fail(format!("{f}: the vectors given need the same length."), at); }
         if m == 0 { return fail(format!("{f}: a vector given is empty."), at); }
         if m > 100_000 { return fail(format!("{f} takes at most 100,000 values at once."), at); }
     }
-    let x = |j: usize, k: usize| { let v = &a[j]; v.v[if v.vec { k } else { 0 }] };
+    let x = |j: usize, k: usize| { let v = &a[j]; v.v[if v.many() { k } else { 0 }] };
     let mut res = Vec::with_capacity(len.unwrap_or(1));
     for k in 0..len.unwrap_or(1) {
         let pos = |j: usize| -> R<f64> { let v = x(j, k); if v > 0.0 && v.is_finite() { Ok(v) } else { fail(format!("{f}: {} must be above zero.", names[j]), at) } };

@@ -141,13 +141,13 @@ fn calc(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
     };
     let order = if f == "derivative" && args.len() == 4 {
         let n = env.eval(&args[3])?;
-        if n.vec || !units::is_none(&n.dim) || !(1.0..=4.0).contains(&n.x()) || n.x().fract() != 0.0 { return fail("derivative: the order is 1, 2, 3 or 4.", args[3].at); }
+        if n.many() || !units::is_none(&n.dim) || !(1.0..=4.0).contains(&n.x()) || n.x().fract() != 0.0 { return fail("derivative: the order is 1, 2, 3 or 4.", args[3].at); }
         n.x() as u32
     } else { 1 };
     // The points: the limits of an integral, or where a derivative is taken.
     let pts: Vec<Val> = if f == "integral" { vec![env.eval(&args[2])?, env.eval(&args[3])?] } else { vec![env.eval(&args[2])?] };
     for p in &pts {
-        if p.vec || p.mat() || p.cx() { return fail(format!("{f}: the {} is one real value.", if f == "integral" { "limits are each" } else { "point is" }), at); }
+        if p.many() || p.mat() || p.cx() { return fail(format!("{f}: the {} one real value.", if f == "integral" { "limits are each" } else { "point is" }), at); }
         if !p.x().is_finite() { return fail(format!("{f}: the {} must be finite.", if f == "integral" { "limits" } else { "point" }), at); }
     }
     if f == "integral" && (!units::same(&pts[0].dim, &pts[1].dim) || pts[0].abs != pts[1].abs) {
@@ -166,7 +166,7 @@ fn calc(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
             if over { return fail(format!("{f}: this is too much work (more than {BUDGET} evaluations, as nested integrals of a hard function take); simplify the inner function or its range."), at); }
             env.vars.insert(name.clone(), Val { v: vec![x], dim: xdim, abs: xabs, ..Default::default() });
             let y = env.eval(body).map_err(|e| Error { msg: format!("{f}: at {name} = {}, {}{}", show(x), e.msg.chars().next().map(|c| c.to_lowercase().to_string()).unwrap_or_default(), e.msg.chars().skip(1).collect::<String>()), at: e.at })?;
-            if y.vec || y.mat() { return fail(format!("{f}: the expression must give one value at each point, not a vector."), body.at); }
+            if y.many() || y.mat() { return fail(format!("{f}: the expression must give one value at each point, not a vector."), body.at); }
             if y.cx() { return fail(format!("{f}: the expression is complex here; {f} works on real values (take re or abs first)."), body.at); }
             match ydim {
                 None => ydim = Some((y.dim, y.abs)),

@@ -211,7 +211,7 @@ pub enum Flow { Next, Break, Return(Val) }
 fn truth(env: &mut Env, c: &Node) -> R<bool> {
     let v = env.eval(c)?;
     real(&v, "A condition", c.at)?;
-    if v.vec { return fail("A condition is one value: use max or min for a vector.", c.at); }
+    if v.many() { return fail("A condition is one value: use max or min for a vector.", c.at); }
     Ok(v.x() != 0.0)
 }
 

@@ -421,3 +421,35 @@ fn pasted_text_never_panics() {
         }
     }
 }
+
+#[test]
+fn every_function_with_extreme_arguments_never_panics() {
+    // Every function and operator, with arguments of every kind: zero, huge, tiny, negative, complex, temperatures, true/false,
+    // matrices, one-entry and long vectors and a blank table cell. Each gives a finite value or an error, never a panic or NaN.
+    use crate::eval;
+    const POOL: [&str; 30] = ["2", "0", "-1", "1e308", "1e-308", "0.5", "300 K", "20 degC", "-300 degC", "1 bar", "2 m", "-2 m", "50 Hz", "0 Hz", "400 V", "(0.1 + 0.2j) ohm", "1j",
+        "100 MPa", "1450 rpm", "30 deg", "(1 < 2)", "[[1, 2], [3, 4]]", "[[1, 2], [2, 4]]", "[1, 2, 3]", "[1 m, 2 m]", "tb", "e1", "xs", "sig", "G"];
+    let pre = ["G(s) = 10/(s^2 + 2*s + 10)", "t = 0 s, 0.125 ms .. 7.875 ms", "sig = sin(2*pi*1 kHz*t)", "xs = [1, 2, 3, 4]", "e1 = [5]"];
+    let mut sigs: Vec<&str> = eval::FUNCTIONS.iter().chain(eval::FLUID_FUNCTIONS.iter()).map(|f| f.0).collect();
+    for m in [&crate::dynsys::FUNCTIONS[..], &crate::signal::FUNCTIONS[..], &crate::pipeflow::FUNCTIONS[..], &crate::heat::FUNCTIONS[..], &crate::electrical::FUNCTIONS[..],
+        &crate::mechanical::FUNCTIONS[..], &crate::hvac::FUNCTIONS[..], &crate::calculus::FUNCTIONS[..]] { sigs.extend(m.iter().map(|f| f.0)); }
+    sigs.extend(["+(a, b)", "-(a, b)", "*(a, b)", "/(a, b)", "^(a, b)", "<(a, b)", "==(a, b)"]);
+    let mut r = Rng(0x2545_F491_4F6C_DD1D);
+    for sig in sigs {
+        let (name, args) = sig.split_once('(').unwrap();
+        let arity = args.split(',').count();
+        for _ in 0..25 {
+            let n = (arity + r.below(3)).saturating_sub(1).max(1);
+            let a: Vec<&str> = (0..n).map(|_| POOL[r.below(POOL.len())]).collect();
+            let e = if name.len() <= 2 && !name.chars().any(|c| c.is_alphanumeric()) { format!("({}) {name} ({})", a[0], a[1.min(n - 1)]) } else { format!("{name}({})", a.join(", ")) };
+            let mut s = Sheet::new("x");
+            for (i, l) in pre.iter().enumerate() { s.regions.push(Region { id: 10 + i as u32, kind: Kind::Math, text: l.to_string(), ..Default::default() }); }
+            s.regions.push(Region { id: 30, kind: Kind::Table, data: json!({ "cols": [{ "name": "ta" }, { "name": "tb" }], "rows": [["1", "2"], ["2", ""]] }), ..Default::default() });
+            s.regions.push(Region { id: 1, kind: Kind::Math, text: format!("y = {e}"), ..Default::default() });
+            let o = eval::run(&s);
+            let rg = o.regions.last().unwrap();
+            let low = rg.result.to_lowercase();
+            assert!(rg.error.is_some() || !(low.contains("nan") || low.contains("inf")), "{e} = {}", rg.result);
+        }
+    }
+}

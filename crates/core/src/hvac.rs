@@ -92,11 +92,11 @@ pub fn call(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
     }
     let len = a.iter().filter(|v| v.vec).map(|v| v.v.len()).max();
     if let Some(m) = len {
-        if a.iter().any(|v| v.vec && v.v.len() != m) { return fail(format!("{f}: the vectors given need the same length."), at); }
+        if a.iter().any(|v| v.many() && v.v.len() != m) { return fail(format!("{f}: the vectors given need the same length."), at); }
         if m == 0 { return fail(format!("{f}: a vector given is empty."), at); }
         if m > 100_000 { return fail(format!("{f} takes at most 100,000 values at once."), at); }
     }
-    let x = |j: usize, k: usize| { let v = &a[j]; v.v[if v.vec { k } else { 0 }] };
+    let x = |j: usize, k: usize| { let v = &a[j]; v.v[if v.many() { k } else { 0 }] };
     let out: (Dim, bool) = match f {
         "psy_pws" => (PRESS, false),
         "psy_dew" | "psy_wb" | "psy_t" => (TEMP, true),

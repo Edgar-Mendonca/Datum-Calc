@@ -489,6 +489,36 @@ fn powers_from_a_table_work_entry_by_entry() {
 }
 
 #[test]
+fn one_row_columns_and_blank_cells() {
+    // A one-entry vector (a one-row table's column) is one value where one is needed, and goes with every entry of a longer vector.
+    assert_eq!(result(&["a = [2 m]", "check a <= 3 m"]), "PASS (2 m ≤ 3 m)");
+    assert_eq!(result(&["a = [2]", "x = 1 .. 3", "y = x*a + a"]), "[4, 6, 8]");
+    assert_eq!(result(&["a = [2]", "y = if(a > 1, 1 m, 2 s)"]), "1 m");
+    assert_eq!(result(&["T = [2 s]", "t = 0 s .. T"]), "[0, 1, 2] s");
+    assert_eq!(result(&["k = [3]", "solve x^2 = k for x = [1]"]), "x = 1.732");
+    assert_eq!(result(&["h0 = [2 m]", "ode h' = -h/(1 s) for t in 0 .. 1 s from h = h0"]), "at t = 1 s: h = 735.8 mm");
+    assert_eq!(result(&["Z = [(8 + 6j) Ω, 2 Ω]"]), "[8 + 6j, 2] Ω");
+    assert!(error(&["a = [1, 2]", "check a <= 3"]).contains("use max or min"));
+    assert!(error(&["x = [1, 2]", "y = x + [1, 2, 3]"]).contains("different lengths"));
+    // A failed line is that error, also when its name is a constant's (i, j, e, g); a built-in function stays callable.
+    for c in ["i", "j", "e", "g"] { assert!(error(&[&format!("{c} = 1/0"), &format!("y = 2*{c}")]).contains("has an error on its own line"), "{c}"); }
+    assert!(error(&["ode h' = -h for t in 0 .. 1 s from h = [1, 2]", "y = h(1 s)"]).contains("h has an error on its own line"));
+    assert_eq!(result(&["sqrt = 1/0", "y = sqrt(4)"]), "2");
+    assert!(error(&["derivative(x^3, x, [2, 3])"]).ends_with("the point is one real value."));
+    assert!(error(&["integral(x, x, [0, 1], 2)"]).ends_with("the limits are each one real value."));
+    // A blank cell is refused where it is used: never skipped, never taken as false.
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 1, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "ta" }, { "name": "tb", "unit": "m" }], "rows": [["1", "2"], ["2", ""]] }), ..Default::default() });
+    let lines = ["a = tb + 1 m", "b = max(tb)", "c = tb > 1 m", "check tb[2] <= 5 m", "d = if(tb[2] > 1 m, 1, 0)", "f = water_rho(300 K, tb[2]/(1 m)*1 bar)", "n = len(tb)"];
+    for (i, t) in lines.iter().enumerate() { s.regions.push(Region { id: 2 + i as u32, kind: if t.starts_with("check") { Kind::Check } else { Kind::Math }, text: t.to_string(), ..Default::default() }); }
+    let o = eval::run(&s);
+    for (r, t) in o.regions[1..].iter().zip(lines) {
+        if t.starts_with("n =") { assert_eq!(r.result, "2"); continue; }
+        assert!(r.error.as_ref().is_some_and(|e| e.msg.contains("blank")), "{t}: {:?} {}", r.error, r.result);
+    }
+}
+
+#[test]
 fn notes_after_hash_describe_a_line() {
     let o = run(&["Q = 120 m^3/h  # design flow, from the process data sheet", "x = Q*2 # twice"]);
     assert_eq!(o.regions[0].note, "design flow, from the process data sheet");
@@ -514,6 +544,35 @@ mod packs {
     }
     fn v(env: &eval::Env, name: &str) -> f64 { env.vars.get(&eval::canon(name)).unwrap_or_else(|| panic!("{name} missing")).x() }
     fn checks(o: &eval::SheetOut) -> Vec<(bool, f64)> { o.regions.iter().filter_map(|r| r.check.as_ref().map(|c| (c.pass, c.ratio.unwrap_or(f64::NAN)))).collect() }
+
+    /// Every pack works the same with each plain input as a one-entry vector, as a one-row table's column is: same
+    /// results (in brackets), same checks, no new errors.
+    #[test]
+    fn packs_work_with_one_row_inputs() {
+        use crate::sheet::Kind;
+        let unvec = |s: &str| -> String {
+            let t = match s.strip_prefix('[').and_then(|r| r.find(']').map(|e| (r, e))) { Some((r, e)) if !r[..e].contains(", ") => format!("{}{}", &r[..e], &r[e + 1..]), _ => s.into() };
+            t.replace(['(', ')'], "")
+        };
+        for id in crate::packs::PACKS.iter().map(|p| p.id).chain(["getting-started"]) {
+            let s = crate::packs::sheet(id).unwrap();
+            let o = eval::run(&s);
+            let mut v = s.clone();
+            for (r, ro) in v.regions.iter_mut().zip(&o.regions) {
+                if r.kind != Kind::Math || !ro.input { continue; }
+                let (body, note) = r.text.split_at(r.text.find('#').unwrap_or(r.text.len()));
+                let Some((name, rhs)) = body.split_once('=') else { continue };
+                r.text = format!("{name}= [{}] {note}", rhs.trim());
+            }
+            let ov = eval::run(&v);
+            for ((a, b), r) in o.regions.iter().zip(&ov.regions).zip(&s.regions) {
+                let at = format!("{id}: {}", r.text);
+                assert_eq!(a.error.as_ref().map(|e| &e.msg), b.error.as_ref().map(|e| &e.msg), "{at}");
+                assert_eq!(a.check.as_ref().map(|c| c.pass), b.check.as_ref().map(|c| c.pass), "{at}");
+                if !a.input && r.kind == Kind::Math { assert_eq!(unvec(&a.result), unvec(&b.result), "{at}"); }
+            }
+        }
+    }
 
     #[test]
     fn all_packs_open_and_list() {

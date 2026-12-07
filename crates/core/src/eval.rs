@@ -22,12 +22,16 @@ impl Val {
     /// The first value (a scalar's value); NaN for an empty vector, never a panic.
     pub fn x(&self) -> f64 { self.v.first().copied().unwrap_or(f64::NAN) }
     pub fn cx(&self) -> bool { !self.im.is_empty() }
+    /// More than one value: a vector of one entry (a one-row table's column) is one value where one is needed.
+    pub fn many(&self) -> bool { self.vec && self.v.len() != 1 }
+    /// A one-entry vector as the single value it holds (a starting value or guess keeps no brackets).
+    fn one(self) -> Self { if self.many() || self.mat() { self } else { Val { vec: false, ..self } } }
     /// A matrix keeps its entries row by row in `v`, with `rows` rows (0 for a number or a vector).
     pub fn mat(&self) -> bool { self.rows > 0 }
     /// (rows, columns): a vector is a column, a number is 1 × 1.
     pub fn shape(&self) -> (usize, usize) { if self.rows > 0 { (self.rows, self.v.len() / self.rows) } else if self.vec { (self.v.len(), 1) } else { (1, 1) } }
     /// Value k as (real, imaginary); a scalar gives its one value for every k.
-    fn at(&self, k: usize) -> (f64, f64) { let i = if self.vec { k } else { 0 }; (self.v.get(i).copied().unwrap_or(f64::NAN), self.im.get(i).copied().unwrap_or(0.0)) }
+    fn at(&self, k: usize) -> (f64, f64) { let i = if self.many() { k } else { 0 }; (self.v.get(i).copied().unwrap_or(f64::NAN), self.im.get(i).copied().unwrap_or(0.0)) }
     /// A complex value whose imaginary parts are negligible is real (j² = −1, not −1 + 0j).
     /// A real part that is round-off beside its imaginary part is zero (polar(1, 90°) is 1j).
     fn tidy(mut self) -> Self {
@@ -173,6 +177,8 @@ impl Env {
         let k = canon(name);
         if let Some(v) = self.vars.get(&k) { return Ok(v.clone()); }
         if self.exprs.contains_key(&k) { return fail(format!("{k} is an expression, not a value: use it inside simplify, expand or factor, such as factor({k})."), at); }
+        // A name whose line failed is that error, not the constant it may share a name with (i, j, e, g).
+        if self.later.get(&k) == Some(&true) { return fail(format!("{} has an error on its own line.", show(&k)), at); }
         if let Some(v) = constant(&k) { return Ok(v); }
         if self.unset.contains(&k) { return fail(format!("{} is set by the program above only on a path it did not take this time.", show(&k)), at); }
         match self.later.get(&k) {
@@ -194,20 +200,23 @@ impl Env {
             E::Im(_, e) => { let v = self.eval(e)?; if v.abs { return fail("A temperature cannot be imaginary.", n.at); } Ok(Val { im: v.v.clone(), v: vec![0.0; v.v.len()], ..v }.tidy()) }
             E::Mat(matrix, rows) => {
                 // Every entry a single real value with the same units; a matrix is kept row by row.
-                let (mut v, mut dim, mut abs): (Vec<f64>, Option<Dim>, Option<bool>) = (vec![], None, None);
+                // A vector may hold complex values (phasors, impedances), as fft gives; a matrix holds real ones.
+                let (mut v, mut im, mut dim, mut abs): (Vec<f64>, Vec<f64>, Option<Dim>, Option<bool>) = (vec![], vec![], None, None);
                 if rows.len() * rows[0].len() > 10_000 { return fail("A matrix holds at most 10,000 values.", n.at); }
                 for x in rows.iter().flatten() {
                     let e = self.eval(x)?;
-                    real(&e, "A matrix", x.at)?;
-                    if e.vec { return fail("An entry of a matrix is one value.", x.at); }
+                    if *matrix { real(&e, "A matrix", x.at)?; }
+                    if e.many() { return fail("An entry of a matrix is one value.", x.at); }
                     // A vector may hold temperatures (20 °C, 30 °C), as a range or a table column does; a matrix may not.
                     if e.abs && *matrix { return fail(ABS_MAT, x.at); }
                     if abs.is_some_and(|a| a != e.abs) { return fail("Every entry needs the same kind of temperature: all in °C (or °F), or all differences.", x.at); }
                     abs = Some(e.abs);
                     match dim { Some(d) if !units::same(&d, &e.dim) => return fail(format!("Every entry needs the same units: this is {}, the first is {}.", dim_name(&e.dim), dim_name(&d)), x.at), None => dim = Some(e.dim), _ => {} }
                     v.push(e.x());
+                    im.push(e.at(0).1);
                 }
-                Ok(Val { v, dim: dim.unwrap_or(NONE), abs: abs.unwrap_or(false), vec: true, rows: if *matrix { rows.len() } else { 0 }, ..Default::default() })
+                if im.iter().all(|y| *y == 0.0) { im.clear(); }
+                Ok(Val { v, im, dim: dim.unwrap_or(NONE), abs: abs.unwrap_or(false), vec: true, rows: if *matrix { rows.len() } else { 0 }, ..Default::default() })
             }
             E::Index(a, idx) => {
                 let base = self.eval(a)?;
@@ -240,6 +249,7 @@ impl Env {
 
     fn call(&mut self, f: &str, args: &[Node], at: Span) -> R<Val> {
         let k = canon(f);
+        if self.later.get(&k) == Some(&true) && !builtin_name(f) && !self.odes.contains_key(&k) && !self.funcs.contains_key(&k) && !self.progs.contains_key(&k) { return fail(format!("{} has an error on its own line.", show(&k)), at); }
         if let Some((s, i, rate)) = self.odes.get(&k).cloned() {
             if args.len() != 1 { return fail(format!("{f} takes one value: the {}.", if units::same(&s.tdim, &[0, 0, 1, 0, 0, 0, 0, 0]) { "time" } else { "variable" }), at); }
             let a = self.eval(&args[0])?;
@@ -309,10 +319,12 @@ impl Env {
             let g = match args.first().map(|a| &a.e) { Some(E::Var(g)) => crate::fluids::gas(g), _ => None };
             let Some(g) = g else { return fail(format!("{f} needs a gas first: {}.", crate::fluids::gas_ids().join(", ")), at) };
             let vals = args[1..].iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
+            if vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
             return crate::propfn::gas(f, prop, g, &vals, at);
         }
         if let Some(prop) = f.strip_prefix("water_").filter(|_| builtin_name(f)) {
             let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
+            if vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
             return crate::propfn::water(f, prop, &vals, at);
         }
         let n = args.len();
@@ -323,7 +335,8 @@ impl Env {
             want(3)?;
             let c = self.eval(&args[0])?;
             real(&c, "if", at)?;
-            if !c.vec { return if c.x() != 0.0 { self.eval(&args[1]) } else { self.eval(&args[2]) }; }
+            if blank(&c) { return fail("A value here is blank (an empty table cell) or not a number.", args[0].at); }
+            if !c.many() { return if c.x() != 0.0 { self.eval(&args[1]) } else { self.eval(&args[2]) }; }
             let (a, b) = (self.eval(&args[1])?, self.eval(&args[2])?);
             if !units::same(&a.dim, &b.dim) { return fail("Both choices of if must have the same units.", at); }
             if a.cx() || b.cx() { return fail("if over a vector needs real choices.", at); }
@@ -331,6 +344,7 @@ impl Env {
             return Ok(Val { v: c.v.iter().enumerate().map(|(i, t)| if *t != 0.0 { pick(i, &a) } else { pick(i, &b) }).collect(), vec: true, ..a });
         }
         let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
+        if !matches!(f, "len" | "rows" | "cols") && vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
         // Signal processing (0.2.12) works on vectors of samples.
         if crate::signal::is_fn(f) { return crate::signal::call(f, vals, at); }
         // Pumps and fluids (0.2.13): pipe flow, specific speeds, orifice plates, pressure waves.
@@ -369,8 +383,9 @@ pub fn dim_name(d: &Dim) -> String {
     named.iter().find(|x| units::same(&x.1, d)).map(|x| x.0.to_string()).unwrap_or_else(|| format!("a value in {}", units::label(d)))
 }
 
+/// Value by value; a single value (or a one-entry vector, as a one-row table's column) goes with every entry.
 fn zip(a: &Val, b: &Val, at: Span, f: impl Fn(f64, f64) -> f64) -> R<Vec<f64>> {
-    match (a.vec, b.vec) {
+    match (a.many(), b.many()) {
         (false, false) => Ok(vec![f(a.x(), b.x())]),
         (true, false) => Ok(a.v.iter().map(|x| f(*x, b.x())).collect()),
         (false, true) => Ok(b.v.iter().map(|y| f(a.x(), *y)).collect()),
@@ -381,7 +396,11 @@ fn zip(a: &Val, b: &Val, at: Span, f: impl Fn(f64, f64) -> f64) -> R<Vec<f64>> {
 
 fn ang(a: &Dim, b: &Dim) -> i8 { if a[7] != 0 { a[7] } else { b[7] } }
 
+/// A blank table cell is not a number: it is refused where it is used, never taken as false or skipped.
+fn blank(v: &Val) -> bool { v.v.iter().chain(&v.im).any(|x| x.is_nan()) }
+
 pub fn bin(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
+    if blank(&a) || blank(&b) { return fail("A value here is blank (an empty table cell) or not a number.", at); }
     let r = bin_raw(op, a, b, at, rat)?;
     if r.v.iter().chain(&r.im).any(|x| !x.is_finite()) { return fail("The result is too large to hold (beyond about 10³⁰⁸) or not a number.", at); }
     if r.dim.iter().any(|e| e.unsigned_abs() > 60) { return fail("Units with powers above 60 cannot be worked out.", at); }
@@ -476,7 +495,7 @@ pub(crate) fn range_vals(env: &mut Env, start: &Node, next: Option<&Node>, end: 
     let (a, b) = (env.eval(start)?, env.eval(end)?);
     real(&a, "A range", start.at)?;
     real(&b, "A range", end.at)?;
-    if a.vec || b.vec { return fail("A range goes between single values.", (start.at.0, end.at.1)); }
+    if a.many() || b.many() { return fail("A range goes between single values.", (start.at.0, end.at.1)); }
     // A bare 0 at the start takes the unit of the rest: L = 0, 1 m .. 3 m.
     let a = if a.x() == 0.0 && units::is_none(&a.dim) { Val { dim: b.dim, ..a } } else { a };
     let st = match next { Some(n) => { let c = env.eval(n)?; real(&c, "A range", n.at)?; same_or(&a, &c, "use", n.at)?; bin("-", c, a.clone(), n.at, n.at)? } None => Val::num(1.0, a.dim) };
@@ -514,7 +533,7 @@ fn csqrt(a: (f64, f64)) -> (f64, f64) { let r = a.0.hypot(a.1); (((r + a.0) / 2.
 
 /// The number of values an operation on a and b gives (vectors must match).
 fn count(a: &Val, b: &Val, at: Span) -> R<usize> {
-    match (a.vec, b.vec) {
+    match (a.many(), b.many()) {
         (false, false) => Ok(1),
         (true, false) => Ok(a.v.len()),
         (false, true) => Ok(b.v.len()),
@@ -684,7 +703,7 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
         "par" => {
             if n < 2 { return fail("par needs two or more values: par(Z1, Z2).".into()); }
             for x in &a[1..] { same_or(&a[0], x, "combine", at)?; }
-            let n2 = a.iter().try_fold(1usize, |m, x| if x.vec && m > 1 && x.v.len() != m { Err(()) } else { Ok(if x.vec { x.v.len() } else { m }) }).map_err(|_| Error { msg: "These vectors have different lengths.".into(), at })?;
+            let n2 = a.iter().try_fold(1usize, |m, x| if x.many() && m > 1 && x.v.len() != m { Err(()) } else { Ok(if x.many() { x.v.len() } else { m }) }).map_err(|_| Error { msg: "These vectors have different lengths.".into(), at })?;
             let mut out = (vec![], vec![]);
             for k in 0..n2 {
                 let mut y = (0.0, 0.0);
@@ -784,7 +803,7 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             no_abs(&a, at)?;
             let ((r, c), (rb, cb)) = if a[0].vec { ((r, c), (rb, cb)) } else { ((1, 1), (if a[1].vec { rb } else { 1 }, cb)) };
             if (a[0].vec && !a[0].mat()) || r != c { return fail("lsolve(A, b) needs a square matrix A.".into()); }
-            if (r > 1 && !a[1].vec) || cb != 1 || rb != r { return fail(format!("lsolve(A, b) needs a vector b of {r} values.")); }
+            if (r > 1 && !a[1].vec) || cb != 1 || rb != r { return fail(format!("lsolve(A, b) needs a vector b of {r} value{}.", if r == 1 { "" } else { "s" })); }
             let x = crate::solve::linear(rows_of(&a[0].v, r), a[1].v.clone()).ok_or_else(|| Error { msg: "The system has no single solution (the matrix is singular).".into(), at })?;
             mat_val(r, 1, x, units::div(&a[1].dim, &a[0].dim))
         }
@@ -1447,7 +1466,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 if !name.chars().all(|c| c.is_alphanumeric() || c == '_') { return fail("A unit's symbol is letters and digits, such as bbl or kWh_th.", *at); }
                 let v = env.eval(e)?;
                 real(&v, "A unit", e.at)?;
-                if v.vec { return fail("A unit is one value, such as 158.987 L.", e.at); }
+                if v.many() { return fail("A unit is one value, such as 158.987 L.", e.at); }
                 if v.abs { return fail("A unit cannot be an absolute temperature; use a difference (K).", e.at); }
                 if v.x().is_infinite() { return fail("This unit is too large to hold (beyond about 10³⁰⁸ in SI).", e.at); }
                 if !(v.x() > 0.0 && v.x().is_finite()) { return fail("A unit is a size above zero.", e.at); }
@@ -1462,7 +1481,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);
                 real(&a, "The range", lo.at)?;
                 real(&b, "The range", hi.at)?;
-                if a.vec || b.vec { return fail("The range goes between single values.", (lo.at.0, hi.at.1)); }
+                if a.many() || b.many() { return fail("The range goes between single values.", (lo.at.0, hi.at.1)); }
                 // A bare 0 at either end takes the other end's unit (for t in 0 .. 10 s); not an absolute temperature's.
                 let bare = |v: &Val| v.x() == 0.0 && units::is_none(&v.dim);
                 if (bare(&a) && b.abs) || (bare(&b) && a.abs) { return fail("Give 0 with its unit here: 0 °C or 0 K are not the same temperature.", (lo.at.0, hi.at.1)); }
@@ -1495,9 +1514,9 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let mut vals: Vec<Val> = vec![];
                 for (k, (s, _, _)) in states.iter().enumerate() {
                     let Some((_, x)) = inits.iter().find(|(n, _)| canon(n) == canon(s)) else { return fail(format!("Give a starting value for {}: … from {} = …", show(&canon(s)), s), span) };
-                    let mut v = env.eval(x)?;
+                    let mut v = env.eval(x)?.one();
                     real(&v, "A starting value", x.at)?;
-                    if v.vec { return fail("A starting value is one value.", x.at); }
+                    if v.many() { return fail("A starting value is one value.", x.at); }
                     let lower = (k > 0 && states[k - 1].2 == Some(k)).then(|| vals[k - 1].dim);
                     if let Some(d) = lower {
                         let want = units::div(&d, &tdim);
@@ -1522,7 +1541,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                 let e = &eqs[s.1].1;
                                 let v = env.eval(e)?;
                                 real(&v, "A derivative", e.at)?;
-                                if v.vec { return fail("A derivative is one value at each time.", e.at); }
+                                if v.many() { return fail("A derivative is one value at each time.", e.at); }
                                 let want = units::div(&vals[k].dim, &tdim);
                                 if !units::same(&v.dim, &want) { return fail(format!("{} must be in {} per {} (the units of {} over time); this is {}.", show(&canon(&eqs[s.1].0)), dim_name(&vals[k].dim), dim_name(&tdim), show(&canon(&s.0)), dim_name(&v.dim)), e.at); }
                                 v.x()
@@ -1659,7 +1678,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                     if let Some(j) = w { env.vars.insert(names[*j].clone(), Val::plain(1.0)); }
                                     let g = env.eval(t)?;
                                     real(&g, "fit", t.at)?;
-                                    if g.vec { return fail("Each term of the model is one value at each point.", t.at); }
+                                    if g.many() { return fail("Each term of the model is one value at each point.", t.at); }
                                     match w {
                                         Some(j) => {
                                             if gdim[*j].is_some_and(|d| !units::same(&d, &g.dim)) { return fail(format!("{} multiplies terms in different units, so it cannot have one unit.", show(&names[*j])), t.at); }
@@ -1702,8 +1721,8 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         }
                         // Not linear (or guesses given): Levenberg–Marquardt from the guesses, which give the units.
                         _ => {
-                            let gs: Vec<Val> = names.iter().map(|n| params.iter().find(|p| canon(&p.0) == *n).and_then(|p| p.1.as_ref())).map(|g| g.map(|g| env.eval(g))).collect::<Option<R<Vec<Val>>>>().ok_or_else(|| Error { msg: format!("This model is not linear in its parameters as written: multiply out brackets such as 2*(a + b*x), or give each parameter a starting guess, such as fit {name}({var}) = … to …, … for {} = 1, …", names[0]), at: model.at })??;
-                            for (g, p) in gs.iter().zip(params) { real(g, "A starting guess", p.1.as_ref().map(|n| n.at).unwrap_or(model.at))?; if g.vec { return fail("A starting guess is one value.", model.at); } }
+                            let gs: Vec<Val> = names.iter().map(|n| params.iter().find(|p| canon(&p.0) == *n).and_then(|p| p.1.as_ref())).map(|g| g.map(|g| env.eval(g).map(Val::one))).collect::<Option<R<Vec<Val>>>>().ok_or_else(|| Error { msg: format!("This model is not linear in its parameters as written: multiply out brackets such as 2*(a + b*x), or give each parameter a starting guess, such as fit {name}({var}) = … to …, … for {} = 1, …", names[0]), at: model.at })??;
+                            for (g, p) in gs.iter().zip(params) { real(g, "A starting guess", p.1.as_ref().map(|n| n.at).unwrap_or(model.at))?; if g.many() { return fail("A starting guess is one value.", model.at); } }
                             if m > 5000 { return fail("A fit from starting guesses takes at most 5,000 points.", (xs.at.0, ys.at.1)); }
                             let cs: Vec<f64> = gs.iter().map(|g| if g.x() != 0.0 { g.x().abs() } else { 1.0 }).collect();
                             let ys_scale = (yv.v.iter().map(|v| v * v).sum::<f64>() / m as f64).sqrt().max(1e-300);
@@ -1715,7 +1734,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                     env.vars.insert(canon(var), xi(i));
                                     let f = env.eval(model)?;
                                     real(&f, "fit", model.at)?;
-                                    if f.vec { return fail("The model is one value at each point.", model.at); }
+                                    if f.many() { return fail("The model is one value at each point.", model.at); }
                                     same_or(&yv, &f, "compare", model.at)?;
                                     Ok((f.x() - yv.v[i]) / ys_scale)
                                 }).collect()
@@ -1843,12 +1862,12 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::Check { e } => {
                 let E::Bin(op, a, b) = &e.e else { return fail("A check compares two values: check a <= b.", e.at) };
                 if !matches!(*op, "<" | "<=" | ">" | ">=" | "==" | "!=") { return fail("A check compares two values with <, <=, >, >= or ==.", e.at); }
-                let (x, y) = (env.eval(a)?, env.eval(b)?);
+                let (x, y) = (env.eval(a)?.one(), env.eval(b)?.one());
                 real(&x, "A check", a.at)?;
                 real(&y, "A check", b.at)?;
                 let t = bin(op, x.clone(), y.clone(), e.at, b.at)?;
                 if subst { o.subst_tex = substituted(env, e, f); }
-                if t.vec { return fail("A check needs single values, not vectors (use max or min).", e.at); }
+                if t.many() { return fail("A check needs single values, not vectors (use max or min).", e.at); }
                 let pass = t.x() != 0.0;
                 // A utilisation of absolute temperatures (in kelvin) means nothing: 30 °C against 60 °C is not 91 %.
                 let ratio = match *op { _ if x.abs || y.abs => None, "<" | "<=" if y.x() != 0.0 => Some(x.x() / y.x()), ">" | ">=" if x.x() != 0.0 => Some(y.x() / x.x()), _ => None };
@@ -1871,7 +1890,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let mut first_err: Option<Error> = None;
                 let mut fx = |x: f64| -> f64 {
                     env.vars.insert(k.clone(), Val { v: vec![x], ..a.clone() });
-                    match env.eval(lhs).and_then(|l| { let rr = env.eval(rhs)?; real(&l, "solve", lhs.at)?; real(&rr, "solve", rhs.at)?; if l.vec || rr.vec { return fail("solve needs an equation between single values; for a vector or matrix equation use lsolve, or solve its entries together.", (lhs.at.0, rhs.at.1)); } same_or(&l, &rr, "compare", rhs.at)?; Ok(l.x() - rr.x()) }) {
+                    match env.eval(lhs).and_then(|l| { let rr = env.eval(rhs)?; real(&l, "solve", lhs.at)?; real(&rr, "solve", rhs.at)?; if l.many() || rr.many() { return fail("solve needs an equation between single values; for a vector or matrix equation use lsolve, or solve its entries together.", (lhs.at.0, rhs.at.1)); } same_or(&l, &rr, "compare", rhs.at)?; Ok(l.x() - rr.x()) }) {
                         Ok(v) => v,
                         Err(e) => { if first_err.is_none() { first_err = Some(e); } f64::NAN }
                     }
@@ -1895,7 +1914,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 if n > 20 { return fail("At most 20 equations can be solved together.", vars[20].1.at); }
                 // The guesses give each unknown its starting value and its unit.
                 let mut g = vec![];
-                for (_, e) in vars { let v = env.eval(e)?; real(&v, "A starting guess", e.at)?; if v.vec { return fail("A starting guess is one value.", e.at); } g.push(v); }
+                for (_, e) in vars { let v = env.eval(e)?.one(); real(&v, "A starting guess", e.at)?; if v.many() { return fail("A starting guess is one value.", e.at); } g.push(v); }
                 let keys: Vec<String> = vars.iter().map(|v| canon(&v.0)).collect();
                 let saved: Vec<Option<Val>> = keys.iter().map(|k| env.vars.get(k).cloned()).collect();
                 let restore = |env: &mut Env| for (k, s) in keys.iter().zip(&saved) { match s { Some(v) => { env.vars.insert(k.clone(), v.clone()); } None => { env.vars.remove(k); } } };
@@ -1909,7 +1928,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         let (l, rr) = (env.eval(a)?, env.eval(b)?);
                         real(&l, "solve", a.at)?;
                         real(&rr, "solve", b.at)?;
-                        if l.vec || rr.vec { return fail("Each equation is between single values.", (a.at.0, b.at.1)); }
+                        if l.many() || rr.many() { return fail("Each equation is between single values.", (a.at.0, b.at.1)); }
                         same_or(&l, &rr, "compare", (a.at.0, b.at.1))?;
                         d[i] = l.x() - rr.x();
                         size[i] = l.x().abs().max(rr.x().abs());
@@ -1986,22 +2005,22 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::Optimize { max, f: obj, vars, range, cons } => {
                 let (sgn, word) = if *max { (-1.0, "max") } else { (1.0, "min") };
                 // The objective is one real value, in the same unit wherever it is worked out.
-                let one = |v: &Val, at: Span| -> R<()> { real(v, "The value to make least or greatest", at)?; if v.vec { return fail("The value to make least or greatest is one value, not a vector: pick an entry, or use max or sum of it.", at); } Ok(()) };
+                let one = |v: &Val, at: Span| -> R<()> { real(v, "The value to make least or greatest", at)?; if v.many() { return fail("The value to make least or greatest is one value, not a vector: pick an entry, or use max or sum of it.", at); } Ok(()) };
                 let (keys, guess, lohi): (Vec<String>, Vec<Val>, Option<(Val, Val)>) = if let Some((var, lo, hi)) = range {
                     let (a, b) = (env.eval(lo)?, env.eval(hi)?);
                     real(&a, "A range", lo.at)?;
                     real(&b, "A range", hi.at)?;
                     same_or(&a, &b, "use", hi.at)?;
-                    if a.vec || b.vec { return fail("A range is between two single values.", (lo.at.0, hi.at.1)); }
+                    if a.many() || b.many() { return fail("A range is between two single values.", (lo.at.0, hi.at.1)); }
                     if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("The range must be two different finite values.", (lo.at.0, hi.at.1)); }
                     (vec![canon(var)], vec![a.clone()], Some((a, b)))
                 } else {
                     if vars.len() > 20 { return fail("At most 20 variables can be varied together.", vars[20].1.at); }
                     let mut g = vec![];
                     for (_, e) in vars {
-                        let v = env.eval(e)?;
+                        let v = env.eval(e)?.one();
                         real(&v, "A starting guess", e.at)?;
-                        if v.vec { return fail("A starting guess is one value.", e.at); }
+                        if v.many() { return fail("A starting guess is one value.", e.at); }
                         if !v.x().is_finite() { return fail("A starting guess is a finite value.", e.at); }
                         g.push(v);
                     }
@@ -2036,7 +2055,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     one(&f0, obj.at)?;
                     for (l, op, r) in cons {
                         let (a, b) = (env.eval(l)?, env.eval(r)?);
-                        for (v, e) in [(&a, l), (&b, r)] { real(v, "A constraint", e.at)?; if v.vec { return fail("Each side of a constraint is one value: write one constraint per entry.", e.at); } }
+                        for (v, e) in [(&a, l), (&b, r)] { real(v, "A constraint", e.at)?; if v.many() { return fail("Each side of a constraint is one value: write one constraint per entry.", e.at); } }
                         same_or(&a, &b, "compare", (l.at.0, r.at.1))?;
                         if a.abs != b.abs && *op != "=" && *op != "==" { return fail("Compare a temperature with a temperature (both in °C, or both differences).", (l.at.0, r.at.1)); }
                     }
@@ -2050,7 +2069,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         put(env, x);
                         let (l, _, r) = &cons[i];
                         let (a, b) = (env.eval(l).ok()?, env.eval(r).ok()?);
-                        if a.cx() || b.cx() || a.vec || b.vec { return None; }
+                        if a.cx() || b.cx() || a.many() || b.many() { return None; }
                         Some((a.x(), b.x()))
                     };
                     for i in 0..cons.len() {
@@ -2082,7 +2101,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                     let mut c = vec![];
                                     for (i, (l, _, r)) in cons.iter().enumerate() {
                                         let (a, b) = (env.eval(l)?, env.eval(r)?);
-                                        if a.cx() || b.cx() || a.vec || b.vec { return fail("A constraint has no real value here.", (l.at.0, r.at.1)); }
+                                        if a.cx() || b.cx() || a.many() || b.many() { return fail("A constraint has no real value here.", (l.at.0, r.at.1)); }
                                         let margin = if eq[i] { 0.0 } else { 1e-9 * a.x().abs().max(b.x().abs()) + 1e-13 * size[i] };
                                         c.push((if ge[i] { b.x() - a.x() } else { a.x() - b.x() } + margin) / size[i]);
                                     }
@@ -2212,7 +2231,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                             Ok(v) => {
                                 if let Some((d, _)) = &ydim { if !units::same(d, &v.dim) { res = fail("Every curve on a plot must have the same units.", y.at); break; } } else { ydim = Some((shown_dim(&v), v.abs)); }
                                 tag = shown_dim(&v)[7];
-                                vals.push(if v.vec { f64::NAN } else { v.x() });
+                                vals.push(if v.many() { f64::NAN } else { v.x() });
                             }
                             Err(_) => vals.push(f64::NAN),
                         }
@@ -2297,7 +2316,7 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
                     (v, _) => v,
                 };
                 match v {
-                    Ok(v) if v.vec => { res = Err(format!("Row {}: a cell holds one value.", i + 1)); break; }
+                    Ok(v) if v.many() => { res = Err(format!("Row {}: a cell holds one value.", i + 1)); break; }
                     Ok(v) => {
                         if let Some(d0) = &dim { if !units::same(d0, &v.dim) { res = Err(format!("Row {}: {} does not match the rest of the column.", i + 1, dim_name(&v.dim))); break; } } else { dim = Some(v.dim); abs = v.abs; }
                         vals.push(v.x());
