@@ -473,6 +473,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - Decision: a datasheet is a calc pack (a sheet with tables per section and case), not a new kind of region; free-text fields (service, tag) live in the title block, since table cells hold values only.
 
 - 0.2.21 review (4 findings and 2 minor): N2 conductivity restored (above); the wrong-row warning no longer fires on a vector formula ([1, 2, 3], linspace); if over a vector takes a one-entry vector as one choice (it gave NaN past the first row) and refuses choices of another length; the plot axis ends are rounded to 12 figures instead of labels cut to 6 (which repeated close ticks). Left as is: pi in a % column counts as a name (314 %); a formula-only table whose first column is a single value has no rows. serde_json 1.0.157 for RUSTSEC-2026-0649.
+- 0.2.21 released (installer and SHA256SUMS on the release). The first release run failed in the Windows install test: `tests_win/ui.cjs` connected over the debugging port before the window had a page (`pages[0]` undefined); it now waits up to 60 s for the page.
 - 0.2.21 shipped at the user's request with steps 1 and 3, the formula-row hint and pack 39, so the % column and formula-only table fixes reach their datasheet; steps 4 to 6 move to 0.2.22 and the numeric tools to 0.2.23.
 
 ## 5. Known limits and next steps
