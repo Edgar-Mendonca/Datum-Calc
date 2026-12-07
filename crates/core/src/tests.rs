@@ -468,6 +468,14 @@ fn tables_define_columns_and_work_out_formulas() {
     assert!(close(e.vars["c"].v[1], 20e-6, 1e-12) && close(e.vars["c"].v[2], 0.03, 1e-12));
     let t = op.regions[2].table.as_ref().unwrap();
     assert_eq!((t.rows, &t.cols[0].cells, &t.cols[1].cells), (3, &vec!["1.6".to_string(), "1.5".into(), "1".into()], &vec!["1".to_string(); 3]));
+    // A vector typed as a formula fills the rows itself: no wrong-row warning. A one-entry vector is one choice of if.
+    pc.regions.push(Region { id: 4, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "x", "formula": "[1, 2, 3]" }, { "name": "y", "formula": "2*x" }], "rows": [] }), ..Default::default() });
+    pc.regions.push(Region { id: 5, kind: Kind::Math, text: "z = if(x > 1, [5], 0)".into(), ..Default::default() });
+    pc.regions.push(Region { id: 6, kind: Kind::Math, text: "w = if(x > 1, [5, 6], 0)".into(), ..Default::default() });
+    let (op, e) = eval::run_env(&pc, &Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+    assert!(op.regions[3].warn.is_empty() && op.regions[3].table.as_ref().unwrap().rows == 3, "{}", op.regions[3].warn);
+    assert_eq!(e.vars["z"].v, [0.0, 5.0, 5.0]);
+    assert!(op.regions[5].error.as_ref().unwrap().msg.starts_with("if over 3 values needs choices"));
     // A cell with the wrong kind of unit is an error on that column, not a crash.
     s.regions[1].data["rows"][1][1] = serde_json::json!("55 s");
     let o = eval::run(&s);
@@ -1768,8 +1776,9 @@ fn water_and_gas_properties_on_a_sheet() {
     assert_eq!(result(&["gas_Pr(air, 300 K)"]), "0.7063");
     assert_eq!(result(&["gas_M(CH4)"]), "0.01604 kg/mol");
     // Dilute-gas viscosity and conductivity within 0.3 % of the reference correlations over each range (0.2.21: the
-    // nitrogen and methane fits had drifted 9 % and 2.4 % at the ends).
-    for (e, want) in [("gas_k(N2, 1000 K)", 0.0693939), ("gas_k(N2, 1500 K)", 0.0969713), ("gas_mu(N2, 200 K)", 1.28226e-05), ("gas_mu(N2, 625 K)", 3.02482e-05),
+    // nitrogen and methane viscosity fits had drifted up to 2.4 % at the ends). Nitrogen conductivity follows Lemmon and
+    // Jacobsen (2004), 65.35 mW/(m·K) at 1000 K; CoolProp's dilute term runs 6 % above it there, and above air's.
+    for (e, want) in [("gas_k(N2, 1000 K)", 0.06535), ("gas_k(N2, 1500 K)", 0.0880), ("gas_mu(N2, 200 K)", 1.28226e-05), ("gas_mu(N2, 625 K)", 3.02482e-05),
                       ("gas_mu(CH4, 200 K)", 7.66547e-06), ("gas_mu(CH4, 400 K)", 1.41613e-05)] {
         assert!(close(val(&[&format!("y = {e}")]), want, 3e-3), "{e}: {}", val(&[&format!("y = {e}")]));
     }

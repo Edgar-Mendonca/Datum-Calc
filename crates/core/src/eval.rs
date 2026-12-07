@@ -340,7 +340,8 @@ impl Env {
             let (a, b) = (self.eval(&args[1])?, self.eval(&args[2])?);
             if !units::same(&a.dim, &b.dim) { return fail("Both choices of if must have the same units.", at); }
             if a.cx() || b.cx() { return fail("if over a vector needs real choices.", at); }
-            let pick = |i: usize, v: &Val| if v.vec { v.v.get(i).copied().unwrap_or(f64::NAN) } else { v.x() };
+            if [&a, &b].iter().any(|v| v.many() && v.v.len() != c.v.len()) { return fail(format!("if over {} values needs choices of one value or {} values.", c.v.len(), c.v.len()), at); }
+            let pick = |i: usize, v: &Val| if v.many() { v.v.get(i).copied().unwrap_or(f64::NAN) } else { v.x() };
             return Ok(Val { v: c.v.iter().enumerate().map(|(i, t)| if *t != 0.0 { pick(i, &a) } else { pick(i, &b) }).collect(), vec: true, ..a });
         }
         let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
@@ -2319,8 +2320,10 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
             parse::statement(src, known).map_err(|e| e.msg).and_then(|st| match st { Stmt::Show { e } => {
                 let mut used = vec![];
                 names_in(&e, &mut used);
-                if used.is_empty() { fixed.push(if name.is_empty() { format!("column {}", j + 1) } else { name.to_string() }); }
-                env.eval(&e).map_err(|e| e.msg)
+                let v = env.eval(&e).map_err(|e| e.msg);
+                // A vector ([1, 2, 3]) fills the rows itself; only a single value is a value typed in the wrong row.
+                if used.is_empty() && v.as_ref().is_ok_and(|v| !v.many()) { fixed.push(if name.is_empty() { format!("column {}", j + 1) } else { name.to_string() }); }
+                v
             } _ => Err("A formula column holds an expression, such as rho*g*Q*H.".into()) })
                 .map(|v| if v.vec || n == 0 { v } else { let (x, y) = v.at(0); Val { v: vec![x; n], im: if v.cx() { vec![y; n] } else { vec![] }, vec: true, ..v } })
         } else {

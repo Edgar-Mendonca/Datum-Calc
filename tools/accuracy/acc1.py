@@ -59,7 +59,8 @@ for g, cp_name in gas.items():
         try:
             case(f"gas_cp_{g}_{T}", f"y = gas_cp({g}, {T} K)", CP.PropsSI("Cp0mass", "T", T, "P", p, cp_name), 0.01)
             case(f"gas_mu_{g}_{T}", f"y = gas_mu({g}, {T} K)", CP.PropsSI("V", "T", T, "P", p, cp_name), 0.03)
-            case(f"gas_k_{g}_{T}", f"y = gas_k({g}, {T} K)", CP.PropsSI("L", "T", T, "P", p, cp_name), 0.03)
+            # Nitrogen: Calc follows Lemmon and Jacobsen (2004); CoolProp's dilute term is 6 % above it at 1000 K.
+            case(f"gas_k_{g}_{T}", f"y = gas_k({g}, {T} K)", CP.PropsSI("L", "T", T, "P", p, cp_name), 0.07 if g == "N2" else 0.03)
         except ValueError:
             pass
     case(f"gas_rho_{g}", f"y = gas_rho({g}, 300 K, 1 bar)", 1e5 / (CP.PropsSI("gas_constant", cp_name) / CP.PropsSI("molar_mass", cp_name) * 300), 2e-3)

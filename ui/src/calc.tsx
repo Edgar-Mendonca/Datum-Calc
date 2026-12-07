@@ -100,8 +100,9 @@ export const PlotView = (p: { p: PlotOut; id: number; paper?: boolean }) => {
           tooltip: { enabled: !p.paper, callbacks: { title: it => `${p.p.xlabel} = ${(it[0]?.parsed.x ?? 0).toPrecision(4)} ${p.p.xunit}`, label: it => `${it.dataset.label}: ${(it.parsed.y ?? 0).toPrecision(4)} ${p.p.yunit}` } } },
         scales: {
           // A log axis labels its decades only (10, 100, 1000 …); the grid still shows the steps between.
-          x: { type: p.p.logx ? "logarithmic" : "linear", min: p.p.xs[0], max: p.p.xs[p.p.xs.length - 1], title: { display: true, text: `${p.p.xlabel}${p.p.xunit ? ` (${p.p.xunit})` : ""}`, color: "#1B2733", font: { family: "IBM Plex Sans", size: 11 } }, grid: { color: "#EEF0F2" }, border: { color: "#5B6878" },
-            ticks: { color: "#3B4859", font: { size: 10 }, ...(p.p.logx ? { autoSkip: false, maxRotation: 0, callback: (v: string | number) => Math.abs(Math.log10(+v) - Math.round(Math.log10(+v))) < 1e-9 ? (+v).toLocaleString("en-US").replace(/,/g, "\u2009") : "" } : { callback: (v: string | number) => (+v).toLocaleString("en-US", { maximumSignificantDigits: 6 }) }) } },
+          // The ends are rounded to 12 figures, so a unit conversion's round-off (12 960.000000000002) does not show in their labels.
+          x: { type: p.p.logx ? "logarithmic" : "linear", min: +p.p.xs[0].toPrecision(12), max: +p.p.xs[p.p.xs.length - 1].toPrecision(12), title: { display: true, text: `${p.p.xlabel}${p.p.xunit ? ` (${p.p.xunit})` : ""}`, color: "#1B2733", font: { family: "IBM Plex Sans", size: 11 } }, grid: { color: "#EEF0F2" }, border: { color: "#5B6878" },
+            ticks: { color: "#3B4859", font: { size: 10 }, ...(p.p.logx ? { autoSkip: false, maxRotation: 0, callback: (v: string | number) => Math.abs(Math.log10(+v) - Math.round(Math.log10(+v))) < 1e-9 ? (+v).toLocaleString("en-US").replace(/,/g, "\u2009") : "" } : {}) } },
           y: { title: { display: !!p.p.yunit, text: p.p.yunit, color: "#1B2733", font: { family: "IBM Plex Sans", size: 11 } }, grid: { color: "#EEF0F2" }, border: { color: "#5B6878" }, ticks: { color: "#3B4859", font: { size: 10 } } },
         },
       },

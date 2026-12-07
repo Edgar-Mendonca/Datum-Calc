@@ -15,9 +15,11 @@ Hardening and a compressor data sheet.
 - A plain number in a % or ppm column takes the column's unit: 80 in a % column is 0.8.
 - A table of formula columns only shows a row for each value it works out.
 - Complex values can be entries of a vector: [(8 + 6j) Ω, 2 Ω].
-- Nitrogen viscosity and conductivity and methane viscosity at high and low temperatures (up to 9 % off at 1500 K) now follow their reference correlations within 0.25 %.
+- Nitrogen and methane viscosity at the ends of their ranges (up to 2.4 % off) now follow their reference correlations within 0.5 %.
+- if over a vector with a one-entry vector as a choice gives that value in every row, not blanks; choices of the wrong length are refused.
 - A plot's x axis labels its ends without round-off digits (12 960, not 12,960.000000000002).
 - Wording of a few messages.
+- The JSON library is updated to 1.0.157 for a security advisory (RUSTSEC-2026-0649).
 
 **Checks**
 - 53 700 calls of every function with extreme arguments: no crash, no hang, no hidden NaN; every pack with its inputs as one-entry vectors gives the same results.
