@@ -2293,13 +2293,20 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
     let n = d.rows.iter().rposition(|row| row.iter().any(|c| !c.trim().is_empty())).map(|i| i + 1).unwrap_or(0);
     let mut t = TableOut { cols: vec![], rows: n };
     let mut first_err: Option<String> = None;
+    // Formulas that use no name (0.831, 35.71 + 273.15) are values typed in the wrong row: say so.
+    let mut fixed: Vec<String> = vec![];
     for (j, c) in d.cols.iter().enumerate() {
         let name = c.name.trim();
         let mut co = ColOut { name: name.into(), tex: if name.is_empty() { String::new() } else { latex::name(name) }, unit: String::new(), formula: c.formula.clone(), cells: vec![String::new(); n], error: String::new() };
         let unit = if c.unit.trim().is_empty() { None } else { match units::parse(c.unit.trim()) { Ok(u) => Some(u), Err(e) => { co.error = e; None } } };
         let val: Result<Val, String> = if !c.formula.trim().is_empty() {
             let src = c.formula.trim().trim_start_matches('=');
-            parse::statement(src, known).map_err(|e| e.msg).and_then(|st| match st { Stmt::Show { e } => env.eval(&e).map_err(|e| e.msg), _ => Err("A formula column holds an expression, such as rho*g*Q*H.".into()) })
+            parse::statement(src, known).map_err(|e| e.msg).and_then(|st| match st { Stmt::Show { e } => {
+                let mut used = vec![];
+                names_in(&e, &mut used);
+                if used.is_empty() { fixed.push(if name.is_empty() { format!("column {}", j + 1) } else { name.to_string() }); }
+                env.eval(&e).map_err(|e| e.msg)
+            } _ => Err("A formula column holds an expression, such as rho*g*Q*H.".into()) })
                 .map(|v| if v.vec || n == 0 { v } else { let (x, y) = v.at(0); Val { v: vec![x; n], im: if v.cx() { vec![y; n] } else { vec![] }, vec: true, ..v } })
         } else {
             let (mut vals, mut ims) = (Vec::with_capacity(n), Vec::with_capacity(n));
@@ -2349,6 +2356,10 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
         t.cols.push(co);
     }
     if let Some(m) = first_err { o.error = Some(ErrOut { msg: m, from: 0, to: 0 }); }
+    if !fixed.is_empty() {
+        let (list, one) = (fixed.join(", "), fixed.len() == 1);
+        o.warn = format!("The formula row of {list} {} a single value, which fills every row. The formula row works a column out from the others, such as rho*g*Q*H; to type values, leave it empty and type them in the rows below{}.", if one { "holds" } else { "each hold" }, if n == 0 { " (the table has no rows yet)" } else { "" });
+    }
     o.table = Some(t);
 }
 

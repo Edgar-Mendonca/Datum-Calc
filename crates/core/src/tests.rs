@@ -449,6 +449,14 @@ fn tables_define_columns_and_work_out_formulas() {
     assert_eq!(t.cols[2].unit, "kW");
     assert_eq!(o.regions[3].result, "47.5 m", "interpolated halfway between 55 m and 40 m");
     assert_eq!(o.vars.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["ρ", "Q", "H", "P_h", "H_75"]);
+    assert!(o.regions[1].warn.is_empty(), "a formula that uses other columns is not a typed value");
+    // Values typed in the formula row by mistake (with no rows below) are pointed out.
+    let mut w = sheet(&[]);
+    w.regions.push(Region { id: 1, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "a", "formula": "0.831" }, { "name": "b", "unit": "K", "formula": "=35.71 + 273.15" }, { "name": "c" }],
+        "rows": [["", "", ""]] }), ..Default::default() });
+    let ow = eval::run(&w);
+    assert!(ow.regions[0].warn.starts_with("The formula row of a, b each hold a single value"), "{}", ow.regions[0].warn);
+    assert!(ow.regions[0].warn.ends_with("(the table has no rows yet)."), "{}", ow.regions[0].warn);
     // A cell with the wrong kind of unit is an error on that column, not a crash.
     s.regions[1].data["rows"][1][1] = serde_json::json!("55 s");
     let o = eval::run(&s);
