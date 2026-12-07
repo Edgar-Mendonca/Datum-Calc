@@ -462,6 +462,29 @@ fn tables_define_columns_and_work_out_formulas() {
 }
 
 #[test]
+fn powers_from_a_table_work_entry_by_entry() {
+    // A table's columns are vectors even with one row, so a power worked out from them is a vector too.
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 1, kind: Kind::Table, data: serde_json::json!({
+        "cols": [{ "name": "pa" }, { "name": "pb" }, { "name": "n" }], "rows": [["1", "4", "1.25"]] }), ..Default::default() });
+    for t in ["k = (n - 1)/n", "W = n/(n - 1)*((pb/pa)^k - 1)", "W2 = (pb/pa)^((n - 1)/n)", "v = 0 .. 3", "q = 2^v", "w = 1 .. 3", "r = w^w", "z = v^w",
+              "u = (2 m)^(n/n*2)", "e = (2 m)^w", "f = 2^(1 m)"] {
+        s.regions.push(Region { id: s.regions.len() as u32 + 1, kind: Kind::Math, text: t.into(), ..Default::default() });
+    }
+    let o = eval::run(&s);
+    let r = |i: usize| o.regions[i].error.as_ref().map(|e| format!("ERR {}", e.msg)).unwrap_or(o.regions[i].result.clone());
+    assert_eq!(r(1), "[0.2]");
+    assert!(r(2).starts_with("[1.59"), "{}", r(2));
+    assert!(r(3).starts_with("[1.32"), "{}", r(3));
+    assert_eq!(r(5), "[1, 2, 4, 8]");
+    assert_eq!(r(7), "[1, 4, 27]");
+    assert!(r(8).starts_with("ERR"), "{}", r(8));
+    assert_eq!(r(9), "[4] m²");
+    assert!(r(10).contains("one power for every entry"), "{}", r(10));
+    assert!(r(11).contains("plain number, not"), "{}", r(11));
+}
+
+#[test]
 fn notes_after_hash_describe_a_line() {
     let o = run(&["Q = 120 m^3/h  # design flow, from the process data sheet", "x = Q*2 # twice"]);
     assert_eq!(o.regions[0].note, "design flow, from the process data sheet");

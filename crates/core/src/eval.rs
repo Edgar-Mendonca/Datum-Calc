@@ -530,7 +530,8 @@ fn bin_complex(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
         "*" => units::mul(&a.dim, &b.dim),
         "/" => { if !b.vec && b.x() == 0.0 && b.at(0).1 == 0.0 { return fail("Division by zero.", rat); } units::div(&a.dim, &b.dim) }
         "^" => {
-            if !units::is_none(&b.dim) || b.vec { return fail("A power must be a plain number.", rat); }
+            if !units::is_none(&b.dim) { return fail(format!("A power must be a plain number, not {}.", dim_name(&b.dim)), rat); }
+            if b.vec && !units::is_none(&a.dim) && (b.cx() || b.v.iter().any(|p| *p != b.v[0])) { return fail("With units, a vector of powers must be one real power for every entry, so the result has one unit: take the units out first, as (x/(1 m))^p.", rat); }
             if b.cx() && !units::is_none(&a.dim) { return fail("A complex power needs a plain number below it.", at); }
             if b.cx() { NONE } else { pow_dim(&a.dim, b.x(), at)? }
         }
@@ -613,9 +614,14 @@ fn bin_raw2(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
             Ok(mk(zip(&a, &b, at, |x, y| x / y)?, units::div(&a.dim, &b.dim), abs))
         }
         "^" => {
-            if !units::is_none(&b.dim) || b.vec { return fail("A power must be a plain number.", rat); }
-            let p = b.x();
-            if units::is_none(&a.dim) && a.dim[7] == 0 { return Ok(mk(a.v.iter().map(|x| x.powf(p)).collect(), NONE, false)); }
+            if !units::is_none(&b.dim) { return fail(format!("A power must be a plain number, not {}.", dim_name(&b.dim)), rat); }
+            // A vector of powers (a table's column, even of one row) works entry by entry on a plain number; with
+            // units, every entry's power must be the same, so the result has one unit.
+            if units::is_none(&a.dim) && a.dim[7] == 0 { return Ok(mk(zip(&a, &b, at, f64::powf)?, NONE, false)); }
+            if b.vec && b.v.iter().any(|p| *p != b.v[0]) { return fail("With units, a vector of powers must be one power for every entry, so the result has one unit: take the units out first, as (x/(1 m))^p.", rat); }
+            if b.vec { count(&a, &b, at)?; }
+            let p = b.v.first().copied().unwrap_or(f64::NAN);
+            if b.vec && !a.vec { return Ok(mk(vec![a.x().powf(p); b.v.len()], pow_dim(&a.dim, p, at)?, false)); }
             // With units, the power must give whole exponents (x^2, x^0.5 of an area, x^(1/3) of a volume).
             Ok(mk(a.v.iter().map(|x| x.powf(p)).collect(), pow_dim(&a.dim, p, at)?, false))
         }
