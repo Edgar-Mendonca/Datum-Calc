@@ -10,8 +10,14 @@ const flat = s => (s ?? "").replace(/[\s\u2009\u00a0\u200a\u202f]/g, "");
 
 (async () => {
   const b = await chromium.connectOverCDP("http://127.0.0.1:9222");
-  const pages = b.contexts().flatMap(c => c.pages());
-  const p = pages.find(x => !x.url().startsWith("devtools")) ?? pages[0];
+  // The debugging port can answer before the window has its page: wait for it (up to 60 s).
+  let p;
+  for (let i = 0; i < 120 && !p; i++) {
+    const pages = b.contexts().flatMap(c => c.pages());
+    p = pages.find(x => !x.url().startsWith("devtools")) ?? pages[0];
+    if (!p) await wait(500);
+  }
+  if (!p) { console.log("FAIL the window has no page after 60 s"); process.exit(1); }
   const errors = [];
   p.on("pageerror", e => errors.push(String(e)));
   await p.waitForSelector(".app", { timeout: 60000 });
