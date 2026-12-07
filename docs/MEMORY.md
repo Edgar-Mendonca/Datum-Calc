@@ -234,8 +234,9 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.2.18 | Calculus: integral and derivative of an expression in a named variable, with units; polynomial roots; the unit/name clash warned, brackets force units | ✅ |
 | 0.2.19 | Optimisation: minimize/maximize over a range, or from guesses with constraints; least-mass box-beam pack (38); a target value is found with solve | ✅ |
 | 0.2.20 | Fix: a vector of powers (from a one-row table) works entry by entry | ✅ |
-| 0.2.21 | Hardening: inputs of every kind (step 1 done: one-row columns, blank cells, failed names); accuracy against references (step 3 done); then crashes and freezes, speed, error messages; pack 39, the compressor data sheet (done) | ⬜ |
-| 0.2.22 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
+| 0.2.21 | Hardening: inputs of every kind (one-row columns, blank cells, failed names) and accuracy against references (841 cases); the formula-row hint; % columns; formula-only tables; pack 39, the compressor data sheet with performance maps | ✅ |
+| 0.2.22 | Hardening, continued: crashes and freezes (step 4), speed (5), error messages (6) | ⬜ |
+| 0.2.23 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
 | 0.2.17 | HVAC: psychrometrics (W, RH, dew point, wet bulb, enthalpy, volume, density, T from h; p_ws over water and ice) and rectangular ducts; AHU cooling-coil pack (37). Completes the engineering modules | ✅ |
 | 1.0 | Validation report, user guide, signed installer | ⬜ |
 
@@ -470,6 +471,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - Pack 39, `compressor-datasheet` (centrifugal compressor data sheet laid out like API 617), at the user's request, made from the layout of a data sheet they shared privately: nothing from that document is in the repo, every value is generic. Two sections, one row per case: inlet volume and standard flow, polytropic n and head, discharge temperature, gas power; train power with the +4 % tolerance; the speed each case needs and its turndown from the vendor's 100 % curve, and head, efficiency and power maps by the fan laws with the surge line. Checked against a separate Python calculation (test `compressor_datasheet`).
 - Found while building it, fixed: a plain number in a % or ppm table column ignored the column's unit (80 stayed 80, not 0.8; `has_unit` decides whether a cell carries its own); a table of formula columns only showed no rows (it now has a row per value of its first column); a linear plot axis labelled its end as 12,960.000000000002 (labels now to 6 significant figures). `examples/packs.rs` prints table columns too.
 - Decision: a datasheet is a calc pack (a sheet with tables per section and case), not a new kind of region; free-text fields (service, tag) live in the title block, since table cells hold values only.
+
+- 0.2.21 shipped at the user's request with steps 1 and 3, the formula-row hint and pack 39, so the % column and formula-only table fixes reach their datasheet; steps 4 to 6 move to 0.2.22 and the numeric tools to 0.2.23.
 
 ## 5. Known limits and next steps
 

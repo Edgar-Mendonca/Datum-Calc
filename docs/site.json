@@ -8,7 +8,7 @@
   "for": "Mechanical, process, structural and electrical engineers, students and lecturers: everyone who writes calculations.",
   "about": [
     "Datum Calc is a desktop app for engineering calculation sheets. You type equations with their units, such as Q = 120 m^3/h or P = rho*g*Q*H/eta; Datum Calc shows them as readable maths, works out each answer with its unit, and catches mistakes such as adding metres to seconds on the line where they happen.",
-    "Checks compare results with their limits and show PASS or FAIL with the utilisation. The sheet prints as a clean, referenced calc sheet with a title block (project, calc number, by, checked, date, revision) and page numbers, ready to hand in. Ready-made calc packs for pumps, pipes, compressors, heat exchangers, tanks, pipe walls, pipe insulation, vessels, beams, columns, shafts, bolts, welds, thermal expansion, motors, cables, AC circuits, filters, harmonics, short circuits, flow meters, heat exchangers, an air-handling coil and a motor speed loop start you off. Water, steam and gas properties are built in, and complex numbers (3 + 4j) work out AC circuits, shown as 3 + 4j or as magnitude and angle."
+    "Checks compare results with their limits and show PASS or FAIL with the utilisation. The sheet prints as a clean, referenced calc sheet with a title block (project, calc number, by, checked, date, revision) and page numbers, ready to hand in. Ready-made calc packs for pumps, pipes, compressors (with a data sheet and performance maps), heat exchangers, tanks, pipe walls, pipe insulation, vessels, beams, columns, shafts, bolts, welds, thermal expansion, motors, cables, AC circuits, filters, harmonics, short circuits, flow meters, heat exchangers, an air-handling coil and a motor speed loop start you off. Water, steam and gas properties are built in, and complex numbers (3 + 4j) work out AC circuits, shown as 3 + 4j or as magnitude and angle."
   ],
   "steps": [
     {
@@ -58,9 +58,19 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.21 →",
-      "title": "More numeric tools",
+      "v": "0.2.22 →",
+      "title": "Hardening, continued",
       "when": "Next",
+      "items": [
+        "Long and heavy sheets without freezes",
+        "Faster work-out of large sheets",
+        "Clearer error messages"
+      ]
+    },
+    {
+      "v": "0.2.23 →",
+      "title": "More numeric tools",
+      "when": "Soon",
       "items": [
         "Splines, 2-D interpolation and eigenvalues",
         "Statistics and parameter studies",

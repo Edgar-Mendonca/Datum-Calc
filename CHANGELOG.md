@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.21 — 2026-12-07
+
+Hardening and a compressor data sheet.
+
+**Packs**
+- Centrifugal compressor data sheet (39), laid out like the API 617 data sheet: two sections, one row per case. From the process data it works out the inlet volume and standard flow (MMSCFD), polytropic exponent and head, discharge temperature and gas power of each section, and the train power with the +4 % tolerance. From the vendor's 100 % speed curve it gives the speed and turndown of each case and draws the head, efficiency and power maps at 70 % to 105 % speed by the fan laws, with the surge line. A gas analysis gives the molecular weight.
+
+**Fixed**
+- A one-row table column (a one-entry vector) now works wherever one value is needed: checks, conditions, ranges, solve, minimize, ODE starting values, fit guesses, transfer functions, plots, integral limits and derivative points, and the electrical and signal functions. It also goes with a longer vector, as a single number does.
+- A line that fails and whose name is also a constant (g, e, i, j) no longer leaves the constant in its place below: the lines that use it say it has an error on its own line.
+- A blank table cell is an error where it is used, instead of being skipped by max and min or read as false by checks and if.
+- A table whose formula row holds a plain value (0.831, 35.71 + 273.15) says it was typed in the wrong row and fills every row.
+- A plain number in a % or ppm column takes the column's unit: 80 in a % column is 0.8.
+- A table of formula columns only shows a row for each value it works out.
+- Complex values can be entries of a vector: [(8 + 6j) Ω, 2 Ω].
+- Nitrogen viscosity and conductivity and methane viscosity at high and low temperatures (up to 9 % off at 1500 K) now follow their reference correlations within 0.25 %.
+- A plot's x axis labels its ends without round-off digits (12 960, not 12,960.000000000002).
+- Wording of a few messages.
+
+**Checks**
+- 53 700 calls of every function with extreme arguments: no crash, no hang, no hidden NaN; every pack with its inputs as one-entry vectors gives the same results.
+- 841 results against independent references (mpmath, IAPWS-IF97 and IAPWS-95, CoolProp, scipy, numpy and formulas from their sources), in tools/accuracy. 137 engine tests and 131 UI tests.
+
 ## 0.2.20 — 2026-12-07
 
 A fix for powers worked out from a table.
