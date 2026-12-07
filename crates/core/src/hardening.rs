@@ -158,6 +158,63 @@ fn evaluation_speed_gate() {
     assert!(t.elapsed().as_secs_f64() < limit, "1,500 lines took {:?}", t.elapsed());
 }
 
+fn lines(ls: &[&str]) -> Sheet {
+    let mut s = Sheet::new("Limits");
+    for (i, l) in ls.iter().enumerate() { s.regions.push(Region { id: i as u32 + 1, kind: Kind::Math, text: (*l).into(), ..Default::default() }); }
+    s
+}
+
+/// A function tree that doubles its work at each level (2³⁰ calls) and a loop over a long vector stop at the line's time;
+/// the lines below still work; past the sheet's time the rest are stopped too. A panic stops only its own line.
+#[test]
+fn slow_lines_stop_and_the_rest_works_out() {
+    use std::time::{Duration, Instant};
+    let f = crate::eval::Fmt { digits: 4, eng: false, us: false, polar: false, exact: false };
+    let mut ls: Vec<String> = vec!["f_1(x) = x + 1".into()];
+    for k in 2..=30 { ls.push(format!("f_{k}(x) = f_{}(x) + f_{}(x)", k - 1, k - 1)); }
+    ls.extend(["y = f_30(1)".into(), "plot f_30(q) for q in 0 .. 1".into(), "z = 2 m".into()]);
+    let s = lines(&ls.iter().map(|x| x.as_str()).collect::<Vec<_>>());
+    let t = Instant::now();
+    let (o, _) = crate::eval::run_limited(&s, &f, Duration::from_millis(300), Duration::from_secs(60));
+    assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+    let n = o.regions.len();
+    for g in &o.regions[n - 3..n - 1] { assert!(g.error.as_ref().unwrap().msg.starts_with("This line took more than 5 seconds"), "{:?}", g.error); }
+    assert_eq!(o.regions[n - 1].result, "2 m");
+    // The sheet's own limit: the slow line uses it up, and the lines after it say so.
+    let (o, _) = crate::eval::run_limited(&s, &f, Duration::from_secs(60), Duration::from_millis(300));
+    assert!(o.regions[n - 3].error.as_ref().unwrap().msg.contains("sheet took more than 20 seconds"));
+    assert!(o.regions[n - 1].error.as_ref().unwrap().msg.starts_with("Not worked out"));
+    // A loop of 100,000 rounds over a vector of 100,000 values.
+    let s = lines(&["x = 1 .. 100000", "s = 0", "w = 3"]);
+    let mut s2 = s.clone();
+    s2.regions[1] = Region { id: 2, kind: Kind::Program, text: "s = 0\nfor i in 1 .. 100000\ns = s + sum(x)\nend".into(), ..Default::default() };
+    let (o, _) = crate::eval::run_limited(&s2, &f, Duration::from_millis(300), Duration::from_secs(60));
+    assert!(o.regions[1].error.as_ref().unwrap().msg.starts_with("This line took"), "{:?}", o.regions[1].error);
+    assert_eq!(o.regions[2].result, "3");
+    // A bug that panics shows on its own line.
+    let o = crate::eval::run(&lines(&["a = 1", "b = test_panic(a)", "c = a + 1"]));
+    assert!(o.regions[1].error.as_ref().unwrap().msg.contains("internal error"));
+    assert_eq!((o.regions[0].result.as_str(), o.regions[2].result.as_str()), ("1", "2"));
+    // Functions nested more than 40 deep say so once, without a name for each level.
+    let mut ls: Vec<String> = vec!["g_1(x) = x + 1".into()];
+    for k in 2..=44 { ls.push(format!("g_{k}(x) = g_{}(x) + 1", k - 1)); }
+    ls.push("y = g_44(1)".into());
+    let o = crate::eval::run(&lines(&ls.iter().map(|x| x.as_str()).collect::<Vec<_>>()));
+    let m = &o.regions.last().unwrap().error.as_ref().unwrap().msg;
+    assert!(m.contains("more than 40 deep") && m.matches("g_").count() == 1, "{m}");
+}
+
+/// The calls of the sheet's own functions on one line are limited too (release builds: in debug the time limit comes first).
+#[test]
+#[cfg_attr(debug_assertions, ignore)]
+fn function_calls_on_a_line_are_limited() {
+    let mut ls: Vec<String> = vec!["f_1(x) = x + 1".into()];
+    for k in 2..=24 { ls.push(format!("f_{k}(x) = f_{}(x) + f_{}(x)", k - 1, k - 1)); }
+    ls.push("y = f_24(1)".into());
+    let o = crate::eval::run_limited(&lines(&ls.iter().map(|x| x.as_str()).collect::<Vec<_>>()), &crate::eval::Fmt { digits: 4, eng: false, us: false, polar: false, exact: false }, std::time::Duration::from_secs(60), std::time::Duration::from_secs(60)).0;
+    assert!(o.regions.last().unwrap().error.as_ref().unwrap().msg.starts_with("The functions on this line were called more than 5,000,000 times"));
+}
+
 /// A random expression from the grammar: numbers with units, names, operators, functions, brackets.
 fn random_expr(r: &mut Rng, depth: u32) -> String {
     const UNITS: [&str; 15] = ["zu", "m", "mm", "kg", "s", "N", "kN*m", "m^3/h", "MPa", "°C", "°F", "K", "rpm", "W/(m^2*K)", "%"];

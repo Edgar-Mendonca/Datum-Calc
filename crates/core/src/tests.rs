@@ -302,7 +302,7 @@ fn user_functions_and_vectors() {
     assert_eq!(val(&["A(d) = pi*d^2/4", "y = A(2 m)"]), std::f64::consts::PI);
     assert_eq!(val(&["h(a, b) = sqrt(a^2 + b^2)", "y = h(3 m, 4 m)"]), 5.0);
     assert!(error(&["f(x) = x", "y = f(1, 2)"]).contains("takes 1"));
-    assert!(error(&["f(x) = f(x)", "y = f(1)"]).contains("too deeply"));
+    assert!(error(&["f(x) = f(x)", "y = f(1)"]).contains("more than 40 deep"));
     let o = run(&["x = 0, 0.5 .. 2", "s = sum(x)", "m = mean(x)", "n = len(x)", "y = x^2", "mx = max(y)"]);
     assert_eq!(o.regions[0].result, "[0, 0.5, 1, 1.5, 2]");
     assert_eq!(o.regions[1].result, "5");
@@ -476,6 +476,11 @@ fn tables_define_columns_and_work_out_formulas() {
     assert!(op.regions[3].warn.is_empty() && op.regions[3].table.as_ref().unwrap().rows == 3, "{}", op.regions[3].warn);
     assert_eq!(e.vars["z"].v, [0.0, 5.0, 5.0]);
     assert!(op.regions[5].error.as_ref().unwrap().msg.starts_with("if over 3 values needs choices"));
+    // A table of formulas from a long range is refused, not drawn with 100,000 rows.
+    let mut big = sheet(&["x = 1 .. 100000"]);
+    big.regions.push(Region { id: 2, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "q", "formula": "2*x" }], "rows": [] }), ..Default::default() });
+    let ob = eval::run(&big);
+    assert!(ob.regions[1].error.as_ref().unwrap().msg.contains("at most 2,000 rows") && ob.regions[1].table.as_ref().unwrap().rows <= 2000, "{:?}", ob.regions[1].error);
     // A cell with the wrong kind of unit is an error on that column, not a crash.
     s.regions[1].data["rows"][1][1] = serde_json::json!("55 s");
     let o = eval::run(&s);

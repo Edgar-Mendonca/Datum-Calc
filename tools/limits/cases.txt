@@ -1,0 +1,258 @@
+### range1e9
+x = 1 .. 1e9
+y = sum(x)
+### range1e7
+x = 1 .. 1e7
+y = sum(x^2)
+### rangestep
+x = 0, 1e-12 .. 1
+y = len(x)
+### identity
+M = identity(100000)
+### identity3k
+M = identity(3000)
+y = det(M)
+### inv600
+x = 1 .. 600
+M = identity(600) + 0.001
+y = det(inv(M))
+### fnest
+f_1(x) = x + x
+f_2(x) = f_1(f_1(x))
+f_3(x) = f_2(f_2(x))
+f_4(x) = f_3(f_3(x))
+f_5(x) = f_4(f_4(x))
+f_6(x) = f_5(f_5(x))
+f_7(x) = f_6(f_6(x))
+f_8(x) = f_7(f_7(x))
+f_9(x) = f_8(f_8(x))
+f_10(x) = f_9(f_9(x))
+f_11(x) = f_10(f_10(x))
+f_12(x) = f_11(f_11(x))
+f_13(x) = f_12(f_12(x))
+f_14(x) = f_13(f_13(x))
+f_15(x) = f_14(f_14(x))
+f_16(x) = f_15(f_15(x))
+f_17(x) = f_16(f_16(x))
+f_18(x) = f_17(f_17(x))
+f_19(x) = f_18(f_18(x))
+f_20(x) = f_19(f_19(x))
+f_21(x) = f_20(f_20(x))
+f_22(x) = f_21(f_21(x))
+f_23(x) = f_22(f_22(x))
+f_24(x) = f_23(f_23(x))
+f_25(x) = f_24(f_24(x))
+f_26(x) = f_25(f_25(x))
+f_27(x) = f_26(f_26(x))
+f_28(x) = f_27(f_27(x))
+f_29(x) = f_28(f_28(x))
+f_30(x) = f_29(f_29(x))
+y = f_30(1)
+### expand200
+y = expand((x + 1)^200)
+### expand3
+y = expand((x + y_1 + z)^60)
+### factor
+y = factor(x^60 - 1)
+### simplify
+y = simplify((x^30 - 1)/(x - 1) + (x^29 - 1)/(x + 1))
+### powbig
+y = 2^1e6
+### unitpow
+y = (1 m)^1e9
+### unitpow2
+y = (2 m)^127
+### intplot
+plot integral(exp(-t^2*s), t, 0, 10) for s in 0.1 .. 10
+### intint
+y = integral(integral(sin(x*t), t, 0, 1000), x, 0, 1000)
+### roots
+y = roots([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40])
+### odestiff
+ode y' = -1e8*(y - cos(t)) for t in 0 s .. 100 s from y = 0
+### odelong
+ode x'' = -x for t in 0 .. 1e7 from x = 1, x' = 0
+### solveint
+solve integral(exp(-u*t), t, 0, 50) = 2 for u in 0.01 .. 10
+### minint
+minimize integral((t - a)^2, t, 0, 1) for a in -5 .. 5
+### fitbig
+x_d = 1 .. 100000
+y_d = 2*x_d + 1
+fit f(x) = a + b*x to x_d, y_d
+### interpbig
+x_d = 1 .. 1000000
+y = interp(500000.5, x_d, x_d^2)
+### fftbig
+x = 1 .. 2000000
+y = sum(spectrum(sin(x), 1 kHz))
+### progwhile
+@prog k = 0\nwhile k < 1\nk = k\nend
+### progrec
+@prog g(n) =\nreturn g(n + 1)
+### progheavy
+@prog h(n) =\ns = 0\nfor i in 1 .. 50000\ns = s + i\nend\nreturn s
+plot h(q) for q in 0 .. 1
+### nestedfor
+@prog s = 0\nfor i in 1 .. 1000\nfor j in 1 .. 1000\ns = s + 1\nend\nend
+### mat_lsolve
+A = identity(1500) + 0.1
+b = 1 .. 1500
+x = lsolve(A, b)
+### matmul
+A = identity(1500) + 0.1
+B = A*A
+### gamma
+y = 1e308*10
+### tiny
+y = 1e-320 m
+### hugestr
+y = 1e300 m^-3 * 1e300 m^3
+### tree
+f_1(x) = x + 1
+f_2(x) = f_1(x) + f_1(x)
+f_3(x) = f_2(x) + f_2(x)
+f_4(x) = f_3(x) + f_3(x)
+f_5(x) = f_4(x) + f_4(x)
+f_6(x) = f_5(x) + f_5(x)
+f_7(x) = f_6(x) + f_6(x)
+f_8(x) = f_7(x) + f_7(x)
+f_9(x) = f_8(x) + f_8(x)
+f_10(x) = f_9(x) + f_9(x)
+f_11(x) = f_10(x) + f_10(x)
+f_12(x) = f_11(x) + f_11(x)
+f_13(x) = f_12(x) + f_12(x)
+f_14(x) = f_13(x) + f_13(x)
+f_15(x) = f_14(x) + f_14(x)
+f_16(x) = f_15(x) + f_15(x)
+f_17(x) = f_16(x) + f_16(x)
+f_18(x) = f_17(x) + f_17(x)
+f_19(x) = f_18(x) + f_18(x)
+f_20(x) = f_19(x) + f_19(x)
+f_21(x) = f_20(x) + f_20(x)
+f_22(x) = f_21(x) + f_21(x)
+f_23(x) = f_22(x) + f_22(x)
+f_24(x) = f_23(x) + f_23(x)
+f_25(x) = f_24(x) + f_24(x)
+f_26(x) = f_25(x) + f_25(x)
+f_27(x) = f_26(x) + f_26(x)
+f_28(x) = f_27(x) + f_27(x)
+f_29(x) = f_28(x) + f_28(x)
+f_30(x) = f_29(x) + f_29(x)
+y = f_30(1)
+### chain
+g_1(x) = x + 1
+g_2(x) = g_1(x) + 1
+g_3(x) = g_2(x) + 1
+g_4(x) = g_3(x) + 1
+g_5(x) = g_4(x) + 1
+g_6(x) = g_5(x) + 1
+g_7(x) = g_6(x) + 1
+g_8(x) = g_7(x) + 1
+g_9(x) = g_8(x) + 1
+g_10(x) = g_9(x) + 1
+g_11(x) = g_10(x) + 1
+g_12(x) = g_11(x) + 1
+g_13(x) = g_12(x) + 1
+g_14(x) = g_13(x) + 1
+g_15(x) = g_14(x) + 1
+g_16(x) = g_15(x) + 1
+g_17(x) = g_16(x) + 1
+g_18(x) = g_17(x) + 1
+g_19(x) = g_18(x) + 1
+g_20(x) = g_19(x) + 1
+g_21(x) = g_20(x) + 1
+g_22(x) = g_21(x) + 1
+g_23(x) = g_22(x) + 1
+g_24(x) = g_23(x) + 1
+g_25(x) = g_24(x) + 1
+g_26(x) = g_25(x) + 1
+g_27(x) = g_26(x) + 1
+g_28(x) = g_27(x) + 1
+g_29(x) = g_28(x) + 1
+g_30(x) = g_29(x) + 1
+g_31(x) = g_30(x) + 1
+g_32(x) = g_31(x) + 1
+g_33(x) = g_32(x) + 1
+g_34(x) = g_33(x) + 1
+g_35(x) = g_34(x) + 1
+g_36(x) = g_35(x) + 1
+g_37(x) = g_36(x) + 1
+g_38(x) = g_37(x) + 1
+g_39(x) = g_38(x) + 1
+g_40(x) = g_39(x) + 1
+g_41(x) = g_40(x) + 1
+g_42(x) = g_41(x) + 1
+g_43(x) = g_42(x) + 1
+g_44(x) = g_43(x) + 1
+y = g_44(1)
+### loopvec
+x = 1 .. 100000
+@prog s = 0\nfor i in 1 .. 100000\ns = s + sum(x)\nend
+### interpvec
+x = 1 .. 100000
+y = sum(interp(x + 0.5, x, x^2))
+### conv
+x = 1 .. 100000
+y = sum(conv(x, x))
+### fft
+x = 1 .. 100000
+y = sum(abs(fft(x)))
+### fftprime
+x = 1 .. 99991
+y = sum(abs(fft(x)))
+### movmean
+x = 1 .. 100000
+y = sum(movmean(x, 50000))
+### filt
+x = 1 .. 100000
+y = sum(lowpass(x, 1 Hz, 10 Hz))
+### plotint2
+plot integral(integral(exp(-t*u*s), t, 0, 10), u, 0, 10) for s in 0.1 .. 10
+### solveint2
+solve integral(integral(exp(-t*u*s), t, 0, 10), u, 0, 10) = 5 for s in 0.01 .. 10
+### odeint
+ode y' = integral(exp(-u*t), u, 0, 1)/1 s for t in 0 .. 1000 from y = 0
+### minint3
+minimize integral((t - a)^2 + (t - b)^2 + (t-c)^2, t, 0, 1) for a = 1, b = 2, c = 3
+### polyroots
+y = polyroots([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50])
+### expand4
+y = expand((x + y_1 + z + w)^40)
+### expand5
+y = expand((x + y_1 + z + w + v + u)^30)
+### simp
+y = simplify((x^50 + 1)/(x^49 - 1) - (x^48 + 3)/(x^47 + 2))
+### derivhigh
+f(x) = exp(sin(x))
+y = derivative(derivative(derivative(derivative(f(x), x, 1), x, 1), x, 1), x, 1)
+### fitnl
+x_d = 1 .. 100000
+y_d = 3*exp(-x_d/20000)
+fit f(t) = A*exp(-t/tau) to x_d, y_d for A = 1, tau = 1000
+### detvec
+M = identity(100) + 0.5
+plot det(M*q) for q in 1 .. 2
+### plotvec
+x = 1 .. 100000
+plot sum(sin(x*q)) for q in 0 .. 1
+### progvec
+x = 1 .. 100000
+@prog v = x\nfor i in 1 .. 1000\nv = v*1.0001\nend
+### stringy
+y = 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m + 1 m
+### ifvec
+x = 1 .. 100000
+y = sum(if(x > 50000, x, 0))
+### mattower
+M = [[1, 2], [3, 4]]
+y = M^100000
+### hugeidx
+x = 1 .. 10
+y = x[1e18]
+### negidx
+x = 1 .. 10
+y = x[-1]
+### nanidx
+x = 1 .. 10
+y = x[0/0]

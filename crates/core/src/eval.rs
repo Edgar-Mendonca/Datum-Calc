@@ -118,6 +118,22 @@ pub const FUNCTIONS: [(&str, &str); 48] = [
     ("cross(a, b)", "cross product of two 3-vectors"), ("norm(v)", "length of a vector (Frobenius norm of a matrix)"), ("rows(M)", "number of rows"), ("cols(M)", "number of columns"),
 ];
 
+/// How long one line, and the whole sheet, may take before they are stopped (the window waits for the sheet). Debug builds
+/// (the tests) run about ten times slower.
+pub const LINE_TIME: std::time::Duration = std::time::Duration::from_secs(if cfg!(debug_assertions) { 50 } else { 5 });
+pub const SHEET_TIME: std::time::Duration = std::time::Duration::from_secs(if cfg!(debug_assertions) { 200 } else { 20 });
+const LINE_TIME_MSG: &str = "This line took more than 5 seconds to work out and was stopped: lighten it (fewer points, a shorter range, simpler functions inside).";
+const SHEET_TIME_MSG: &str = "Not worked out: the sheet took more than 20 seconds in all, so the lines from here on were stopped. Lighten the slow lines above.";
+
+const PANIC_MSG: &str = "Calc could not work this line out (an internal error, which is a bug): please report it with the line. The rest of the sheet is worked out.";
+
+/// Messages about a limit of the whole line or of nesting, which no function name should prefix.
+fn plain_limit(m: &str) -> bool { m == CALLS_MSG || m == crate::prog::LINE_MSG || m == LINE_TIME_MSG || m == SHEET_TIME_MSG || m.contains("call each other more than 40 deep") }
+
+/// How many calls of the sheet's own functions one line may make (about five seconds of work).
+pub const MAX_CALLS: u64 = 5_000_000;
+const CALLS_MSG: &str = "The functions on this line were called more than 5,000,000 times in all: a function that calls another more than once, many levels deep, multiplies the work at each level.";
+
 pub struct Env {
     pub vars: HashMap<String, Val>,
     pub funcs: HashMap<String, (Vec<String>, Node)>,
@@ -133,6 +149,13 @@ pub struct Env {
     pub progs: HashMap<String, std::sync::Arc<crate::prog::Prog>>,
     /// Times round the loops of programs on the current line (a plot calls a function once per point).
     steps: u64,
+    /// When this line and the whole sheet must stop (`late`: 1 for the line, 2 for the sheet), checked every 1024 evaluations.
+    line_end: Option<std::time::Instant>,
+    sheet_end: Option<std::time::Instant>,
+    evals: u32,
+    late: u8,
+    /// Calls of the sheet's own functions on this line: a function that calls another twice, many levels deep, doubles the work at each level.
+    calls: u64,
     /// Names a program sets only on some paths, not set on this run.
     unset: std::collections::HashSet<String>,
     /// The sheet's own units by symbol, so one used above its line is said to be further down.
@@ -144,10 +167,16 @@ pub struct Env {
 
 impl Env {
     /// One more round of a program's loop on this line; the count so far.
+    /// Whether the line's or the sheet's time is up (and which, in `late`).
+    fn past(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        if self.sheet_end.is_some_and(|t| now > t) { self.late = 2; } else if self.line_end.is_some_and(|t| now > t) { self.late = 1; }
+        self.late != 0
+    }
     pub(crate) fn tick(&mut self) -> u64 { self.steps += 1; self.steps }
     pub(crate) fn steps(&self) -> u64 { self.steps }
 
-    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, unset: Default::default(), later: HashMap::new(), depth: 0 } }
+    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), depth: 0 } }
 
     /// What a name is for exact maths: a plain number (as a fraction), a kept expression, or a symbol.
     fn look(&self, v: &str) -> crate::sym::Look {
@@ -191,6 +220,8 @@ impl Env {
     }
 
     pub fn eval(&mut self, n: &Node) -> R<Val> {
+        self.evals = self.evals.wrapping_add(1);
+        if self.late != 0 || (self.evals & 1023 == 0 && self.past()) { return fail(if self.late == 2 { SHEET_TIME_MSG } else { LINE_TIME_MSG }, n.at); }
         match &n.e {
             E::Num(x, u) => Ok(match u {
                 None => Val::plain(*x),
@@ -273,10 +304,12 @@ impl Env {
             return Ok(Val { v, dim: if rate { units::div(&s.dims[i], &s.tdim) } else { s.dims[i] }, abs: s.abs[i] && !rate, vec: a.vec, ..Default::default() });
         }
         if let Some(p) = self.progs.get(&k).cloned() {
+            self.calls += 1;
+            if self.calls > MAX_CALLS { return fail(CALLS_MSG, at); }
             if self.steps > crate::prog::MAX_LINE { return fail(crate::prog::LINE_MSG, at); }
             let params = &p.head.as_ref().expect("a function program").1;
             if params.len() != args.len() { return fail(format!("{f} takes {} value{}.", params.len(), if params.len() == 1 { "" } else { "s" }), at); }
-            if self.depth > 40 { return fail(format!("{f} calls itself too deeply."), at); }
+            if self.depth > 40 { return fail(format!("{f}: functions call each other more than 40 deep here (one may call itself without end)."), at); }
             let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
             // Its parameters and the names it sets are its own: put back afterwards.
             let mut keys: Vec<String> = params.iter().chain(&p.sets).map(|n| canon(n)).collect();
@@ -293,12 +326,14 @@ impl Env {
             return match r {
                 Ok(crate::prog::Flow::Return(v)) => Ok(v),
                 Ok(_) => fail(format!("{f} ended without return: give it a return line."), at),
-                Err(e) => fail(if e.msg.starts_with("In ") { e.msg } else { format!("In {f}: {}", e.msg) }, at),
+                Err(e) => fail(if e.msg.starts_with("In ") || plain_limit(&e.msg) { e.msg } else { format!("In {f}: {}", e.msg) }, at),
             };
         }
         if let Some((params, body)) = self.funcs.get(&k).cloned() {
+            self.calls += 1;
+            if self.calls > MAX_CALLS { return fail(CALLS_MSG, at); }
             if params.len() != args.len() { return fail(format!("{f} takes {} value{}.", params.len(), if params.len() == 1 { "" } else { "s" }), at); }
-            if self.depth > 40 { return fail(format!("{f} calls itself too deeply."), at); }
+            if self.depth > 40 { return fail(format!("{f}: functions call each other more than 40 deep here (one may call itself without end)."), at); }
             let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
             let bound = self.fitted.get(&k).cloned().unwrap_or_default();
             let saved: Vec<(String, Option<Val>)> = params.iter().map(|p| canon(p)).chain(bound.iter().map(|b| b.0.clone())).map(|p| (p.clone(), self.vars.get(&p).cloned())).collect();
@@ -308,8 +343,11 @@ impl Env {
             let r = self.eval(&body);
             self.depth -= 1;
             for (p, v) in saved.into_iter().rev() { match v { Some(v) => { self.vars.insert(p, v); } None => { self.vars.remove(&p); } } }
-            return r.map_err(|e| if e.at.0 < body.at.0 || e.at.1 > body.at.1 { e } else { Error { msg: format!("In {f}: {}", e.msg), at } });
+            // The innermost function names itself once ("In f: …"); the limits of the whole line need no name.
+            return r.map_err(|e| if e.at.0 < body.at.0 || e.at.1 > body.at.1 || e.msg.starts_with("In ") || plain_limit(&e.msg) { Error { msg: e.msg, at } } else { Error { msg: format!("In {f}: {}", e.msg), at } });
         }
+        #[cfg(test)]
+        if f == "test_panic" { panic!("a bug, for the tests"); }
         // Calculus (0.2.18): integral and derivative bind their variable while the expression is worked out.
         if crate::calculus::is_fn(f) { return crate::calculus::call(self, f, args, at); }
         // Dynamic systems (0.2.11) take a transfer function by its name: poles(G), step(G, t).
@@ -1097,15 +1135,19 @@ pub fn run_with(s: &Sheet, f: &Fmt) -> SheetOut { run_env(s, f).0 }
 
 /// The sheet worked out, with the final symbol table (the packs' tests read values from it). It runs on
 /// its own thread with a large stack: the window's thread has 1 MB on Windows, and user functions nest.
-pub fn run_env(s: &Sheet, f: &Fmt) -> (SheetOut, Env) {
+pub fn run_env(s: &Sheet, f: &Fmt) -> (SheetOut, Env) { run_limited(s, f, LINE_TIME, SHEET_TIME) }
+
+/// The sheet worked out with time limits for each line and for the whole sheet.
+pub fn run_limited(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Duration) -> (SheetOut, Env) {
     let (s2, f2) = (s.clone(), Fmt { digits: f.digits, eng: f.eng, us: f.us, polar: f.polar, exact: f.exact });
-    std::thread::Builder::new().stack_size(64 << 20).spawn(move || run_here(&s2, &f2)).ok()
+    std::thread::Builder::new().stack_size(64 << 20).spawn(move || run_here(&s2, &f2, line, sheet)).ok()
         .and_then(|h| h.join().ok())
         .unwrap_or_else(|| (SheetOut { errors: 1, ..Default::default() }, Env::new()))
 }
 
-fn run_here(s: &Sheet, f: &Fmt) -> (SheetOut, Env) {
+fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Duration) -> (SheetOut, Env) {
     let mut env = Env::new();
+    env.sheet_end = Some(std::time::Instant::now() + sheet);
     units::custom_clear();
     LATER_UNITS.with(|l| l.borrow_mut().clear());
     // Names defined anywhere, so a name used too early gets a helpful message.
@@ -1123,8 +1165,20 @@ fn run_here(s: &Sheet, f: &Fmt) -> (SheetOut, Env) {
     let mut out = SheetOut::default();
     let mut known: Vec<String> = vec![];
     for r in &s.regions {
-        let mut o = region(&mut env, r, f, &mut known, s.subst);
+        env.line_end = Some(std::time::Instant::now() + line);
+        if env.late == 1 { env.late = 0; }
+        let mut o = if env.late == 2 && !matches!(r.kind, Kind::Text | Kind::Image) { RegionOut { id: r.id, error: Some(ErrOut { msg: SHEET_TIME_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
+            // A panic (a bug in Calc) stops only its own line: the rest of the sheet still works out.
+            let k0 = known.len();
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| region(&mut env, r, f, &mut known, s.subst))) {
+                Ok(o) => o,
+                Err(_) => { env.depth = 0; known.truncate(k0); RegionOut { id: r.id, error: Some(ErrOut { msg: PANIC_MSG.into(), from: 0, to: 0 }), ..Default::default() } }
+            }
+        };
+        // Time up: say so, whatever the line made of its stopped work (a solve with no root, a plot with gaps).
+        if env.late != 0 && !matches!(r.kind, Kind::Text | Kind::Image) { o.error = Some(ErrOut { msg: if env.late == 2 { SHEET_TIME_MSG } else { LINE_TIME_MSG }.into(), from: 0, to: r.text.chars().count() }); }
         if o.error.is_none() && env.steps() > crate::prog::MAX_LINE { o.error = Some(ErrOut { msg: crate::prog::LINE_MSG.into(), from: 0, to: r.text.chars().count() }); }
+        if o.error.is_none() && env.calls > MAX_CALLS { o.error = Some(ErrOut { msg: CALLS_MSG.into(), from: 0, to: r.text.chars().count() }); }
         if let Some(c) = &o.check { out.checks += 1; if !c.pass { out.failed += 1; } }
         if o.error.is_some() {
             out.errors += 1;
@@ -1383,6 +1437,7 @@ fn substituted(env: &Env, e: &Node, f: &Fmt) -> String {
 fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bool) -> RegionOut {
     let mut o = RegionOut { id: r.id, ..Default::default() };
     env.steps = 0;
+    env.calls = 0;
     if r.kind == Kind::Table { table(env, r, f, known, &mut o); return o; }
     if r.kind == Kind::Material { material(env, r, f, known, &mut o); return o; }
     if r.kind == Kind::Program { program(env, r, f, known, &mut o); return o; }
@@ -2355,7 +2410,9 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
             let im = if ims.iter().any(|y| *y != 0.0) { ims } else { vec![] };
             res.map(|_| Val { v: vals, im, dim: dim.or(unit.as_ref().map(|u| u.dim)).unwrap_or(units::NONE), abs, vec: true, ..Default::default() })
         };
-        if all_formulas && j == 0 { if let Ok(v) = &val { if v.vec && !v.mat() { n = v.v.len(); t.rows = n; co.cells = vec![String::new(); n]; } } }
+        if all_formulas && j == 0 { if let Ok(v) = &val { if v.vec && !v.mat() { n = v.v.len().min(2000); t.rows = n; co.cells = vec![String::new(); n]; } } }
+        // A table shows at most 2,000 rows, typed or worked out (a range of 100,000 values would freeze the window).
+        let val = val.and_then(|v| if all_formulas && v.v.len() > 2000 { Err(format!("A table shows at most 2,000 rows; this column has {}. Work it out on a line of its own instead.", v.v.len())) } else { Ok(v) });
         match val {
             Ok(v) => {
                 if v.v.len() != n && n > 0 { co.error = format!("{} values for {} rows.", v.v.len(), n); }

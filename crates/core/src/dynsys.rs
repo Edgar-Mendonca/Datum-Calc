@@ -507,7 +507,7 @@ pub fn call(env: &mut Env, f: &str, args: &[Node], at: Span) -> R<Val> {
     };
     want(if f == "step" { &[2, 3] } else if f == "impulse" { &[2] } else { &[1] })?;
     // A transfer function may use these functions itself (H(s) = 1/(s + dcgain(G))), but not on itself without end.
-    if env.depth > 40 { return fail(format!("{f} calls itself too deeply."), at); }
+    if env.depth > 40 { return fail(format!("{f}: functions call each other more than 40 deep here (one may call itself without end)."), at); }
     env.depth += 1;
     let g = tf(env, f, &args[0]);
     env.depth -= 1;
