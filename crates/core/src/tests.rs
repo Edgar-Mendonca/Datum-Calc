@@ -1733,6 +1733,12 @@ fn water_and_gas_properties_on_a_sheet() {
     assert_eq!(result(&["gas_gamma(air, 300 K)"]), "1.4");
     assert_eq!(result(&["gas_Pr(air, 300 K)"]), "0.7063");
     assert_eq!(result(&["gas_M(CH4)"]), "0.01604 kg/mol");
+    // Dilute-gas viscosity and conductivity within 0.3 % of the reference correlations over each range (0.2.21: the
+    // nitrogen and methane fits had drifted 9 % and 2.4 % at the ends).
+    for (e, want) in [("gas_k(N2, 1000 K)", 0.0693939), ("gas_k(N2, 1500 K)", 0.0969713), ("gas_mu(N2, 200 K)", 1.28226e-05), ("gas_mu(N2, 625 K)", 3.02482e-05),
+                      ("gas_mu(CH4, 200 K)", 7.66547e-06), ("gas_mu(CH4, 400 K)", 1.41613e-05)] {
+        assert!(close(val(&[&format!("y = {e}")]), want, 3e-3), "{e}: {}", val(&[&format!("y = {e}")]));
+    }
     assert!(run(&["gas_cp(CO2, 500 K)"]).regions[0].latex.contains("c_{p,\\mathrm{CO_2}}"));
     for (lines, msg) in [
         (&["water_h(180 °C, 10)"][..], "A value without a unit is read as a vapour fraction x"),
