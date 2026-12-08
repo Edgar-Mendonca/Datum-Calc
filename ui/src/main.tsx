@@ -10,7 +10,7 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./styles.css";
 import { invoke, listen, Out, Options } from "./api";
-import { out, setOut, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, varsPanel } from "./store";
+import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, varsPanel } from "./store";
 import { C } from "./cmds";
 import { TitleBar, Ribbon, palette } from "./ribbon";
 import { Backstage, update, checkUpdate } from "./backstage";
@@ -25,7 +25,7 @@ const SIDE: [string, string, string, () => void][] = [
 
 const Status = () => (
   <footer class="status">
-    <span>Ready</span>
+    <span>{busy() ? "Working out…" : "Ready"}</span>
     <span class="muted">{out() ? `${out()!.sheet.regions.length} regions · ${out()!.sheet.units} units · ${out()!.sheet.page.paper}` : ""}</span>
     <Show when={out()?.calc.checks}><span classList={{ late: !!out()?.calc.failed }}>{out()!.calc.checks - out()!.calc.failed}/{out()!.calc.checks} checks pass</span></Show>
     <Show when={out()?.calc.errors}><span class="late">{out()!.calc.errors} with errors</span></Show>

@@ -57,7 +57,8 @@ export const Badge = (p: { pass: boolean }) => <span class="badge" classList={{ 
 
 /** A math, check, solve or plot region as maths with its result. `paper` drops the screen-only parts. */
 export const MathView = (p: { r: Region; paper?: boolean }) => {
-  const o = () => outs().get(p.r.id);
+  // A memo: an unchanged result (the same object, see setOut) redraws nothing.
+  const o = createMemo(() => outs().get(p.r.id));
   return (
     <Show when={o()} fallback={<div class="rtxt">{p.r.text}</div>}>{o => <>
       <Show when={p.r.text.trim() && p.r.kind === "table"}><div class="tcap">{p.r.text}</div></Show>

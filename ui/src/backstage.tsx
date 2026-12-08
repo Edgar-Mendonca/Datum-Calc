@@ -3,7 +3,7 @@ import { For, Show, createSignal, createResource, onMount, JSX } from "solid-js"
 import { PrintPage, PAPERS } from "./print";
 import { RoadmapPage } from "./roadmap";
 import { Options, Out, PackCard } from "./api";
-import { backstage, setBackstage, call, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme } from "./store";
+import { backstage, setBackstage, call, serial, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme } from "./store";
 import { C, keep } from "./cmds";
 import * as D from "./dialogs";
 import { exportHtml, exportDocx } from "./export";
@@ -123,7 +123,7 @@ const Sec = (p: { t: string; about: string; children: JSX.Element }) => <section
 
 const OptionsPage = () => {
   const [o, setO] = createSignal<Options>({ ...opts() });
-  const save = async () => { const r = await call<Out>("set_options", { opts: o() }); if (r) { setOpts(o()); setOut(r); toast("Options saved.", true); } };
+  const save = async () => { const r = await serial(() => call<Out>("set_options", { opts: o() })); if (r) { setOpts(o()); setOut(r); toast("Options saved.", true); } };
   const put = <K extends keyof Options>(k: K, v: Options[K]) => setO({ ...o(), [k]: v });
   return (
     <div class="options"><h1>Options</h1>

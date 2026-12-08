@@ -4,7 +4,25 @@ import { invoke, Out, Options, Region } from "./api";
 
 export const [out, setOutRaw] = createSignal<Out | null>(null);
 export const [tick, setTick] = createSignal(0);
-export const setOut = (o: Out | null | undefined) => { if (o) batch(() => { setOutRaw(o); setTick(t => t + 1); }); };
+/** Regions (and their results) that did not change keep the objects they had, so the window redraws only what changed:
+ *  after an edit the engine sends the whole sheet again, and a 1,000-region sheet took most of a second to rebuild. */
+const text = new WeakMap<object, string>();
+const json = (x: object) => { let t = text.get(x); if (t === undefined) { t = JSON.stringify(x); text.set(x, t); } return t; };
+const keep = <T extends object>(prev: T[] | undefined, next: T[], key: (x: T) => string | number): T[] => {
+  if (!prev) return next;
+  const old = new Map(prev.map(x => [key(x), x]));
+  return next.map(x => { const y = old.get(key(x)); return y && json(y) === json(x) ? y : x; });
+};
+export const setOut = (o: Out | null | undefined) => {
+  if (!o) return;
+  const p = out();
+  if (p) {
+    o.sheet.regions = keep(p.sheet.regions, o.sheet.regions, r => r.id);
+    o.calc.regions = keep(p.calc.regions, o.calc.regions, r => r.id);
+    o.calc.vars = keep(p.calc.vars, o.calc.vars, v => v.name);
+  }
+  batch(() => { setOutRaw(o); setTick(t => t + 1); });
+};
 export const S = () => out()!.sheet;
 
 /** While true, folded sections are shown (exports draw the plots in them). */
@@ -55,14 +73,26 @@ export const [zoom, setZoom] = createSignal(100);
 export const [varsPanel, setVarsPanel] = createSignal(true);
 
 // ---------- editing ----------
+/** Edits, undo and redo are worked out off the window's thread: they go one at a time, in the order made. While one
+ *  takes longer than a moment, the status bar says Working out…. */
+let chain: Promise<unknown> = Promise.resolve();
+let pending = 0;
+export const [busy, setBusy] = createSignal(false);
+export const serial = <T>(f: () => Promise<T>): Promise<T> => {
+  pending++;
+  const slow = window.setTimeout(() => setBusy(true), 300);
+  const r = chain.then(f, f);
+  chain = r.catch(() => {}).finally(() => { clearTimeout(slow); if (--pending === 0) setBusy(false); });
+  return r;
+};
 export const act = async (op: object, quiet = false): Promise<boolean> => {
-  try { setOut(await invoke<Out>("apply", { op })); return true; }
+  try { setOut(await serial(() => invoke<Out>("apply", { op }))); return true; }
   catch (e) { if (!quiet) toast(String(e)); return false; }
 };
 export const call = async <T = any>(cmd: string, args?: object): Promise<T | undefined> => {
   try { return await invoke<T>(cmd, args); } catch (e) { toast(String(e)); return undefined; }
 };
-export const loadOut = async (cmd: string, args?: object) => { const o = await call<Out | null>(cmd, args); if (o) { setOut(o); setBackstage(null); setSelId(o.sheet.regions[0]?.id ?? 0); setEditId(0); } return o; };
+export const loadOut = async (cmd: string, args?: object) => { const o = await serial(() => call<Out | null>(cmd, args)); if (o) { setOut(o); setBackstage(null); setSelId(o.sheet.regions[0]?.id ?? 0); setEditId(0); } return o; };
 
 // ---------- messages, menus, dialogs ----------
 export const [msg, setMsg] = createSignal<{ text: string; ok: boolean } | null>(null);

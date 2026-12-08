@@ -52,6 +52,7 @@ crates/core/src/packs.rs       the twenty-five calc packs (include_str! of crate
 crates/core/packs/getting-started.dcalc  the Getting Started sheet (packs::GETTING_STARTED, opened from File › Home and Help)
 crates/core/examples/dump.rs   also `-- <pack id> [us] [numbers]` dumps a pack as the window's state (used to render every pack in the built window for a check by eye)
 crates/core/examples/packs.rs  prints every pack worked out in SI and US units, for checking by eye
+crates/core/examples/bench.rs  speed probe: each pack's time; `-- big` dumps every pack in one sheet as the window's state (for timing the window)
 crates/core/packs/*.dcalc      the packs themselves (open and edit them in the app; `ui.pack` holds id, field, description)
 crates/core/src/tests.rs       every unit factor vs NIST, temperatures, dimension errors, display, formatting, parser, functions, vectors, checks, solve (Colebrook), plot, LaTeX, a whole pump sheet; `tests::packs`: every pack against its hand calculation
 crates/core/src/hardening.rs   FAMILY §11: failed edits change nothing, random edits keep invariants and undo restores, damaged files, speed gate
@@ -235,7 +236,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.2.19 | Optimisation: minimize/maximize over a range, or from guesses with constraints; least-mass box-beam pack (38); a target value is found with solve | ✅ |
 | 0.2.20 | Fix: a vector of powers (from a one-row table) works entry by entry | ✅ |
 | 0.2.21 | Hardening: inputs of every kind (one-row columns, blank cells, failed names) and accuracy against references (841 cases); the formula-row hint; % columns; formula-only tables; pack 39, the compressor data sheet with performance maps | ✅ |
-| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line), speed (5), error messages (6) | ⬜ |
+| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line; step 5 done: calculation off the window thread, redraw only what changed, undo memory budget), error messages (6) | ⬜ |
 | 0.2.23 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
 | 0.2.17 | HVAC: psychrometrics (W, RH, dew point, wet bulb, enthalpy, volume, density, T from h; p_ws over water and ice) and rectangular ducts; AHU cooling-coil pack (37). Completes the engineering modules | ✅ |
 | 1.0 | Validation report, user guide, signed installer | ⬜ |
@@ -480,6 +481,13 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - Probe `examples/hang.rs` with `tools/limits/cases.txt` (about 70 cases: huge ranges, matrices, powers and units, nested integrals in plots and solves, stiff and long ODEs, big fits, FFTs, exact maths, loops, recursion, indexing). Most were already stopped by existing limits (ranges 100,000 values, identity 100, unit powers 60, matrix powers 64, loops 100,000 rounds and 1,000,000 per line, nesting 40, conv size, fit points, exact-maths term counts).
 - Found and fixed: functions that each call the one below twice (2³⁰ calls, no loop) never finished; a loop of 100,000 rounds over a 100,000-value vector took 12 s; nested integrals in a plot took 8 s. Now: at most 5,000,000 calls of the sheet's own functions per line (`MAX_CALLS`), and time limits of 5 s per line and 20 s per sheet (`LINE_TIME`, `SHEET_TIME`; ten times longer in debug builds), checked every 1,024 evaluations; a stopped line says so, and past the sheet's limit the remaining lines say they were not worked out. `run_limited` takes other limits (tests). A panic in one line (a bug) now shows on that line, and the rest of the sheet works out (before, the whole sheet came back empty). A table of formula columns shows at most 2,000 rows, like a typed one (a long range would have drawn 100,000 rows). Messages: a 40-deep chain of different functions no longer says one "calls itself", and limit messages are not prefixed with "In f_30: In f_29: …".
 - Decision: the calculation stays on the window's thread for now (Tauri runs sync commands there, in order); the time limits bound any wait. Moving it off the thread needs edits to stay in order, a step 5 question. Four nested derivatives take 4.7 s (step 5).
+
+### 2026-12-08: Session 1, continued (0.2.22 hardening, step 5: speed)
+- Measured with `examples/bench.rs`: the engine is fast (slowest pack 35 ms; all 39 packs in one 1,015-region sheet 80 ms). The wait was the window: every edit rebuilt every region from the new state (about 800 ms on the big sheet).
+- Fixed: `setOut` keeps the region, result and variable objects that did not change (compared as JSON), so Solid redraws only those; the math view memoises its result. An edit on the big sheet now redraws in about 110 ms. A UI test checks that an edit redraws only what changed.
+- The calculation now runs off the window's thread: `apply` and `history` are async commands; the sheet is changed and copied under the lock, and worked out after it is released. Edits, undo, redo, save, options and loading go through one queue in the window (`serial` in store.ts), so they stay in order; the status bar says "Working out…" after 300 ms.
+- Undo keeps whole copies of the sheet: besides the step limit it now keeps at most 256 MB of copies (text and data sizes), never fewer than 10 steps (a sheet with 24 MB of pictures had cost 2.4 GB).
+- Decision: compare by JSON in the window rather than send diffs from the engine: simpler, and it costs a few ms on the big sheet.
 
 ## 5. Known limits and next steps
 

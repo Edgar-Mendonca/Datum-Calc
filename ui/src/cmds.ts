@@ -1,5 +1,5 @@
 // Commands shared by the ribbon, menus, keys and Tell Me.
-import { act, call, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, setVarsPanel, varsPanel, S, shown, section } from "./store";
+import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, setVarsPanel, varsPanel, S, shown, section } from "./store";
 import { Kind, Out } from "./api";
 import * as D from "./dialogs";
 import { outs, ratio } from "./calc";
@@ -91,9 +91,9 @@ export const C = {
     }
   },
   importTable: async () => C.tableFrom(await call<TableIn | null>("import_table")),
-  undo: async () => setOut(await call<Out>("history", { redo: false })),
-  redo: async () => setOut(await call<Out>("history", { redo: true })),
-  save: async (asNew = false) => { const o = await call<Out | null>("save", { asNew }); if (o) { setOut(o); toast("Saved.", true); } },
+  undo: async () => setOut(await serial(() => call<Out>("history", { redo: false }))),
+  redo: async () => setOut(await serial(() => call<Out>("history", { redo: true }))),
+  save: async (asNew = false) => { const o = await serial(() => call<Out | null>("save", { asNew })); if (o) { setOut(o); toast("Saved.", true); } },
   open: (path: string | null = null) => keep(() => loadOut("open", { path })),
   newSheet: () => keep(() => loadOut("new_sheet")),
   pack: (id: string) => keep(() => loadOut("new_from_pack", { id })),

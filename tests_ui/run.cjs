@@ -23,7 +23,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     const opts = { autosave: 0, beta: false, theme: "light", openLast: false, units: "SI", digits: 4, paper: "A4", company: "", by: "", logo: "", number: "auto" };
     const m = { ...f, options: opts, startup_file: null, recovery: null, check_update: null, recent: [], version: "test" };
     window.__calls = [];
-    window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); if (c in m) return m[c]; if (c === "apply" || c === "history" || c === "new_sheet") return f.state; return null; } }, event: { listen: async () => () => {} } };
+    window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); if (c in m) return m[c]; if (c === "apply" || c === "history" || c === "new_sheet") return JSON.parse(JSON.stringify(f.state)); return null; } }, event: { listen: async () => () => {} } };
   }, fix);
   const lastApply = () => p.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop() ?? null));
   await p.goto(url);
@@ -57,7 +57,10 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await r2[2].dblclick(); await p.waitForTimeout(150);
   check("double-click opens the editor", !!(await p.$(".region.editing textarea")));
   check("the editor holds the typed text", (await p.$eval(".region.editing textarea", t => t.value)) === "H = 45 m");
+  await p.$eval(".cpage .region", e => { e.dataset.kept = "1"; });
   await p.keyboard.press("End"); await p.keyboard.type("0"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+  // The engine sends the whole sheet back; regions that did not change keep their drawn elements (0.2.22: speed).
+  check("an edit redraws only what changed", (await p.$eval(".cpage .region", e => e.dataset.kept)) === "1");
   check("Escape saves the edit", (await lastApply()).includes('"Set"') && (await lastApply()).includes("H = 45 m0"), await lastApply());
 
   // 4. Keys: arrows select, Ctrl+M inserts a math region below, Alt+↓ moves, Delete deletes.

@@ -6,6 +6,21 @@ use std::path::{Path, PathBuf};
 /// The .dcalc format written by this version. Older files are migrated in `Sheet::from_json`.
 pub const FORMAT: u32 = 1;
 const UNDO_LIMIT: usize = 200;
+/// The memory undo may hold (each step is a whole copy of the sheet, pictures included): at least 10 steps are kept.
+const UNDO_BYTES: usize = 256 << 20;
+
+/// About how much memory a sheet takes: its texts and the strings in its data (pictures are most of it).
+fn weight(s: &Sheet) -> usize {
+    fn val(v: &serde_json::Value) -> usize {
+        match v {
+            serde_json::Value::String(t) => t.len(),
+            serde_json::Value::Array(a) => a.iter().map(val).sum::<usize>() + 8 * a.len(),
+            serde_json::Value::Object(m) => m.iter().map(|(k, v)| k.len() + val(v)).sum(),
+            _ => 8,
+        }
+    }
+    s.regions.iter().map(|r| 64 + r.text.len() + r.unit.len() + r.style.len() + val(&r.data)).sum()
+}
 const MAX_FILE: u64 = 64_000_000;
 /// Limits a sheet read from a file is held to (beyond them the rest is left out).
 const MAX_REGIONS: usize = 5000;
@@ -292,6 +307,8 @@ impl Doc {
         if q == self.s { return Ok(()); }
         self.undo.push(std::mem::replace(&mut self.s, q));
         if self.undo.len() > UNDO_LIMIT { self.undo.remove(0); }
+        let mut total: usize = self.undo.iter().map(weight).sum();
+        while self.undo.len() > 10 && total > UNDO_BYTES { total -= weight(&self.undo[0]); self.undo.remove(0); }
         self.redo.clear();
         self.dirty = true;
         Ok(())

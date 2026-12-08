@@ -158,6 +158,26 @@ fn evaluation_speed_gate() {
     assert!(t.elapsed().as_secs_f64() < limit, "1,500 lines took {:?}", t.elapsed());
 }
 
+/// Undo keeps whole copies of the sheet: with large pictures it keeps fewer steps (at least 10), not gigabytes.
+#[test]
+fn undo_memory_is_bounded_with_pictures() {
+    let mut s = Sheet::new("Photos");
+    for id in 1..=2 { s.regions.push(Region { id, kind: Kind::Image, data: json!({ "src": format!("data:image/jpeg;base64,{}", "A".repeat(7 << 20)) }), ..Default::default() }); }
+    s.regions.push(Region { id: 3, kind: Kind::Math, text: "x = 1".into(), ..Default::default() });
+    s.next_id = 4;
+    let mut d = Doc::new(s);
+    for k in 0..30 { d.apply(Op::Set { id: 3, field: "text".into(), value: json!(format!("x = {k}")) }).unwrap(); }
+    let mut n = 0;
+    while d.can_undo() { d.undo(); n += 1; }
+    assert_eq!(n, 18, "14 MB of pictures a step: the 256 MB budget keeps 18 steps");
+    // A sheet without pictures keeps its 30 steps.
+    let mut d = Doc::new(lines(&["x = 1"]));
+    for k in 0..30 { d.apply(Op::Set { id: 1, field: "text".into(), value: json!(format!("x = {k}")) }).unwrap(); }
+    let mut n = 0;
+    while d.can_undo() { d.undo(); n += 1; }
+    assert_eq!(n, 30);
+}
+
 fn lines(ls: &[&str]) -> Sheet {
     let mut s = Sheet::new("Limits");
     for (i, l) in ls.iter().enumerate() { s.regions.push(Region { id: i as u32 + 1, kind: Kind::Math, text: (*l).into(), ..Default::default() }); }

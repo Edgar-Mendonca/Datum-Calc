@@ -69,11 +69,16 @@ struct Out {
     rev: u64,
 }
 
-fn out(a: &App) -> Out {
+fn out(a: &App) -> Out { worked_out(unworked(a)) }
+
+/// What the window gets, before the sheet is worked out: taken under the lock, worked out after it is released, so the
+/// lock is never held through a long calculation.
+fn unworked(a: &App) -> (Out, eval::Fmt) {
     let d = &a.doc;
     let f = eval::Fmt { digits: d.s.digits, eng: a.opts.number == "eng", us: d.s.units == "US", polar: d.s.polar, exact: d.s.exact };
-    Out { sheet: d.s.clone(), calc: eval::run_with(&d.s, &f), path: d.path.as_ref().map(|p| p.display().to_string()), dirty: d.dirty, undo: d.can_undo(), redo: d.can_redo(), rev: d.rev() }
+    (Out { sheet: d.s.clone(), calc: Default::default(), path: d.path.as_ref().map(|p| p.display().to_string()), dirty: d.dirty, undo: d.can_undo(), redo: d.can_redo(), rev: d.rev() }, f)
 }
+fn worked_out((mut o, f): (Out, eval::Fmt)) -> Out { o.calc = eval::run_with(&o.sheet, &f); o }
 
 fn today() -> String { chrono::Local::now().format("%d-%b-%Y").to_string() }
 
@@ -110,18 +115,18 @@ fn dir(app: &AppHandle, data: bool) -> Option<PathBuf> {
 #[tauri::command]
 fn state(st: State<St>) -> Out { out(&st.lock()) }
 
-#[tauri::command]
-fn apply(st: State<St>, op: Op) -> R<Out> {
-    let mut a = st.lock();
-    a.doc.apply(op)?;
-    Ok(out(&a))
+// Edits, undo and redo run off the window's thread (async), so a slow sheet does not stop the window; the window sends
+// them one at a time, in order (`serial` in store.ts).
+#[tauri::command(async)]
+fn apply(st: State<'_, St>, op: Op) -> R<Out> {
+    let u = { let mut a = st.lock(); a.doc.apply(op)?; unworked(&a) };
+    Ok(worked_out(u))
 }
 
-#[tauri::command]
-fn history(st: State<St>, redo: bool) -> Out {
-    let mut a = st.lock();
-    if redo { a.doc.redo() } else { a.doc.undo() }
-    out(&a)
+#[tauri::command(async)]
+fn history(st: State<'_, St>, redo: bool) -> Out {
+    let u = { let mut a = st.lock(); if redo { a.doc.redo() } else { a.doc.undo() } unworked(&a) };
+    worked_out(u)
 }
 
 #[tauri::command]
