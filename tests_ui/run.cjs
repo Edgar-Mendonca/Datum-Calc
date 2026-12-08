@@ -446,6 +446,19 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("a pack asks too", (await p5.textContent(".dlg"))?.includes("Save changes?"));
   await p5.close();
 
+  // 15b. An edit still being worked out counts as unsaved: New right after Delete asks first (0.2.22, the calculation is off the window).
+  const p5b = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  p5b.on("pageerror", e => errors.push(String(e)));
+  await p5b.addInitScript(st => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); if (c === "apply") { await new Promise(r => setTimeout(r, 700)); return Object.assign({}, st, { dirty: true }); } return c === "state" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, fix.state);
+  await p5b.goto(url); await p5b.waitForTimeout(600);
+  if (await p5b.$(".bs")) { await p5b.keyboard.press("Escape"); await p5b.waitForTimeout(150); }
+  await (await p5b.$$(".region"))[1].click();
+  await p5b.keyboard.press("Delete"); await p5b.waitForTimeout(50);
+  await p5b.keyboard.press("Control+n"); await p5b.waitForTimeout(150);
+  await p5b.click(".tiles .tile:has-text('Blank Sheet')"); await p5b.waitForTimeout(1200);
+  check("New right after an edit still being worked out asks to save", (await p5b.textContent(".dlg").catch(() => ""))?.includes("Save changes?") && (await p5b.evaluate(() => window.__calls.filter(c => c[0] === "new_sheet").length)) === 0);
+  await p5b.close();
+
   check("no script errors", errors.length === 0, errors.join(" | "));
   await b.close(); srv.close();
   console.log(failed ? `${failed} failed` : "all passed");

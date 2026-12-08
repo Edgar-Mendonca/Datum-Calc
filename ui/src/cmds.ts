@@ -6,7 +6,8 @@ import { outs, ratio } from "./calc";
 
 const GH = "https://github.com/Edgar-Mendonca/Datum-Calc";
 /** Runs `then` once unsaved changes are saved or let go: New, Open, a pack or an update replaces the sheet. */
-export const keep = (then: (discarded?: boolean) => void) => out()?.dirty ? D.confirmClose(then) : then();
+/** Edits still queued are applied first, so their changes count as unsaved. */
+export const keep = async (then: (discarded?: boolean) => void) => { await serial(async () => {}); return out()?.dirty ? D.confirmClose(then) : then(); };
 /** A table read from text or a file by the engine (tabin.rs). */
 type TableIn = { cols: { name: string; unit: string; formula: string }[]; rows: string[][]; notes: string[]; caption?: string };
 /** Where a new region goes: below the selected one (after the whole section of a folded heading), or at the end. */

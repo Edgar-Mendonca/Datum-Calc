@@ -176,7 +176,7 @@ pub fn lookup(sym: &str) -> Option<&'static Unit> {
 /// write a gauge pressure.
 pub fn suggest(w: &str) -> Option<String> {
     let l = w.to_lowercase();
-    if ["barg", "psig", "kpag", "mpag"].contains(&l.as_str()) { return Some(format!("pressures are absolute; for a gauge pressure add the atmosphere: 3 {} + 1 atm.", &w[..w.len() - 1])); }
+    if let Some(u) = [("barg", "bar"), ("psig", "psi"), ("kpag", "kPa"), ("mpag", "MPa")].iter().find(|g| g.0 == l) { return Some(format!("pressures are absolute; for a gauge pressure add the atmosphere: 3 {} + 1 atm.", u.1)); }
     let all = || UNITS.iter().chain(ABS_TEMPS);
     if let Some(u) = all().find(|u| u.sym.to_lowercase() == l) { return Some(format!("did you mean {}?", u.sym)); }
     // A spelled-out name, in either spelling, singular or plural: metres, meters, Kelvin, pounds.

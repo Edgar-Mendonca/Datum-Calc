@@ -2,7 +2,7 @@
 import { For, Show, createSignal, createResource } from "solid-js";
 import { Lists, Out, TitleBlock } from "./api";
 import { typeText } from "./cmds";
-import { act, call, closeDialog, openDialog, S, opts, setOpts, toast } from "./store";
+import { act, call, closeDialog, openDialog, S, opts, setOpts, serial, toast } from "./store";
 import { Dialog } from "./ui";
 
 const FIELDS: [keyof TitleBlock, string][] = [["project", "Project"], ["number", "Calc number"], ["title", "Title"], ["by", "Prepared by"], ["checked", "Checked by"], ["date", "Date"], ["rev", "Revision"], ["company", "Company"], ["client", "Client"]];
@@ -121,7 +121,7 @@ export const shortcuts = () => openDialog(() => (
 
 /** Confirms closing with unsaved changes. */
 export const confirmClose = (then: (discarded?: boolean) => void) => openDialog(() => (
-  <Dialog title="Save changes?" okText="Save" cancel="Cancel" ok={async () => { const o = await call<Out | null>("save", { asNew: false }); if (o) then(); return !!o; }}
+  <Dialog title="Save changes?" okText="Save" cancel="Cancel" ok={async () => { const o = await serial(() => call<Out | null>("save", { asNew: false })); if (o) then(); return !!o; }}
     extra={<button class="btn" onClick={() => { closeDialog(); then(true); }}>Don't save</button>}>
     <p>Do you want to save the changes to “{S().name}”?</p>
   </Dialog>

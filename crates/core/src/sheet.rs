@@ -19,7 +19,7 @@ fn weight(s: &Sheet) -> usize {
             _ => 8,
         }
     }
-    s.regions.iter().map(|r| 64 + r.text.len() + r.unit.len() + r.style.len() + val(&r.data)).sum()
+    s.title.logo.len() + val(&s.ui) + s.regions.iter().map(|r| 64 + r.text.len() + r.unit.len() + r.style.len() + val(&r.data)).sum::<usize>()
 }
 const MAX_FILE: u64 = 64_000_000;
 /// Limits a sheet read from a file is held to (beyond them the rest is left out).

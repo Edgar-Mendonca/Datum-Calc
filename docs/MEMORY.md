@@ -496,6 +496,10 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - Kept as test `error_messages_say_what_to_do`.
 - Decision: suggestions are offered only when close (same but for case and underscores, or one letter in four or more), so a short unknown name keeps the plain "define it above" message.
 
+### 2026-12-08: Session 1, continued (0.2.22 released)
+- Independent review of the release found and fixed: the release profile had `panic = "abort"`, so the per-line catch never caught anything in the installed app (removed: a bug in one line now shows on it instead of closing the window); with the calculation off the window, New, Open, a pack or a template right after an edit read the old "not dirty" state and replaced the sheet without asking (`keep` now waits for queued edits; the Save in "Save changes?" goes through the queue; UI test with a slow apply); a line that panicked could leave a function's parameter set for the lines below (the sheet is now worked out again with that line skipped); vectors of different lengths with a negative base gave the fractional-power message; kpag suggested "kPa" as typed (kpa); the undo budget ignored the title-block logo.
+- Decision: release builds unwind on panic (a little larger, but a bug in one line must not close the window and lose work).
+
 ## 5. Known limits and next steps
 
 - Moist air uses ASHRAE's ideal-gas relations: humidity ratio and enthalpy about 0.5 % below the real-gas model (no enhancement factor). Methane cp at 1000 K is NASA's, which differs from JANAF by 2.5 %.

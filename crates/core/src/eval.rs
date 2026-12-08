@@ -696,7 +696,7 @@ fn bin_raw2(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
             // A vector of powers (a table's column, even of one row) works entry by entry on a plain number; with
             // units, every entry's power must be the same, so the result has one unit.
             let neg = |x: &f64, y: &f64| *x < 0.0 && y.is_finite() && y.fract() != 0.0;
-            if a.v.iter().any(|x| *x < 0.0) && (if a.v.len() == b.v.len() { a.v.iter().zip(&b.v).any(|(x, y)| neg(x, y)) } else { a.v.iter().any(|x| b.v.iter().any(|y| neg(x, y))) }) {
+            if a.v.iter().any(|x| *x < 0.0) && (if a.v.len() == b.v.len() { a.v.iter().zip(&b.v).any(|(x, y)| neg(x, y)) } else if a.v.len() == 1 || b.v.len() == 1 { a.v.iter().any(|x| b.v.iter().any(|y| neg(x, y))) } else { false }) {
                 return fail("A negative number to a fractional power has no real value; for a cube root write cbrt(x).", at);
             }
             if units::is_none(&a.dim) && (a.dim[7] == 0 || b.vec) { return Ok(mk(zip(&a, &b, at, f64::powf)?, NONE, false)); }
@@ -1182,14 +1182,19 @@ pub fn run_env(s: &Sheet, f: &Fmt) -> (SheetOut, Env) { run_limited(s, f, LINE_T
 /// The sheet worked out with time limits for each line and for the whole sheet.
 pub fn run_limited(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Duration) -> (SheetOut, Env) {
     let (s2, f2) = (s.clone(), Fmt { digits: f.digits, eng: f.eng, us: f.us, polar: f.polar, exact: f.exact });
-    std::thread::Builder::new().stack_size(64 << 20).spawn(move || run_here(&s2, &f2, line, sheet)).ok()
+    std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
+        // A line that panics (a bug) is skipped and the sheet worked out again, so nothing it left half done (a
+        // function's parameter, a plot's variable) reaches the lines below. Each pass skips one more line.
+        let (end, mut bad) = (std::time::Instant::now() + sheet, std::collections::HashSet::new());
+        loop { if let Some(r) = run_here(&s2, &f2, line, end, &mut bad) { return r; } }
+    }).ok()
         .and_then(|h| h.join().ok())
         .unwrap_or_else(|| (SheetOut { errors: 1, ..Default::default() }, Env::new()))
 }
 
-fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Duration) -> (SheetOut, Env) {
+fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, end: std::time::Instant, bad: &mut std::collections::HashSet<usize>) -> Option<(SheetOut, Env)> {
     let mut env = Env::new();
-    env.sheet_end = Some(std::time::Instant::now() + sheet);
+    env.sheet_end = Some(end);
     units::custom_clear();
     LATER_UNITS.with(|l| l.borrow_mut().clear());
     // Names defined anywhere, so a name used too early gets a helpful message.
@@ -1206,15 +1211,16 @@ fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Dur
     }
     let mut out = SheetOut::default();
     let mut known: Vec<String> = vec![];
-    for r in &s.regions {
+    for (ri, r) in s.regions.iter().enumerate() {
         env.line_end = Some(std::time::Instant::now() + line);
         if env.late == 1 { env.late = 0; }
         let mut o = if env.late == 2 && !matches!(r.kind, Kind::Text | Kind::Image) { RegionOut { id: r.id, error: Some(ErrOut { msg: SHEET_TIME_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
             // A panic (a bug in Calc) stops only its own line: the rest of the sheet still works out.
-            let k0 = known.len();
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| region(&mut env, r, f, &mut known, s.subst))) {
-                Ok(o) => o,
-                Err(_) => { env.depth = 0; known.truncate(k0); RegionOut { id: r.id, error: Some(ErrOut { msg: PANIC_MSG.into(), from: 0, to: 0 }), ..Default::default() } }
+            if bad.contains(&ri) { RegionOut { id: r.id, error: Some(ErrOut { msg: PANIC_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| region(&mut env, r, f, &mut known, s.subst))) {
+                    Ok(o) => o,
+                    Err(_) => { bad.insert(ri); return None; }
+                }
             }
         };
         // Time up: say so, whatever the line made of its stopped work (a solve with no root, a plot with gaps).
@@ -1238,7 +1244,7 @@ fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Dur
         out.regions.push(o);
     }
     out.units = units::custom_list();
-    (out, env)
+    Some((out, env))
 }
 
 /// Every name a region of text defines: a program's function or the names it sets, else its line's.

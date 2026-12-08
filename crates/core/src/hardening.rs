@@ -215,6 +215,10 @@ fn slow_lines_stop_and_the_rest_works_out() {
     let o = crate::eval::run(&lines(&["a = 1", "b = test_panic(a)", "c = a + 1"]));
     assert!(o.regions[1].error.as_ref().unwrap().msg.contains("internal error"));
     assert_eq!((o.regions[0].result.as_str(), o.regions[2].result.as_str()), ("1", "2"));
+    // Nothing the panicking line left half done reaches the lines below: x is still 5, not the 1 given to f.
+    let o = crate::eval::run(&lines(&["x = 5", "f(x) = test_panic(x)", "y = f(1)", "z = x", "w = test_panic(2)", "v = z + 1"]));
+    assert!(o.regions[2].error.as_ref().unwrap().msg.contains("internal error") && o.regions[4].error.as_ref().unwrap().msg.contains("internal error"));
+    assert_eq!((o.regions[3].result.as_str(), o.regions[5].result.as_str()), ("5", "6"));
     // Functions nested more than 40 deep say so once, without a name for each level.
     let mut ls: Vec<String> = vec!["g_1(x) = x + 1".into()];
     for k in 2..=44 { ls.push(format!("g_{k}(x) = g_{}(x) + 1", k - 1)); }

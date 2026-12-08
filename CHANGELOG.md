@@ -6,13 +6,13 @@ Hardening: no freezes, a faster window on large sheets, and error messages that 
 
 **Freezes and crashes**
 - A line that would take too long now stops after 5 seconds and says so, and the lines below still work out; a whole sheet stops after 20 seconds. A line also stops after 5 million calls of the sheet's own functions (functions that each call the one below twice never finished).
-- A fault inside one line shows on that line; the rest of the sheet still works out (before, the whole sheet came back empty).
+- A fault inside one line (a bug) shows on that line and the rest of the sheet still works out, in the installed app too; before, it closed the window.
 - A table of formula columns shows at most 2,000 rows, like a typed one.
 
 **Speed**
-- The calculation runs off the window, so the window stays responsive while a sheet works out; edits, undo, redo and save stay in order, and the status bar says "Working out…" when it takes a moment.
+- The calculation runs off the window, so the window stays responsive while a sheet works out; edits, undo, redo and save stay in order, New or Open right after an edit still asks to save it, and the status bar says "Working out…" when it takes a moment.
 - After an edit the window redraws only what changed: on a sheet of 1,000 regions an edit now takes about a tenth of a second instead of nearly one.
-- Undo keeps at most 256 MB of earlier versions (and at least 10 steps), so sheets with large pictures no longer use gigabytes of memory.
+- Undo keeps at most 256 MB of earlier versions (and at least 10 steps), so sheets with large pictures or a large title-block logo no longer use gigabytes of memory.
 
 **Error messages**
 - A mistyped name, function or unit offers the one meant: Sin → sin, PI → pi, x1 → x_1, linterp → interp, kw → kW, Kg → kg, metres → m.
@@ -23,7 +23,7 @@ Hardening: no freezes, a faster window on large sheets, and error messages that 
 - A root of a length says to divide by a unit first; a solve or minimize unknown with a range or guess without units, and an ODE right side missing its 1/time, say what to add; "out of range" names the vector.
 
 **Checks**
-- New probes for limits and error messages (tools/limits, tools/errors); 141 engine tests and 132 UI tests.
+- New probes for limits and error messages (tools/limits, tools/errors); 141 engine tests and 133 UI tests.
 
 ## 0.2.21 — 2026-12-07
 

@@ -2670,6 +2670,8 @@ fn error_messages_say_what_to_do() {
         (&["y = 3 metres"][..], "did you mean m?"),
         (&["y = 2 inches"][..], "did you mean in?"),
         (&["y = 3 barg"][..], "3 bar + 1 atm"),
+        (&["y = 3 kpag"][..], "3 kPa + 1 atm"),
+        (&["v = [-1, 4]", "w = [0.5, 2, 3]", "y = v^w"][..], "different lengths"),
         (&["y = 3 m m"][..], "Join units with * or /"),
         (&["y = 3 m in mm"][..], "unit menu"),
         (&["y = 5 m -> ft"][..], "unit menu"),
