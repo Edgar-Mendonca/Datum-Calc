@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.22 — 2026-12-08
+
+Hardening: no freezes, a faster window on large sheets, and error messages that say what to write.
+
+**Freezes and crashes**
+- A line that would take too long now stops after 5 seconds and says so, and the lines below still work out; a whole sheet stops after 20 seconds. A line also stops after 5 million calls of the sheet's own functions (functions that each call the one below twice never finished).
+- A fault inside one line shows on that line; the rest of the sheet still works out (before, the whole sheet came back empty).
+- A table of formula columns shows at most 2,000 rows, like a typed one.
+
+**Speed**
+- The calculation runs off the window, so the window stays responsive while a sheet works out; edits, undo, redo and save stay in order, and the status bar says "Working out…" when it takes a moment.
+- After an edit the window redraws only what changed: on a sheet of 1,000 regions an edit now takes about a tenth of a second instead of nearly one.
+- Undo keeps at most 256 MB of earlier versions (and at least 10 steps), so sheets with large pictures no longer use gigabytes of memory.
+
+**Error messages**
+- A mistyped name, function or unit offers the one meant: Sin → sin, PI → pi, x1 → x_1, linterp → interp, kw → kW, Kg → kg, metres → m.
+- barg and psig explain that pressures are absolute and how to add the atmosphere; 3 N m says to join units with *.
+- "3 m in mm" and "5 m -> ft" point to the result's unit menu; a stray = offers solve, or == in a check; f(1) = 2 says the brackets hold names; and, or and not say to multiply tests.
+- An unknown function is named instead of its first value; a function defined further down says so.
+- 1.2.3 says it has two decimal points, and a negative number to a fractional power says so and offers cbrt (both said the number was too large).
+- A root of a length says to divide by a unit first; a solve or minimize unknown with a range or guess without units, and an ODE right side missing its 1/time, say what to add; "out of range" names the vector.
+
+**Checks**
+- New probes for limits and error messages (tools/limits, tools/errors); 141 engine tests and 132 UI tests.
+
 ## 0.2.21 — 2026-12-07
 
 Hardening and a compressor data sheet.

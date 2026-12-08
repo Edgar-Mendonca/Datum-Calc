@@ -26,6 +26,7 @@
   ],
   "highlights": [
     "Equations with real units: about 200 units, SI with prefixes and US customary, absolute and difference temperatures, torques in N·m, angular frequencies in rad/s, any result in any unit of its kind, dimension errors caught on the line.",
+    "Clear messages: an error is marked on its line and says what to write instead, a mistyped name or unit offers the one meant, and a heavy line stops after a few seconds instead of freezing the window.",
     "Readable maths: what is shown is drawn from the same expression the engine computes.",
     "Checks with PASS or FAIL and the utilisation ratio.",
     "Solve for the value that makes an equation zero within a range, plot functions such as a pump curve against the system curve, and tables with units per column.",
@@ -44,7 +45,7 @@
     "Mechanical: von Mises and principal stresses, fatigue by Goodman, Gerber and Soderberg, column buckling, thick cylinders and press fits, bearing life and gear-tooth bending.",
     "HVAC: moist air by ASHRAE's psychrometric relations (humidity ratio, dew point, wet bulb, enthalpy, density) with units, and rectangular duct sizes.",
     "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
-    "Thirty-seven ready calc packs, each with its reference and a test against a worked example.",
+    "Thirty-nine ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
     "Exact maths: fractions that stay fractions, and simplify, expand and factor on expressions.",
@@ -58,19 +59,9 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.22 →",
-      "title": "Hardening, continued",
-      "when": "Next",
-      "items": [
-        "Long and heavy sheets without freezes",
-        "Faster work-out of large sheets",
-        "Clearer error messages"
-      ]
-    },
-    {
       "v": "0.2.23 →",
       "title": "More numeric tools",
-      "when": "Soon",
+      "when": "Next",
       "items": [
         "Splines, 2-D interpolation and eigenvalues",
         "Statistics and parameter studies",

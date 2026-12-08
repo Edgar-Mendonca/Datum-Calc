@@ -237,7 +237,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.2.19 | Optimisation: minimize/maximize over a range, or from guesses with constraints; least-mass box-beam pack (38); a target value is found with solve | ✅ |
 | 0.2.20 | Fix: a vector of powers (from a one-row table) works entry by entry | ✅ |
 | 0.2.21 | Hardening: inputs of every kind (one-row columns, blank cells, failed names) and accuracy against references (841 cases); the formula-row hint; % columns; formula-only tables; pack 39, the compressor data sheet with performance maps | ✅ |
-| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line; step 5 done: calculation off the window thread, redraw only what changed, undo memory budget; step 6 done: error messages say what to write instead) | ⬜ |
+| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line; step 5 done: calculation off the window thread, redraw only what changed, undo memory budget; step 6 done: error messages say what to write instead) | ✅ |
 | 0.2.23 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
 | 0.2.17 | HVAC: psychrometrics (W, RH, dew point, wet bulb, enthalpy, volume, density, T from h; p_ws over water and ice) and rectangular ducts; AHU cooling-coil pack (37). Completes the engineering modules | ✅ |
 | 1.0 | Validation report, user guide, signed installer | ⬜ |
