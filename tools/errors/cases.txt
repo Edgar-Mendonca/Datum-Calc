@@ -1,0 +1,224 @@
+### syntax
+x =
+= 5
+x = 3 +
+x = (3 + 4
+x = 3 + 4)
+x = 3 ++ 4
+x = 3 4
+x = 3..
+x = 2 * * 3
+x = [1, 2
+x = 1,,2
+x = sin(
+x = sin()
+x = 3 # note
+x = "text"
+x = 3 m m
+x = 3 $
+x == 3
+3 = x
+x + 1 = 4
+f(x = x^2
+x = 1e
+x = 1.2.3
+x = .5
+x = 5.
+### names
+y = z + 1
+y = sinn(1)
+y = Sin(1)
+y = PI
+y = e
+x_1 = 2
+y = x1
+y = x_2
+y = speed
+pi = 3
+sin = 2
+m = 2
+y = m * 3
+kg = 5
+A = 3 A
+### units
+L = 3 m
+y = L + 2
+y = L + 2 s
+y = L + 2 kg
+y = 3 m + 4 m^2
+y = sqrt(-4 m^2)
+y = 3 furlong
+y = 3 metres
+y = 3 M
+y = 3 Kg
+y = 3 kw
+y = 3 KW
+y = 3 kW
+y = 3 mph + 2 km/h
+y = 3 m/s/s
+y = 20 degC + 10 degC
+y = 20 °C + 10 K
+y = 20 °C * 2
+y = sin(3 m)
+y = exp(2 s)
+y = ln(5 kg)
+y = log(10 m)
+y = 2^(3 m)
+y = (3 m)^0.5
+y = (3 m)^1.5
+y = 3 m in mm
+y = 5 m -> ft
+y = 3 psi + 2 bar
+y = 3 bar(g)
+y = 3 barg
+y = 3 psig
+y = 3 rpm * 2 s
+y = 3 Hz + 2 rad/s
+y = 1 / 0 m
+### numbers
+y = 1 / 0
+y = 0 / 0
+y = sqrt(-1)
+y = ln(0)
+y = ln(-1)
+y = asin(2)
+y = 10^400
+y = 1e308 * 10
+y = tan(pi/2)
+y = 0^0
+y = (-8)^(1/3)
+y = factorial(200)
+y = 5 mod 0
+### functions
+y = sin(1, 2)
+y = max()
+y = sqrt(1, 2)
+y = round(3.14159, 2.5)
+y = interp(1, [1, 2], [1])
+y = sum(3)
+y = mean([])
+y = len(5)
+y = root(x^2 - 2, x)
+y = integral(x^2, x, 0)
+y = derivative(x^2, x)
+y = linterp(1, 2)
+### vectors
+v = [1, 2, 3]
+w = [1, 2]
+y = v + w
+y = v * w
+y = v[0]
+y = v[4]
+y = v[1.5]
+y = v[-1]
+y = v . w
+y = cross(v, w)
+y = v^2
+y = 1 ..
+y = 1 .. 0
+y = 1, 1 .. 5
+### define
+x = 3
+x = 4
+f(x) = x^2
+f(x) = x^3
+y = f(1, 2)
+y = f()
+g(x, x) = x
+h(1) = 2
+y = q
+q = 3
+f(a) = a + b
+z = f(2)
+### checks
+x = 3 m
+check x < 5
+check x < 5 s
+check x
+check x <
+check 3
+check x < 2 m
+check x = 3 m
+check x == 3 m
+### solve
+solve x^2 = 4
+solve x^2 = 4 for x
+solve x^2 = 4 for x from 0
+solve x^2 = -4 for x from 0
+solve x^2 = 4 for y from 0
+solve 2 = 2 for x from 0
+solve x + y = 4 for x from 0
+### plot
+plot sin(x)
+plot sin(x) for x from 0
+plot sin(x) for x from 0 to 0
+plot sin(x) for x from 1 to 0
+plot q(x) for x from 0 to 1
+plot x m for x from 0 to 1
+plot [1, 2] for x from 0 to 1
+### programs
+@prog for i in 1 .. 3\n  y = i
+@prog while true\n  x = 1
+@prog if x > 1\n  y = 2
+@prog y = 1\nreturn
+@prog f(x) =\n  return x
+### tables_and_misc
+y = if(1 > 2, 3)
+y = if(1 > 2, 3 m, 4 s)
+y = if(3, 1, 2)
+y = 3 > 2 m
+y = true + 1
+y = not 3
+y = 3 and 4
+y = !
+### ode_fit_opt
+ode x' = -x for t in 0 s .. 10 s
+ode x' = -x for t in 0 s .. 10 s from x = 1
+ode x' = -x / (1 s) for t in 0 s .. 10 s from x = 1 m, y = 2
+ode x = -x for t in 0 s .. 10 s from x = 1
+Q = [1, 2, 3] m^3/h
+H = [10, 9, 7] m
+fit h(Q) = a + b*Q to Q, H
+fit h(Q) = a + b*Q to Q, H for a = 1, b = 1
+fit k(q) = a + b*q to Q, H for a = 1 m, b = 1 m/(m^3/h)
+fit k2(q) = a + b*q to Q, [1, 2] for a = 1 m, b = 1 m/(m^3/h)
+minimize (x - 2)^2 for x in 0 .. 5
+minimize (x - 2)^2
+minimize (x - 2 m)^2 for x = 1
+maximize x for x = 1 with x < 3
+maximize x for x = 1 m with x <= 3
+### props
+y = water_rho(20 °C)
+y = water_rho(20 °C, 1 bar)
+y = water_rho(20, 1 bar)
+y = water_rho(2000 °C, 1 bar)
+y = gas_cp(air)
+y = gas_cp(nitrogen, 300 K)
+y = gas_cp(air, 300)
+y = gas_cp(air, 30000 K)
+y = colebrook(1e5, 0.001)
+y = reynolds(1 m/s, 1 m)
+### systems
+solve x + y = 3, x - y = 1
+solve x + y = 3, x - y = 1 for x = 0
+solve x + y = 3, x - y = 1 for x = 0, y = 0 m
+solve x^2 = -1 for x = 1
+solve x^2 = -1 for x in 0 .. 3
+solve x^2 = 4 for x in 3 .. 5
+solve x^2 = 4 m^2 for x in 0 .. 5
+### more_vectors
+v = [1, 2, 3] m
+w = [1, 2] s
+y = interp(2 m, v, w)
+y = interp(2, v, [1, 2, 3])
+y = v[1, 2]
+M = [[1, 2], [3, 4]]
+y = M[3, 1]
+y = M[1]
+y = inv([[1, 2], [2, 4]])
+y = det([[1, 2, 3], [4, 5, 6]])
+y = [[1, 2], [3]]
+y = [1 m, 2 s]
+y = sum(v) + 1
+y = mean(v, w)
+y = 0 .. 1e9

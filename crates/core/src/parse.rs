@@ -38,7 +38,11 @@ pub fn lex(s: &str) -> Result<Vec<(Tok, Span)>, Error> {
                 if j < c.len() && c[j].is_ascii_digit() { while j < c.len() && c[j].is_ascii_digit() { j += 1; } i = j; }
             }
             let t: String = c[start..i].iter().collect();
-            let v = t.parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| Error { msg: format!("“{t}” is not a number this size can hold (up to about 10³⁰⁸)."), at: (start, i) })?;
+            let v = match t.parse::<f64>() {
+                Ok(v) if v.is_finite() => v,
+                Ok(_) => return err(format!("“{t}” is too large a number (up to about 10³⁰⁸)."), (start, i)),
+                Err(_) => return err(format!("“{t}” is not a number: it has more than one decimal point."), (start, i)),
+            };
             out.push((Tok::Num(v), (start, i)));
             continue;
         }
@@ -49,7 +53,7 @@ pub fn lex(s: &str) -> Result<Vec<(Tok, Span)>, Error> {
         }
         let two: String = c[i..(i + 2).min(c.len())].iter().collect();
         let op: &'static str = match two.as_str() {
-            "<=" => "<=", ">=" => ">=", "==" => "==", "!=" => "!=", ".." => "..", "**" => "^", "/_" => "∠",
+            "<=" => "<=", ">=" => ">=", "==" => "==", "!=" => "!=", ".." => "..", "->" => "->", "**" => "^", "/_" => "∠",
             _ => match ch {
                 '+' => "+", '-' | '−' => "-", '*' | '·' | '×' | '⋅' => "*", '/' | '÷' => "/", '^' => "^", '(' => "(", ')' => ")", '[' => "[", ']' => "]", ',' => ",", '=' => "=",
                 '⁴' | '⁵' | '⁶' | '⁷' | '⁸' | '⁹' | '¹' | '⁰' => {
@@ -228,7 +232,10 @@ impl P<'_> {
                     let log_scale = matches!(t, Tok::Id(w) if w == "log") && !matches!(self.t.get(self.i + 1), Some((Tok::Op("("), _)));
                     if !log_scale && (matches!(t, Tok::Num(_)) || matches!(t, Tok::Id(w) if w != "for" && w != "in" && w != "to" && w != "from" && w != "with")) {
                         let a = self.at();
-                        let what = match t { Tok::Id(s) if lhs_is_num(&lhs) => format!("“{s}” is not a unit. Put * before it to multiply."), Tok::Id(s) => format!("Put an operator (such as *) before “{s}”."), _ => "Put an operator (such as *) before this number.".into() };
+                        let what = match t {
+                            Tok::Id(s) if ["and", "or", "not"].contains(&s.as_str()) => LOGIC.into(),
+                            Tok::Id(s) if lhs_is_num(&lhs) && units::find(s).is_some() => format!("Join units with * or /, as in 3 N*{s}."),
+                            Tok::Id(s) if lhs_is_num(&lhs) => match units::suggest(s) { Some(h) => format!("“{s}” is not a unit: {h}"), None => format!("“{s}” is not a unit. Put * before it to multiply.") }, Tok::Id(s) => format!("Put an operator (such as *) before “{s}”."), _ => "Put an operator (such as *) before this number.".into() };
                         return err(what, a);
                     }
                 }
@@ -362,8 +369,20 @@ impl P<'_> {
         }
     }
 
-    fn done(&self) -> Result<(), Error> {
-        if self.i < self.t.len() { return err(match &self.t[self.i].0 { Tok::Op(")") => "This bracket has no opening “(”.".to_string(), _ => "Unexpected text here.".to_string() }, (self.at().0, self.end)); }
+    fn done(&self, check: bool) -> Result<(), Error> {
+        if self.i < self.t.len() {
+            let msg = match &self.t[self.i].0 {
+                Tok::Op(")") => "This bracket has no opening “(”.",
+                Tok::Op("=") if check => "A check compares with ==, <, <=, > or >=: check x == 3 m.",
+                Tok::Op("=") if matches!(self.t.get(1).map(|x| &x.0), Some(Tok::Op("("))) => "A function's brackets hold names: f(x) = x^2.",
+                Tok::Op("=") => "Only a name goes left of =, as in x = 4. To find the value that makes both sides equal, use solve: solve x + 1 = 4 for x in 0 .. 10.",
+                Tok::Op("->") => CONVERT,
+                Tok::Id(w) if w == "in" || w == "to" => CONVERT,
+                Tok::Id(w) if ["and", "or", "not"].contains(&w.as_str()) => LOGIC,
+                _ => "Unexpected text here.",
+            };
+            return err(msg, (self.at().0, self.end));
+        }
         Ok(())
     }
 
@@ -372,7 +391,7 @@ impl P<'_> {
         if !self.word("for") { return err("Write “for x in a .. b” to say what to vary and over which range.", self.at()); }
         self.i += 1;
         let (var, _) = self.name()?;
-        if !self.word("in") { return err("Write “in” before the range, as in “for x in 0 .. 10”.", self.at()); }
+        if !self.word("in") { return err(if self.word("from") { "Write the range with in and “..”, as in “for x in 0 .. 10”." } else { "Write “in” before the range, as in “for x in 0 .. 10”." }, self.at()); }
         self.i += 1;
         let lo = self.expr(1)?;
         self.eat("..")?;
@@ -382,6 +401,9 @@ impl P<'_> {
 }
 
 fn lhs_is_num(n: &Node) -> bool { matches!(n.e, E::Num(..)) }
+
+const CONVERT: &str = "To show a result in another unit, choose the unit in the result's unit menu.";
+const LOGIC: &str = "There is no and, or or not: a test is 1 when it holds, so multiply tests for both, (a > 1)*(b < 2), or use if.";
 
 const MAX_NEST: u32 = 60;
 const MAX_TOKENS: usize = 1000;
@@ -594,7 +616,12 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
             let name = name.clone();
             p.i = 2;
             let mut params = vec![];
-            while !p.is(")") { params.push(p.name()?.0); if p.is(",") { p.i += 1; } else { break; } }
+            while !p.is(")") {
+                let (n, at) = p.name()?;
+                if params.contains(&n) { return err(format!("{n} is given twice: each name in the brackets must differ."), at); }
+                params.push(n);
+                if p.is(",") { p.i += 1; } else { break; }
+            }
             p.eat(")")?;
             p.eat("=")?;
             Stmt::Func { name, params, e: p.expr(1)? }
@@ -611,7 +638,7 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
         }
         _ => Stmt::Show { e: p.expr(1)? },
     };
-    p.done()?;
+    p.done(matches!(st, Stmt::Check { .. }))?;
     let nodes: Vec<&Node> = match &st {
         Stmt::Assign { e, .. } | Stmt::Func { e, .. } | Stmt::Check { e } | Stmt::Show { e } => vec![e],
         Stmt::Range { start, next, end, .. } => [Some(start), next.as_ref(), Some(end)].into_iter().flatten().collect(),

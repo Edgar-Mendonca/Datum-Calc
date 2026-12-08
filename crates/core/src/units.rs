@@ -172,6 +172,20 @@ pub fn lookup(sym: &str) -> Option<&'static Unit> {
     UNITS.iter().chain(ABS_TEMPS).find(|u| u.sym == sym)
 }
 
+/// A hint for a word after a number that is not a unit: the unit it likely means (kw → kW, metres → m), or how to
+/// write a gauge pressure.
+pub fn suggest(w: &str) -> Option<String> {
+    let l = w.to_lowercase();
+    if ["barg", "psig", "kpag", "mpag"].contains(&l.as_str()) { return Some(format!("pressures are absolute; for a gauge pressure add the atmosphere: 3 {} + 1 atm.", &w[..w.len() - 1])); }
+    let all = || UNITS.iter().chain(ABS_TEMPS);
+    if let Some(u) = all().find(|u| u.sym.to_lowercase() == l) { return Some(format!("did you mean {}?", u.sym)); }
+    // A spelled-out name, in either spelling, singular or plural: metres, meters, Kelvin, pounds.
+    let n = l.replace("meter", "metre").replace("liter", "litre");
+    let n = n.strip_suffix("es").filter(|n| n.ends_with("inch")).or_else(|| n.strip_suffix('s')).unwrap_or(&n).to_string();
+    let n = if n == "feet" { "foot".into() } else { n };
+    all().find(|u| u.name.to_lowercase() == n).map(|u| format!("did you mean {}?", u.sym))
+}
+
 // The sheet's own units (0.2.9), defined by `unit bbl = 158.987 L` lines and known to the lines below while the
 // sheet is worked out. Each run has its own thread, so one sheet's units never reach another's.
 thread_local! { static CUSTOM: std::cell::RefCell<Vec<(String, f64, Dim)>> = const { std::cell::RefCell::new(Vec::new()) }; }

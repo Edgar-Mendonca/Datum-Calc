@@ -156,7 +156,7 @@ fn dimension_errors_are_caught_on_their_line() {
     assert!(error(&["x = 2 m", "y = ln(x)"]).contains("plain number"));
     assert!(error(&["x = 2 m", "y = 2^x"]).contains("plain number"));
     assert!(error(&["x = 2 m", "check x < 3 s"]).contains("compare"));
-    assert!(error(&["x = sqrt(2 m)"]).contains("no units"));
+    assert!(error(&["x = sqrt(2 m)"]).contains("no unit; divide by a unit first"));
     assert_eq!(result(&["A = 4 m^2", "x = sqrt(A)"]), "2 m");
     assert_eq!(result(&["T = 8 N*m/rad", "x = cbrt(T/(1 N/m^2))"]), "2 m", "the soft angle tag never blocks a root");
     assert_eq!(result(&["T = 4 N*m/rad", "x = (T*1 m/(1 N))^0.5"]), "2 m");
@@ -1244,7 +1244,7 @@ fn complex_numbers() {
         (&["z = 3 + 4j", "z < 5"][..], "Complex values cannot be compared"),
         (&["z = 3 + 4j", "min(z, 1)"][..], "min needs real values"),
         (&["x = 0 .. 1j"][..], "A range needs a real value"),
-        (&["3 + 4j Ω"][..], "Cannot add a pure number and"),
+        (&["3 + 4j Ω"][..], "Cannot add a plain number and"),
         (&["z = 1j", "z/(0j)"][..], "Division by zero"),
         (&["(2 + 1j) m ^ (1j)"][..], "A complex power needs a plain number"),
         (&["F = 10 kN", "A = 2 m^2", "(F/A) MPa"][..], "A unit after brackets needs a plain number inside"),
@@ -1578,7 +1578,7 @@ fn several_equations_solved_together() {
         (&["solve x + y = 1 for x = 0, y = 0"][..], "1 equation for 2 unknowns"),
         (&["solve x + y = 1, 2*x + 2*y = 2 for x = 0, y = 0"][..], "The equations do not fix every unknown"),
         (&["solve x^2 + 1 = 0 for x = 1"][..], "No solution found from these guesses"),
-        (&["solve a + b = 1, a - b = 2 m for a = 0, b = 0"][..], "Cannot compare a pure number and a length"),
+        (&["solve a + b = 1, a - b = 2 m for a = 0, b = 0"][..], "Cannot compare a plain number and a length"),
         (&["solve x = 1, y = 2 for x in 0 .. 1"][..], "Several equations need a starting guess"),
         (&["solve x = 1j for x = 0"][..], "solve needs a real value"),
     ] { assert!(error(lines).starts_with(msg), "{lines:?}: {}", error(lines)); }
@@ -1615,7 +1615,7 @@ fn vectors_and_matrices() {
     for (lines, msg) in [
         (&[a, "A + [1, 2]"][..], "These have different shapes (2×2 and 2×1)."),
         (&["[[1, 2], [3]]"][..], "Every row of a matrix needs the same number of values."),
-        (&[a, "A[3, 1]"][..], "Out of range: this has 2 rows and 2 columns."),
+        (&[a, "A[3, 1]"][..], "Out of range: A has 2 rows and 2 columns."),
         (&["[1 m, 2 s]"][..], "Every entry needs the same units"),
         (&["inv([[1, 2], [2, 4]])"][..], "This matrix has no inverse (it is singular)."),
         (&[a, "A*[[1, 2, 3]]"][..], "A 2×2 times a 1×3"),
@@ -1892,7 +1892,7 @@ fn curve_fitting() {
         (&["x = [1, 2, 3] m", "y = [1, 2, 3] s", "fit f(z) = a + b*z to x, y"][..], ""),
         (&["x = [1, 2, 3]", "y = [1, 2, 3]", "fit f(z) = a + b*z"][..], "Give the data after the model"),
         (&["points([1, 2], [3, 4])"][..], "points(xs, ys) marks measured values on a plot"),
-        (&["x = [1, 2] m", "y = [3, 4] s", "plot 2*q, points(x, y) for q in 0 .. 3"][..], "The points' x values are a length, the plot's x is a pure number."),
+        (&["x = [1, 2] m", "y = [3, 4] s", "plot 2*q, points(x, y) for q in 0 .. 3"][..], "The points' x values are a length, the plot's x is a plain number."),
     ] { let got = error(lines); assert!(if msg.is_empty() { got.is_empty() } else { got.starts_with(msg) }, "{lines:?}: {got}"); }
 }
 
@@ -2654,4 +2654,44 @@ fn optimisation() {
     assert!(rs[16].contains("does not settle"), "{}", rs[16]);
     // The variables are defined for the lines below; drawn as min over the variables.
     assert!(o.regions[0].latex.starts_with("\\min_{r, h}") && o.regions[5].latex.starts_with("\\max_{k \\in"), "{}", o.regions[5].latex);
+}
+
+/// Error messages say what is wrong and what to write instead (0.2.22, step 6; the probe is `examples/errs.rs`).
+#[test]
+fn error_messages_say_what_to_do() {
+    for (lines, want) in [
+        (&["x = 1.2.3"][..], "more than one decimal point"),
+        (&["y = Sin(1)"][..], "did you mean sin?"),
+        (&["y = linterp(1, [1, 2], [3, 4])"][..], "did you mean interp?"),
+        (&["y = PI"][..], "did you mean pi?"),
+        (&["x_1 = 2", "y = x1"][..], "did you mean x_1?"),
+        (&["y = root(x^2 - 2, x)"][..], "root is not a function"),
+        (&["y = 3 kw"][..], "did you mean kW?"),
+        (&["y = 3 metres"][..], "did you mean m?"),
+        (&["y = 2 inches"][..], "did you mean in?"),
+        (&["y = 3 barg"][..], "3 bar + 1 atm"),
+        (&["y = 3 m m"][..], "Join units with * or /"),
+        (&["y = 3 m in mm"][..], "unit menu"),
+        (&["y = 5 m -> ft"][..], "unit menu"),
+        (&["x + 1 = 4"][..], "use solve"),
+        (&["h(1) = 2"][..], "brackets hold names"),
+        (&["g(x, x) = x"][..], "x is given twice"),
+        (&["x = 3 m", "check x = 3 m"][..], "check x == 3 m"),
+        (&["solve x^2 = 4 for x from 0 to 3"][..], "for x in 0 .. 10"),
+        (&["y = 3 > 1 and 2 > 1"][..], "multiply tests"),
+        (&["y = (-8)^(1/3)"][..], "cbrt"),
+        (&["solve x^2 = 4 m^2 for x in 0 .. 5"][..], "x in 0 m .. 5 m"),
+        (&["solve x + y = 3 m, x - y = 1 m for x = 0, y = 0 m"][..], "x = 1 m"),
+        (&["ode x' = -x for t in 0 s .. 1 s from x = 1"][..], "-x/(1 s)"),
+        (&["v = [1, 2]", "y = v[3]"][..], "v has 2 rows"),
+        (&["L = 3 m", "y = L^0.5"][..], "divide by a unit first"),
+    ] {
+        let e = error(lines);
+        assert!(e.contains(want), "{lines:?}: {e}");
+    }
+    let o = run(&["y = f(2)", "f(x) = x"]);
+    assert!(o.regions[0].error.as_ref().unwrap().msg.contains("f is defined further down"));
+    // Close names are only offered when they are close: a short unknown name keeps the plain message.
+    assert_eq!(error(&["y = zq"]), "zq is not defined. Define it above this line, such as zq = 1.");
+    assert_eq!(result(&["a = 2", "b = 1", "y = (a > 1)*(b < 2)"]), "1");
 }

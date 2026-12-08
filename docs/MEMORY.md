@@ -53,6 +53,7 @@ crates/core/packs/getting-started.dcalc  the Getting Started sheet (packs::GETTI
 crates/core/examples/dump.rs   also `-- <pack id> [us] [numbers]` dumps a pack as the window's state (used to render every pack in the built window for a check by eye)
 crates/core/examples/packs.rs  prints every pack worked out in SI and US units, for checking by eye
 crates/core/examples/bench.rs  speed probe: each pack's time; `-- big` dumps every pack in one sheet as the window's state (for timing the window)
+crates/core/examples/errs.rs   error-message probe: runs `tools/errors/cases.txt` (wrong lines of every kind) and prints each message with the part of the line it marks
 crates/core/packs/*.dcalc      the packs themselves (open and edit them in the app; `ui.pack` holds id, field, description)
 crates/core/src/tests.rs       every unit factor vs NIST, temperatures, dimension errors, display, formatting, parser, functions, vectors, checks, solve (Colebrook), plot, LaTeX, a whole pump sheet; `tests::packs`: every pack against its hand calculation
 crates/core/src/hardening.rs   FAMILY §11: failed edits change nothing, random edits keep invariants and undo restores, damaged files, speed gate
@@ -236,7 +237,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.2.19 | Optimisation: minimize/maximize over a range, or from guesses with constraints; least-mass box-beam pack (38); a target value is found with solve | ✅ |
 | 0.2.20 | Fix: a vector of powers (from a one-row table) works entry by entry | ✅ |
 | 0.2.21 | Hardening: inputs of every kind (one-row columns, blank cells, failed names) and accuracy against references (841 cases); the formula-row hint; % columns; formula-only tables; pack 39, the compressor data sheet with performance maps | ✅ |
-| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line; step 5 done: calculation off the window thread, redraw only what changed, undo memory budget), error messages (6) | ⬜ |
+| 0.2.22 | Hardening, continued: crashes and freezes (step 4 done: call and time limits, a panic stays on its line; step 5 done: calculation off the window thread, redraw only what changed, undo memory budget; step 6 done: error messages say what to write instead) | ⬜ |
 | 0.2.23 → | More numeric tools, one per release: splines, 2-D interpolation, eigenvalues; statistics and special functions; parameter studies with sliders; contour plots; spreadsheet files and locked regions | ⬜ |
 | 0.2.17 | HVAC: psychrometrics (W, RH, dew point, wet bulb, enthalpy, volume, density, T from h; p_ws over water and ice) and rectangular ducts; AHU cooling-coil pack (37). Completes the engineering modules | ✅ |
 | 1.0 | Validation report, user guide, signed installer | ⬜ |
@@ -488,6 +489,12 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - The calculation now runs off the window's thread: `apply` and `history` are async commands; the sheet is changed and copied under the lock, and worked out after it is released. Edits, undo, redo, save, options and loading go through one queue in the window (`serial` in store.ts), so they stay in order; the status bar says "Working out…" after 300 ms.
 - Undo keeps whole copies of the sheet: besides the step limit it now keeps at most 256 MB of copies (text and data sizes), never fewer than 10 steps (a sheet with 24 MB of pictures had cost 2.4 GB).
 - Decision: compare by JSON in the window rather than send diffs from the engine: simpler, and it costs a few ms on the big sheet.
+
+### 2026-12-08: Session 1, continued (0.2.22 hardening, step 6: error messages)
+- Probe `examples/errs.rs` with `tools/errors/cases.txt` (about 250 wrong lines: syntax, names, units, numbers, functions, vectors, definitions, checks, solve, plot, programs, ODEs, fits, optimisation, property functions). Each message read for whether it marks the right place and says what to write instead.
+- Fixed: a mistyped name or function now offers the one meant (Sin, PI, x1 for x_1, sinn, linterp: by capitals, underscores, or one letter in names of four letters or more), and an unknown function is named before its values are worked out (root(x^2 - 2, x) said x was not defined); a function defined further down says so. A mistyped unit offers the unit (kw → kW, Kg → kg, metres → m, inches → in); barg and psig say pressures are absolute and how to add the atmosphere; two units in a row (3 N m) say to join them with *. "3 m in mm" and "-> ft" point to the unit menu instead of "Unexpected text". A stray = says only a name goes on the left and offers solve; in a check it offers ==; h(1) = 2 says the brackets hold names; f(x, x) is refused. "from … to" in a range shows the form with in and "..". and, or and not say to multiply tests (a test is 1 when it holds). "1.2.3" says it has two decimal points (it said the number was too large). A negative number to a fractional power says so and offers cbrt (it said too large or not a number). A length to the power 0.5, or sqrt of a length, says to divide by a unit first. An unknown with a plain range or guess whose units then clash says to give it a unit. An ODE right side missing its 1/time says to divide by a time. "Out of range" names the vector. "a pure number" is now "a plain number", as in every other message.
+- Kept as test `error_messages_say_what_to_do`.
+- Decision: suggestions are offered only when close (same but for case and underscores, or one letter in four or more), so a short unknown name keeps the plain "define it above" message.
 
 ## 5. Known limits and next steps
 

@@ -215,7 +215,10 @@ impl Env {
             Some(false) => fail(format!("{} is defined further down: move its line above this one.", show(&k)), at),
             None if env_unit_later(self, name) => fail(format!("{name} is a unit defined further down: move its line above this one."), at),
             None if units::find(name).is_some() => fail(format!("“{name}” is a unit: put a number before it (1 {name})."), at),
-            None => fail(format!("{} is not defined. Define it above this line, such as {} = 1.", show(&k), name), at),
+            None => match near(name, self.vars.keys().map(|v| v.as_str()).chain(CONSTANTS.iter().map(|c| c.0)).chain(["pi"])) {
+                Some(s) => fail(format!("{} is not defined: did you mean {s}?", show(&k)), at),
+                None => fail(format!("{} is not defined. Define it above this line, such as {} = 1.", show(&k), name), at),
+            },
         }
     }
 
@@ -257,7 +260,7 @@ impl Env {
                 let k = match (base.mat(), ix.as_slice()) {
                     (true, [i, j]) if *i <= r && *j <= c => (i - 1) * c + j - 1,
                     (false, [i]) if base.vec && *i <= r => i - 1,
-                    (true, [_, _]) | (false, [_]) => return fail(format!("Out of range: this has {r} row{}{}.", if r == 1 { "" } else { "s" }, if base.mat() { format!(" and {c} column{}", if c == 1 { "" } else { "s" }) } else { String::new() }), n.at),
+                    (true, [_, _]) | (false, [_]) => return fail(format!("Out of range: {} has {r} row{}{}.", if let E::Var(v) = &a.e { show(&canon(v)) } else { "this".into() }, if r == 1 { "" } else { "s" }, if base.mat() { format!(" and {c} column{}", if c == 1 { "" } else { "s" }) } else { String::new() }), n.at),
                     (true, _) => return fail("A matrix entry needs a row and a column: M[1, 2].", n.at),
                     _ => return fail(if base.vec { "A vector entry needs one index: v[2]." } else { "Only a vector or a matrix has entries." }, n.at),
                 };
@@ -365,6 +368,16 @@ impl Env {
             if vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
             return crate::propfn::water(f, prop, &vals, at);
         }
+        // An unknown function is named before its values are worked out (root(x^2 - 2, x) is about root, not x).
+        if !builtin_name(f) && !["log10", "points", "if"].contains(&f) && !crate::sym::OPS.contains(&f) {
+            if self.later.get(&k) == Some(&false) { return fail(format!("{f} is defined further down: move its line above this one."), at); }
+            let mine: Vec<&str> = self.funcs.keys().chain(self.progs.keys()).chain(self.odes.keys()).map(|x| x.as_str()).collect();
+            let all = FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).filter_map(|x| x.0.split('(').next());
+            return match near(f, mine.into_iter().chain(all)) {
+                Some(s) => fail(format!("{f} is not a function: did you mean {s}?"), at),
+                None => fail(format!("{f} is not a function. Define it first, such as {f}(x) = 2*x."), at),
+            };
+        }
         let n = args.len();
         let want = |m: usize| -> R<()> { if n == m { Ok(()) } else { fail(format!("{f} takes {m} value{}.", if m == 1 { "" } else { "s" }), at) } };
         if f == "points" { return fail("points(xs, ys) marks measured values on a plot: plot H(Q), points(Q_d, H_d) for Q in 0 .. 150 m^3/h.", at); }
@@ -415,7 +428,7 @@ fn same_or(a: &Val, b: &Val, what: &str, at: Span) -> R<()> {
 
 /// A plain word for a dimension, for messages: "a length", "a pressure", or its SI units.
 pub fn dim_name(d: &Dim) -> String {
-    let named: [(&str, Dim); 14] = [("a pure number", NONE), ("a length", [1, 0, 0, 0, 0, 0, 0, 0]), ("a mass", [0, 1, 0, 0, 0, 0, 0, 0]), ("a time", [0, 0, 1, 0, 0, 0, 0, 0]),
+    let named: [(&str, Dim); 14] = [("a plain number", NONE), ("a length", [1, 0, 0, 0, 0, 0, 0, 0]), ("a mass", [0, 1, 0, 0, 0, 0, 0, 0]), ("a time", [0, 0, 1, 0, 0, 0, 0, 0]),
         ("a temperature", TEMP), ("an area", [2, 0, 0, 0, 0, 0, 0, 0]), ("a volume", [3, 0, 0, 0, 0, 0, 0, 0]), ("a force", [1, 1, -2, 0, 0, 0, 0, 0]),
         ("a pressure", [-1, 1, -2, 0, 0, 0, 0, 0]), ("an energy", [2, 1, -2, 0, 0, 0, 0, 0]), ("a power", [2, 1, -3, 0, 0, 0, 0, 0]), ("a speed", [1, 0, -1, 0, 0, 0, 0, 0]),
         ("a flow", [3, 0, -1, 0, 0, 0, 0, 0]), ("a current", [0, 0, 0, 0, 1, 0, 0, 0])];
@@ -553,7 +566,7 @@ fn pow_dim(d: &Dim, p: f64, at: Span) -> R<Dim> {
     for (i, (o, x)) in dim.iter_mut().zip(d).enumerate() {
         let e = *x as f64 * p;
         if i == 7 && (e - e.round()).abs() > 1e-9 { *o = 0; continue; }
-        if (e - e.round()).abs() > 1e-9 { return fail(format!("{} to the power {} has no units.", dim_name(d), fmt_plain(p, 4)), at); }
+        if (e - e.round()).abs() > 1e-9 { return fail(format!("{} to the power {} has no unit; divide by a unit first, such as (L/(1 m))^{}.", upper(&dim_name(d)), fmt_plain(p, 4), fmt_plain(p, 4)), at); }
         *o = e.round() as i8;
     }
     Ok(dim)
@@ -682,6 +695,10 @@ fn bin_raw2(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
             if !units::is_none(&b.dim) { return fail(format!("A power must be a plain number, not {}.", dim_name(&b.dim)), rat); }
             // A vector of powers (a table's column, even of one row) works entry by entry on a plain number; with
             // units, every entry's power must be the same, so the result has one unit.
+            let neg = |x: &f64, y: &f64| *x < 0.0 && y.is_finite() && y.fract() != 0.0;
+            if a.v.iter().any(|x| *x < 0.0) && (if a.v.len() == b.v.len() { a.v.iter().zip(&b.v).any(|(x, y)| neg(x, y)) } else { a.v.iter().any(|x| b.v.iter().any(|y| neg(x, y))) }) {
+                return fail("A negative number to a fractional power has no real value; for a cube root write cbrt(x).", at);
+            }
             if units::is_none(&a.dim) && (a.dim[7] == 0 || b.vec) { return Ok(mk(zip(&a, &b, at, f64::powf)?, NONE, false)); }
             if b.vec { count(&a, &b, at)?; }
             let p = if b.vec { one_power(&b, rat)? } else { b.x() };
@@ -715,7 +732,7 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
             want(1)?;
             let k = if f == "sqrt" { 2 } else { 3 };
             // The angle tag is soft: it is dropped when it does not divide evenly (∛ of N·m/rad is fine).
-            if a[0].dim[..7].iter().any(|e| e % k != 0) { return fail(format!("{f} of {} has no units.", dim_name(&a[0].dim))); }
+            if a[0].dim[..7].iter().any(|e| e % k != 0) { return fail(format!("{f} of {} has no unit; divide by a unit first, such as {f}(L/(1 m)).", dim_name(&a[0].dim))); }
             let dim = std::array::from_fn(|i| if i == 7 && a[0].dim[7] % k != 0 { 0 } else { a[0].dim[i] / k });
             if a[0].cx() { cmap(&a[0], dim, &csqrt) } else {
                 if f == "sqrt" && a[0].v.iter().any(|x| *x < 0.0) { return fail("sqrt of a negative number.".into()); }
@@ -1124,6 +1141,31 @@ fn unit_choices(dim: &Dim, abs: bool, nm: bool) -> Vec<String> {
 
 /// A name as shown in messages: σ_allow.
 pub fn show(name: &str) -> String { name.to_string() }
+
+/// The name meant by a mistyped one: the same but for capitals or underscores (PI, Sin, x1 for x_1), or for one
+/// letter (sinn, interp for linterp) when the name is four letters or more.
+fn near<'a>(w: &str, names: impl Iterator<Item = &'a str>) -> Option<String> {
+    let key = |s: &str| s.to_lowercase().replace('_', "");
+    let (wk, mut one) = (key(w), None);
+    for n in names {
+        if n == w { continue; }
+        let nk = key(n);
+        if nk == wk { return Some(n.to_string()); }
+        if one.is_none() && wk.chars().count() >= 4 && edit1(&wk, &nk) { one = Some(n.to_string()); }
+    }
+    one
+}
+
+fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default() }
+
+/// Whether two words differ by one letter added, dropped or changed.
+fn edit1(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let (s, l) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    if l.len() - s.len() > 1 { return false; }
+    let p = s.iter().zip(&l).take_while(|(x, y)| x == y).count();
+    if s.len() == l.len() { s[p + 1..] == l[p + 1..] } else { s[p..] == l[p + 1..] }
+}
 
 /// Evaluates the whole sheet, top to bottom.
 pub fn run(s: &Sheet) -> SheetOut {
@@ -1599,7 +1641,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                 real(&v, "A derivative", e.at)?;
                                 if v.many() { return fail("A derivative is one value at each time.", e.at); }
                                 let want = units::div(&vals[k].dim, &tdim);
-                                if !units::same(&v.dim, &want) { return fail(format!("{} must be in {} per {} (the units of {} over time); this is {}.", show(&canon(&eqs[s.1].0)), dim_name(&vals[k].dim), dim_name(&tdim), show(&canon(&s.0)), dim_name(&v.dim)), e.at); }
+                                if !units::same(&v.dim, &want) { return fail(format!("{} must be in {} per {} (the units of {} over time); this is {}.{}", show(&canon(&eqs[s.1].0)), dim_name(&vals[k].dim), dim_name(&tdim), show(&canon(&s.0)), dim_name(&v.dim), if units::same(&v.dim, &vals[k].dim) && units::same(&tdim, &[0, 0, 1, 0, 0, 0, 0, 0]) { " Divide it by a time, such as -x/(1 s)." } else { "" }), e.at); }
                                 v.x()
                             }
                         };
@@ -2318,7 +2360,17 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
         }
         Ok(())
     })();
-    if let Err(e) = res {
+    if let Err(mut e) = res {
+        // An unknown that starts as a plain number (for x in 0 .. 5, for x = 1) takes no unit: say so where its units clash.
+        if e.msg.ends_with("the units do not match.") {
+            let plain = |n: &Node| matches!(&n.e, E::Num(_, None)) || matches!(&n.e, E::Neg(a) if matches!(a.e, E::Num(_, None)));
+            let bare = match &st {
+                Stmt::Solve { var, lo, hi, .. } | Stmt::Optimize { range: Some((var, lo, hi)), .. } if plain(lo) && plain(hi) => Some(format!("{var} has no unit: give its range the unit it needs, such as {var} in 0 m .. 5 m.")),
+                Stmt::SolveSys { vars, .. } | Stmt::Optimize { vars, .. } => vars.iter().find(|v| plain(&v.1)).map(|v| format!("{} has no unit: give its guess the unit it needs, such as {} = 1 m.", v.0, v.0)),
+                _ => None,
+            };
+            if let Some(h) = bare { e.msg = format!("{} {h}", e.msg); }
+        }
         o.error = Some(ErrOut { msg: e.msg, from: e.at.0, to: e.at.1 });
         o.result.clear();
         o.result_tex.clear();
