@@ -12,7 +12,7 @@ import "./styles.css";
 import { invoke, listen, Out, Options } from "./api";
 import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, varsPanel } from "./store";
 import { C } from "./cmds";
-import { TitleBar, Ribbon, palette } from "./ribbon";
+import { TitleBar, Ribbon, palette, toggleRibbon } from "./ribbon";
 import { Backstage, update, checkUpdate } from "./backstage";
 import { SheetView } from "./sheet";
 import { VarsPanel } from "./calc";
@@ -20,7 +20,7 @@ import { Menu, Toast, Icon, Dialog } from "./ui";
 import * as D from "./dialogs";
 
 const SIDE: [string, string, string, () => void][] = [
-  ["setup", "setup", "Setup", () => D.titleBlock()], ["sheet", "math", "Sheet", () => setBackstage(null)], ["print", "print", "Print", () => C.print()],
+  ["setup", "setup", "Setup", () => D.titleBlock()], ["sheet", "sheet", "Sheet", () => setBackstage(null)], ["print", "print", "Print", () => C.print()],
 ];
 
 const Status = () => (
@@ -79,6 +79,7 @@ const App = () => {
     else if (ctrl && k === "y" && !typing) { e.preventDefault(); C.redo(); }
     else if (ctrl && k === "c" && !typing && !backstage() && !editId()) { e.preventDefault(); C.copy(); }
 
+    else if (e.key === "F1" && ctrl) { e.preventDefault(); toggleRibbon(); }
     else if (e.key === "F1") { e.preventDefault(); D.shortcuts(); }
     else if (e.key === "Escape" && backstage() && out()) setBackstage(null);
   };

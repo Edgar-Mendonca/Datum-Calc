@@ -16,7 +16,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body, #app { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+html, body, #app { margin: 0; height: 100%; overflow: hidden; overflow: clip; background: var(--bg); }
 .app { display: flex; flex-direction: column; height: 100%; user-select: none; outline: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:disabled { opacity: .4; cursor: default; }
@@ -214,11 +214,6 @@ tr.link:hover td { background: var(--pale); }
 .tile.tpl { gap: 6px; }
 .tile.tpl .tplopen { all: unset; cursor: pointer; display: flex; flex-direction: column; }
 .tile.tpl .tpldel { align-self: flex-start; }
-.recent { width: 100%; border-collapse: collapse; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; }
-.recent td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line2); }
-.recent tr.f { cursor: pointer; }
-.recent tr.f:hover td { background: var(--pale); }
-.recent .p { color: var(--muted); font-size: 11px; }
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: var(--bg2); align-self: start; }
 .card .brand { border: 0; margin-bottom: 10px; padding: 0; }
 .card .brand img { width: 42px; height: 42px; }
@@ -328,7 +323,7 @@ body, .app { background: var(--bg); color: var(--text); }
 .page { background: var(--bg); }
 .page h1, .bsmain h1 { font-weight: 700; letter-spacing: -.01em; color: var(--text); }
 .panel h2, .page h2, .dlg h4, .card h4, .bsmain h2 { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.panel, .kpi, .tile, .card, .recent, .calgrid, .netwrap { border-radius: 0; }
+.panel, .kpi, .tile, .card, .rcard, .calgrid, .netwrap { border-radius: 0; }
 .kpi .l { font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .kpi .v { font-variant-numeric: tabular-nums; }
 .kpi .d { font: 600 11px var(--mono); margin-top: 2px; }
@@ -504,9 +499,6 @@ tr.behind td { background: var(--err-bg); }
 
 /* Ribbon fitting: 1 = tighter, 2 = small buttons show icons only, 3 = big buttons too */
 .ribbon[data-fit="1"] .grp { padding: 0 2px; }
-.ribbon .grp[data-fit] .stack .rb span { display: none; }
-.ribbon .grp[data-fit="3"] .rb.big span, .ribbon .grp[data-fit="3"] .splitbig .bot span { font-size: 0; }
-.ribbon .grp[data-fit="3"] .rb.big, .ribbon .grp[data-fit="3"] .splitbig .rb { min-width: 40px; max-width: 48px; }
 .ribbon .grp .cap { overflow: hidden; text-overflow: ellipsis; }
 
 /* Updates card */
@@ -650,7 +642,9 @@ tr.behind td { background: var(--err-bg); }
 .rwarn { color: #8A5A00; background: #FBEFD5; border-left: 3px solid #E8C77A; padding: 3px 8px; margin-top: 4px; font-size: 12px; }
 .plotbox { position: relative; height: 260px; margin: 6px 0 2px; background: #fff; }
 .plotbox.paper { height: 230px; }
-.pngbtn { position: absolute; right: 0; top: -2px; z-index: 1; }
+.pngbtn { position: absolute; right: 0; top: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; }
+/* The plot is drawn on white in both themes, so its button keeps light colours too. */
+.btn.pngbtn, :root[data-theme="dark"] .btn.pngbtn { background: #fff; color: #3A2A10; border: 1px solid #CFC6B8; --ic-b: #FCE3B4; }
 .pr .tex { font-size: 13px; }
 .pr .rerr, .pr .rwarn { font-size: 10.5px; }
 .vars { width: 260px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 10px 12px; }
@@ -736,3 +730,50 @@ h3.packf { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: 
 .ctable.mat td.u { text-align: left; }
 .ctable.mat td.rg { color: #5B6878; }
 .matsrc { font-size: 10.5px; margin-top: 2px; max-width: 160mm; }
+
+/* 0.2.23: two-tone icons, as in the family's other apps: a dark outline with a light fill that means something
+   (amber for Calc's sheets and maths, green for done and checks, red for delete). The fills darken in the dark theme. */
+:root { --ic-b: #FCE3B4; --ic-g: #CFEBD8; --ic-o: #FBE0C4; --ic-r: #F3B9B4; --ic-y: #FFF3D1; --ic-p: #E4D9F7; }
+:root[data-theme="dark"] { --ic-b: #4A3612; --ic-g: #17402B; --ic-o: #4A2F17; --ic-r: #4A1E1E; --ic-y: #3D3416; --ic-p: #2F2550; }
+/* File page bar: icons in white on the amber (fills and accents wash out there), and every button fits the window's
+   height, large or small, without scrolling. */
+.bs aside { --ic-b: rgba(255,255,255,.28); --ic-g: rgba(255,255,255,.28); --ic-o: rgba(255,255,255,.28); --ic-r: rgba(255,255,255,.28); --ic-y: rgba(255,255,255,.28); --ic-p: rgba(255,255,255,.28); --ia: #fff; --iw: transparent; padding-bottom: 0.6vh; }
+.bs aside button { flex: 1 1 auto; justify-content: center; min-height: 0; gap: 0.35vh; padding: clamp(2px, 0.9vh, 12px) 0; font-size: clamp(10px, 1.45vh, 13px); color: #fff; }
+.bs aside button svg { width: clamp(15px, 2.7vh, 24px) !important; height: clamp(15px, 2.7vh, 24px) !important; flex: none; }
+.bs aside .back { flex: 0 0 auto; font-size: clamp(16px, 2.6vh, 22px); padding: clamp(4px, 1vh, 10px) 0; }
+.bs aside .grow { flex: 0.5 1 0; }
+/* File › Home in sections, as in the family's other apps: new, recent as cards, packs with field filters and a search. */
+.hsec { margin-bottom: 22px; }
+.hhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.hhead h2 { margin: 0 0 6px !important; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.chips button { padding: 3px 10px; border: 1px solid var(--line); background: var(--bg2); font-size: 11.5px; color: var(--text2, var(--text)); }
+.chips button:hover { border-color: var(--blue); }
+.chips button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.psearch { margin: 0 0 6px auto; width: 170px; }
+.tiles.big { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.tiles.big .tile .pic { height: 64px; }
+.tile em { font: 10.5px var(--mono); color: var(--muted); font-style: normal; margin-top: auto; padding-top: 6px; }
+.rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.rcard { text-align: left; padding: 8px; background: var(--bg2); border: 1px solid var(--line); border-top: 3px solid var(--blue); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rcard:hover { border-color: var(--blue); box-shadow: 0 3px 12px rgba(20,50,94,.12); }
+.rcard .pic { height: 44px; background: var(--panel); margin-bottom: 4px; display: flex; align-items: center; justify-content: center; }
+.rcard .pic svg.ic { width: 22px; height: 22px; }
+.rcard > b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard > span, .rcard small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ribbon on a narrow window: whole groups fold from the right into a named button that opens their commands. */
+.ribbon .grp .gfold { display: none; }
+.ribbon .grp[data-fit="4"] { padding: 0 2px; }
+.ribbon .grp[data-fit="4"] .gfold { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 76px; padding: 0 8px; font-size: 11.5px; color: var(--text); white-space: nowrap; border-radius: 3px; }
+.ribbon .grp[data-fit="4"] .gfold:hover, .ribbon .grp[data-fit="4"].open .gfold { background: var(--sel); }
+.ribbon .grp[data-fit="4"] .gfold span { font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.ribbon .grp[data-fit="4"] .cap, .ribbon .grp[data-fit="4"] .items { display: none; }
+.ribbon .grp[data-fit="4"].open .items { display: flex; position: fixed; z-index: 60; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px; gap: 4px; }
+/* The ribbon collapsed to its tab names (Ctrl+F1): a tab shows it over the sheet until a command is clicked. */
+.ribbon.min { display: none; }
+.ribbon.min.peek { display: flex; position: fixed; left: 0; right: 0; top: var(--ribtop, 64px); z-index: 40; box-shadow: 0 8px 18px rgba(16, 32, 56, .18); }
+.tabs .ribmin { margin-left: auto; margin-right: 6px; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; color: var(--text2, var(--muted)); background: var(--bg2); border: 1px solid var(--line); }
+.tabs .ribmin:hover { color: var(--blue); border-color: var(--blue); }
+/* A small window: the Variables panel opens over the sheet, at the right, instead of taking its width. */
+@media (max-width: 1100px) { .content { position: relative; } .vars { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; box-shadow: -8px 0 20px rgba(16, 32, 56, .16); } }
+@media (max-width: 700px) { .tabs button { padding: 5px 7px 6px; } .top .title { display: none; } }

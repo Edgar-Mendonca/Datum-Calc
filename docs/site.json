@@ -50,7 +50,8 @@
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
     "Exact maths: fractions that stay fractions, and simplify, expand and factor on expressions.",
     "About 250 materials from Datum Atlas: pick one and its density, moduli, strengths and thermal properties become names with units, with their sources.",
-    "A printable calc sheet with a title block, a summary of checks, page numbers and references; export to a .docx document (with equations you can edit), a web page, PDF and CSV."
+    "A printable calc sheet with a title block, a summary of checks, page numbers and references; export to a .docx document (with equations you can edit), a web page, PDF and CSV.",
+    "A window that fits any screen: two-tone icons, a File page with every pack shown and filtered by field, a ribbon that folds its groups into named buttons on a small window or collapses to its tabs (Ctrl+F1), and a page that shrinks to the window's width."
   ],
   "screenshots": [
     "docs/images/pack.png",
@@ -59,9 +60,20 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.23 →",
-      "title": "More numeric tools",
+      "v": "0.2.24",
+      "title": "Accessibility",
       "when": "Next",
+      "items": [
+        "Maths read aloud by screen readers",
+        "Names and roles for every button and panel, focus kept in dialogs",
+        "F6 between areas and a visible keyboard focus",
+        "A text-size option and high-contrast support"
+      ]
+    },
+    {
+      "v": "0.2.25 →",
+      "title": "More numeric tools",
+      "when": "Later",
       "items": [
         "Splines, 2-D interpolation and eigenvalues",
         "Statistics and parameter studies",

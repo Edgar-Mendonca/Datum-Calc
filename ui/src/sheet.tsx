@@ -225,6 +225,9 @@ const TitleBlockView = () => {
 export const SheetView = () => {
   let page!: HTMLDivElement;
   const width = () => (PAPERS.find(p => p[0] === S().page.paper) ?? PAPERS[0])[1] * MM;
+  // At 100 % or less the page shrinks to the window's width, so a small window shows all of it without scrolling sideways.
+  const [room, setRoom] = createSignal(0);
+  const scale = () => { const z = zoom() / 100; return z <= 1 && room() > 0 ? Math.min(z, Math.max(0.5, (room() - 24) / width())) : z; };
   const key = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey) return;
     const rs = shown(), i = rs.findIndex(r => r.id === selId());
@@ -241,8 +244,8 @@ export const SheetView = () => {
   // Keep the selected region in view.
   createEffect(() => { const id = selId(); out(); queueMicrotask(() => page?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" })); });
   return (
-    <div class="canvas" onMouseDown={e => { if (e.target === e.currentTarget) setEditId(0); }}>
-      <div class="pagewrap" style={{ zoom: zoom() / 100 }}>
+    <div class="canvas" ref={el => new ResizeObserver(() => setRoom(el.clientWidth)).observe(el)} onMouseDown={e => { if (e.target === e.currentTarget) setEditId(0); }}>
+      <div class="pagewrap" style={{ zoom: scale() }}>
         <div class="cpage" ref={page} tabindex="0" onKeyDown={key} style={{ width: `${width()}px`, padding: `${S().page.margins[0] * MM}px ${S().page.margins[1] * MM}px ${S().page.margins[2] * MM}px ${S().page.margins[3] * MM}px` }}>
           <TitleBlockView />
           <Show when={S().regions.length} fallback={

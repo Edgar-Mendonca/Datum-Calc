@@ -33,6 +33,16 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const bg = await p.$eval(".bs aside", el => getComputedStyle(el).backgroundColor);
   check("File sidebar is amber", bg === "rgb(168, 101, 15)", bg);
   check("File page offers a blank sheet", (await p.textContent(".tiles")).includes("Blank Sheet"));
+  // 1a. Home in sections (0.2.23): packs with a picture each, filtered by field chips and a search; the File bar has Import.
+  const homePacks = () => p.$$eval(".hsec .tiles:not(.big) .tile", t => t.length);
+  check("Home shows every pack with a picture", (await homePacks()) === 39 && (await p.$$(".hsec .tile .pic svg:not(.ic)")).length === 39);
+  await p.click(".chips button:text-is('Electrical')"); await p.waitForTimeout(100);
+  const elec = await homePacks();
+  check("a field chip filters the packs", elec > 0 && elec < 39 && (await p.$$eval(".hsec .tiles:not(.big) .tile em", e => e.every(x => x.textContent.startsWith("Electrical")))));
+  await p.click(".chips button:text-is('All')"); await p.fill(".psearch", "pump power"); await p.waitForTimeout(100);
+  check("the search finds a pack", (await homePacks()) >= 1 && (await p.textContent(".hsec .tiles:not(.big)")).includes("Pump power"));
+  await p.fill(".psearch", ""); await p.waitForTimeout(50);
+  check("the File bar has Import", (await p.textContent(".bs aside")).includes("Import"));
   // 1b. File › New lists the ten calc packs by field; a click opens one (0.1.3).
   await p.click(".bs aside button:has-text('New')"); await p.waitForTimeout(200);
   check("New lists the thirty-nine calc packs", (await p.$$(".tiles.packs .tile")).length === 39 && (await p.$$eval("h3.packf", h => h.map(x => x.textContent))).join() === "Rotating equipment,Process,Mechanical,Electrical,Control,HVAC");
@@ -135,7 +145,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.keyboard.press("Escape");
 
   // 5. Ribbon: the seven tabs, symbols type into the editor, no sideways scrolling.
-  const tabs = await p.$$eval(".tabs > button:not(.file)", bs => bs.map(b => b.textContent));
+  const tabs = await p.$$eval(".tabs > button:not(.file):not(.ribmin)", bs => bs.map(b => b.textContent));
   check("ribbon tabs", JSON.stringify(tabs) === JSON.stringify(["Home", "Insert", "Math", "Engineering", "Units", "Check", "View", "Help"]), JSON.stringify(tabs));
   await (await p.$$(".region"))[3].dblclick(); await p.waitForTimeout(120);
   await p.click(".tabs > button:text-is('Math')"); await p.waitForTimeout(100);
@@ -438,7 +448,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("New with unsaved changes asks to save first", (await p5.textContent(".dlg"))?.includes("Save changes?") && (await replaced()) === 0);
   await p5.click(".dlg footer .btn:text-is('Cancel')"); await p5.waitForTimeout(100);
   check("Cancel keeps the sheet", (await p5.$$(".dlg")).length === 0 && (await replaced()) === 0);
-  await p5.click(".bs table tr.f"); await p5.waitForTimeout(150);
+  await p5.click(".bs .rcard"); await p5.waitForTimeout(150);
   await p5.click(".dlg footer .btn:text-is(\"Don't save\")"); await p5.waitForTimeout(150);
   check("a recent sheet opens after Don't save", JSON.stringify(await p5.evaluate(() => window.__calls.filter(c => c[0] === "open").pop())).includes("old.dcalc"));
   await p5.click(".bs aside button:has-text('New')"); await p5.waitForTimeout(150);
@@ -458,6 +468,31 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p5b.click(".tiles .tile:has-text('Blank Sheet')"); await p5b.waitForTimeout(1200);
   check("New right after an edit still being worked out asks to save", (await p5b.textContent(".dlg").catch(() => ""))?.includes("Save changes?") && (await p5b.evaluate(() => window.__calls.filter(c => c[0] === "new_sheet").length)) === 0);
   await p5b.close();
+
+  // 16. A small window (0.2.23): the File bar fits its height, the ribbon folds whole groups into named buttons
+  // instead of scrolling, Ctrl+F1 collapses it to the tab names, the Variables panel is kept out of the way and
+  // the page shrinks to the window's width.
+  const ps = await b.newPage({ viewport: { width: 600, height: 520 } });
+  ps.on("pageerror", e => errors.push(e.message));
+  await ps.addInitScript(f => { const m = { ...f, options: { theme: "light", units: "SI", digits: 4, paper: "A4", number: "auto" }, recent: [], version: "test" }; window.__TAURI__ = { core: { invoke: async c => c in m ? m[c] : c === "apply" || c === "new_sheet" ? JSON.parse(JSON.stringify(f.state)) : null }, event: { listen: async () => () => {} } }; }, fix);
+  await ps.goto(url); await ps.waitForTimeout(500);
+  const upd = await ps.$eval(".bs aside button:has-text('Updates')", el => el.getBoundingClientRect().bottom);
+  check("the File bar fits a short window", upd <= 520, String(upd));
+  await ps.keyboard.press("Escape"); await ps.waitForTimeout(200);
+  await ps.click(".tabs button:text-is('Math')"); await ps.waitForTimeout(300);
+  const rib = await ps.$eval(".ribbon", el => [el.scrollWidth, el.clientWidth]);
+  check("the ribbon never scrolls sideways", rib[0] <= rib[1] + 1 && (await ps.$$(".grp[data-fit='4']")).length > 0, String(rib));
+  await ps.click(".grp[data-fit='4'] .gfold >> nth=-1"); await ps.waitForTimeout(100);
+  check("a folded group opens its commands, named", await ps.$eval(".grp.open .items", el => getComputedStyle(el).display !== "none" && el.textContent.includes("All Functions")));
+  await ps.mouse.click(300, 450);
+  check("the Variables panel is out of the way", (await ps.$$(".vars")).length === 0);
+  const pw = await ps.$eval(".canvas", el => [el.scrollWidth, el.clientWidth]);
+  check("the page fits the window's width", pw[0] <= pw[1] + 1, String(pw));
+  await ps.keyboard.press("Control+F1"); await ps.waitForTimeout(100);
+  check("Ctrl+F1 collapses the ribbon", await ps.$eval(".ribbon", el => getComputedStyle(el).display === "none"));
+  await ps.click(".tabs button:text-is('Units')"); await ps.waitForTimeout(100);
+  check("a tab shows the collapsed ribbon over the sheet", await ps.$eval(".ribbon", el => getComputedStyle(el).position === "fixed" && el.getBoundingClientRect().top >= document.querySelector(".tabs").getBoundingClientRect().bottom - 1));
+  await ps.close();
 
   check("no script errors", errors.length === 0, errors.join(" | "));
   await b.close(); srv.close();

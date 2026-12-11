@@ -71,6 +71,18 @@ export const [selId, setSelId] = createSignal(0);
 export const [editId, setEditId] = createSignal(0);
 export const [zoom, setZoom] = createSignal(100);
 export const [varsPanel, setVarsPanel] = createSignal(true);
+/** A value kept on this computer between sessions (window conveniences only, never the sheet). */
+export const kept = <T,>(key: string, first: T) => {
+  let v = first;
+  try { const s = localStorage.getItem(key); if (s !== null) v = JSON.parse(s) as T; } catch { /* no storage */ }
+  const [get, put] = createSignal<T>(v);
+  return [get, (x: T) => { put(() => x); try { localStorage.setItem(key, JSON.stringify(x)); } catch { /* no storage */ } }] as const;
+};
+/** A small window (under 1100 px wide): the Variables panel opens over the sheet instead of beside it. */
+const narrowQ = typeof matchMedia === "function" ? matchMedia("(max-width: 1100px)") : null;
+export const [narrow, setNarrow] = createSignal(!!narrowQ?.matches);
+narrowQ?.addEventListener("change", e => { setNarrow(e.matches); setVarsPanel(!e.matches); });
+if (narrowQ?.matches) setVarsPanel(false);
 
 // ---------- editing ----------
 /** Edits, undo and redo are worked out off the window's thread: they go one at a time, in the order made. While one

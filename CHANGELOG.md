@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.23 — 2026-12-11
+
+A new look, in line with the family's other apps, and a window that fits small screens.
+
+**Icons**
+- New two-tone icons: an outline with a light fill that means something (amber for sheets and maths, green for checks and updates, red for delete), darker fills in the dark theme and white on the File page bar.
+- One icon per meaning: Copy Result, Duplicate, Insert Above, SI and US units, From CSV, Heading, Reference, Input, Numbers, each region style, Hide in Print, Fold Section, Getting Started, Glossary, Save As and Roadmap now each have their own; Updates no longer looks like Import.
+
+**File page**
+- Home in sections: New (Blank Sheet, Open, Import a table, Getting Started), Recent as cards, every calc pack with a small picture of its sheet, filtered by field or found by a search, and your templates and the roadmap.
+- The bar on the left gains Import (a table from a CSV or text file) and fits any window height, so Options and Updates are always in view.
+
+**Small windows**
+- The ribbon never scrolls sideways: on a narrow window whole groups fold from the right into a button with the group's name that opens its commands, named.
+- The ribbon collapses to its tab names with Ctrl+F1, a double-click on a tab or the arrow at the right; a tab then shows it over the sheet until a command is clicked. It stays collapsed next time.
+- Under 1100 px wide the Variables panel opens over the sheet (View › Variables) instead of taking its width, and at 100 % or less the page shrinks to the window's width.
+- The PNG button on plots is readable in the dark theme.
+
+**Checks**
+- 144 UI tests (new: the Home filters and search, Import on the File bar, and a 600 × 520 window: the File bar fits, the ribbon folds and collapses, the page fits).
+
 ## 0.2.22 — 2026-12-08
 
 Hardening: no freezes, a faster window on large sheets, and error messages that say what to write.

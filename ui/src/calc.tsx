@@ -6,7 +6,7 @@ import "katex/dist/katex.min.css";
 import { Chart, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
 import { MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
 import { out, act, call, openMenu, openDialog, setSelId, toast } from "./store";
-import { Dialog } from "./ui";
+import { Dialog, Icon } from "./ui";
 import { Help } from "./help";
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend);
@@ -114,7 +114,7 @@ export const PlotView = (p: { p: PlotOut; id: number; paper?: boolean }) => {
   const png = async () => { const d = cv.toDataURL("image/png"); const path = await call<string | null>("save_file", { name: "plot.png", data: d }); if (path) toast(`Saved ${path}`, true); };
   return (
     <div class="plotbox" classList={{ paper: p.paper }}>
-      <Show when={!p.paper}><button class="btn sm pngbtn" onMouseDown={e => e.stopPropagation()} onClick={png}>PNG</button></Show>
+      <Show when={!p.paper}><button class="btn sm pngbtn" onMouseDown={e => e.stopPropagation()} onClick={png} title="Save the plot as a PNG picture"><Icon n="image" />PNG</button></Show>
       <canvas ref={cv} />
     </div>
   );

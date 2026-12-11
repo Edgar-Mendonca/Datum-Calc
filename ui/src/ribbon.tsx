@@ -1,6 +1,6 @@
 // Title bar, quick access toolbar, Tell Me and the ribbon.
 import { For, Show, JSX, createSignal, createMemo, onMount } from "solid-js";
-import { out, tab, setTab, setBackstage, openMenu, openDialog, closeDialog, theme, setTheme, selId, zoom, setZoom, act, varsPanel, toast } from "./store";
+import { out, tab, setTab, setBackstage, openMenu, openDialog, closeDialog, theme, setTheme, selId, zoom, setZoom, act, varsPanel, toast, kept } from "./store";
 import { C, ALL_CMDS, typeText } from "./cmds";
 import * as D from "./dialogs";
 import { Icon } from "./ui";
@@ -19,7 +19,23 @@ const B = (p: { i: string; l: string; run?: (e: MouseEvent) => void; big?: boole
     {p.run && p.dd && <button class="rb split" onClick={e => p.dd!(e)}>▾</button>}
   </div>
 );
-const G = (p: { l: string; h?: string; children: JSX.Element }) => <div class="grp"><div class="items">{p.children}</div><div class="cap">{p.l}{p.h && <Help k={p.h} />}</div></div>;
+const G = (p: { l: string; h?: string; children: JSX.Element }) => {
+  let g!: HTMLDivElement;
+  // Folded (a narrow window): one button with the group's name opens its commands, named, below it.
+  const open = (e: MouseEvent) => {
+    const was = g.classList.contains("open");
+    document.querySelectorAll(".ribbon .grp.open").forEach(x => x.classList.remove("open"));
+    if (was) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), items = g.querySelector<HTMLElement>(".items")!;
+    g.classList.add("open");
+    items.style.left = `${Math.max(4, Math.min(r.left, innerWidth - items.offsetWidth - 8))}px`;
+    items.style.top = `${r.bottom + 2}px`;
+    const close = (ev: MouseEvent) => { if (!items.contains(ev.target as Node) && ev.target !== e.currentTarget) { g.classList.remove("open"); removeEventListener("mousedown", close, true); } };
+    addEventListener("mousedown", close, true);
+  };
+  const ran = (e: MouseEvent) => { if (g.classList.contains("open") && (e.target as Element).closest("button") && !(e.target as Element).closest(".split, .bot")) setTimeout(() => g.classList.remove("open"), 0); };
+  return <div class="grp" ref={g}><div class="items" onClick={ran}>{p.children}</div><button class="gfold" title={p.l} aria-haspopup="true" onClick={open}><span>{p.l}</span> ▾</button><div class="cap">{p.l}{p.h && <Help k={p.h} />}</div></div>;
+};
 const S_ = (p: { children: JSX.Element }) => <div class="stack">{p.children}</div>;
 /** A small key that types text into the region being edited. */
 const K = (p: { t: string; ins?: string; back?: number; title?: string }) => <button class="rb key" title={p.title ?? `Type ${p.ins ?? p.t}`} onMouseDown={e => e.preventDefault()} onClick={() => typeText(p.ins ?? p.t, p.back)}>{p.t}</button>;
@@ -50,6 +66,14 @@ export const palette = () => openDialog(() => {
   );
 });
 
+/** The ribbon can be collapsed to its tab names (Ctrl+F1, double-click a tab, or the arrow at the right) to give the
+ *  sheet more room on a small screen; a tab clicked then shows the ribbon over the sheet until you click a command
+ *  or elsewhere. Kept between sessions. */
+export const [ribbonMin, setRibbonMin] = kept("ribbon-min", false);
+const [peek, setPeek] = createSignal(false);
+export const toggleRibbon = () => { setPeek(false); setRibbonMin(!ribbonMin()); };
+const tabBtn = (e: Event) => !!(e.target as Element).closest("button:not(.file):not(.ribmin)");
+addEventListener("mousedown", e => { if (peek() && !(e.target as Element).closest?.(".ribbon, .tabs")) setPeek(false); });
 export const TitleBar = (p: { update: string | null }) => (
   <header class="top">
     <div class="bar">
@@ -65,16 +89,18 @@ export const TitleBar = (p: { update: string | null }) => (
       <Show when={p.update}><button class="upd" onClick={() => setBackstage("about")}>Update {p.update} available</button></Show>
       <button class="theme" title="Theme: Auto follows Windows" onClick={() => setTheme(theme() === "auto" ? "light" : theme() === "light" ? "dark" : "auto")}>Theme · {theme()}</button>
     </div>
-    <nav class="tabs">
+    <nav class="tabs" onClick={e => { if (ribbonMin() && tabBtn(e)) { document.documentElement.style.setProperty("--ribtop", `${e.currentTarget.getBoundingClientRect().bottom}px`); setPeek(true); } }} onDblClick={e => { if (tabBtn(e)) toggleRibbon(); }}>
       <button class="file" onClick={() => setBackstage("home")}>File</button>
       <For each={[["home", "Home"], ["insert", "Insert"], ["math", "Math"], ["eng", "Engineering"], ["units", "Units"], ["check", "Check"], ["view", "View"], ["help", "Help"]]}>{([k, l]) =>
         <button classList={{ on: tab() === k }} onClick={() => setTab(k)}>{l}</button>}</For>
       <Show when={selId() > 0}><div class="ctxgrp"><small>Region Tools</small><button classList={{ on: tab() === "format" }} onClick={() => setTab("format")}>Format</button></div></Show>
+      <button class="ribmin" title={ribbonMin() ? "Pin the ribbon (Ctrl+F1)" : "Collapse the ribbon to its tab names, for more room (Ctrl+F1)"} aria-label={ribbonMin() ? "Pin the ribbon" : "Collapse the ribbon"} onClick={toggleRibbon}><svg viewBox="0 0 12 12" width="12" height="12"><path d={ribbonMin() ? "M2 4.5 6 8.5 10 4.5" : "M2 7.5 6 3.5 10 7.5"} fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>
     </nav>
   </header>
 );
 
-/** Shrinks the ribbon in steps (labels of small buttons, then of big ones) instead of scrolling sideways. */
+/** Fits the ribbon to the window instead of scrolling sideways: tighter spacing, then whole groups fold from the right
+ *  into a button with the group's name, its commands named below it (never a row of icons without names). */
 const fitRibbon = (el: HTMLElement) => {
   const fit = () => {
     const gs = [...el.querySelectorAll<HTMLElement>(":scope > .grp")];
@@ -82,28 +108,29 @@ const fitRibbon = (el: HTMLElement) => {
     const over = () => el.scrollWidth > el.clientWidth + 1;
     if (!over()) return;
     el.dataset.fit = "1";
-    for (const lvl of ["2", "3"]) for (let i = gs.length - 1; i >= 0 && over(); i--) gs[i].dataset.fit = lvl;
+    for (let i = gs.length - 1; i >= 0 && over(); i--) gs[i].dataset.fit = "4";
   };
   new ResizeObserver(fit).observe(el);
   new MutationObserver(() => requestAnimationFrame(fit)).observe(el, { childList: true, subtree: false });
 };
 
 const STYLES: [string, string][] = [["", "Normal"], ["input", "Input (highlighted)"], ["heading", "Heading"], ["ref", "Reference"], ["note", "Note"]];
+const SICON: Record<string, string> = { "": "normal", input: "input", heading: "heading", ref: "ref", note: "note" };
 const sel = () => out()?.sheet.regions.find(r => r.id === selId());
 const setStyle = (s: string) => { const r = sel(); if (r) act({ Set: { id: r.id, field: "style", value: s } }); };
 
 export const Ribbon = () => (
-  <section class="ribbon" ref={fitRibbon}>
+  <section class="ribbon" classList={{ min: ribbonMin(), peek: ribbonMin() && peek() }} ref={fitRibbon} onClick={e => { if (peek() && (e.target as Element).closest("button:not(.gfold)")) setPeek(false); }}>
     <Show when={tab() === "home"}>
-      <G l="Clipboard" h="clipboard"><B big i="paste" l="Paste" run={() => C.paste()} /><S_><B i="copy" l="Copy" run={C.copy} /><B i="cut" l="Cut" run={() => C.copy().then(C.del)} /><B i="copy" l="Copy Result" run={C.copyResult} /></S_></G>
+      <G l="Clipboard" h="clipboard"><B big i="paste" l="Paste" run={() => C.paste()} /><S_><B i="copy" l="Copy" run={C.copy} /><B i="cut" l="Cut" run={() => C.copy().then(C.del)} /><B i="copyres" l="Copy Result" run={C.copyResult} /></S_></G>
       <G l="Regions" h="regions"><B big i="math" l="Math" title="New math region (Ctrl+M)" run={() => C.insert("math")} /><B big i="text" l="Text" title="New text region (Ctrl+T)" run={() => C.insert("text")} /><B big i="check" l="Check" run={() => C.insert("check")} /></G>
-      <G l="Arrange" h="arrange"><S_><B i="up" l="Move Up" run={() => C.move(true)} /><B i="down" l="Move Down" run={() => C.move(false)} /><B i="del" l="Delete" run={C.del} /></S_><S_><B i="copy" l="Duplicate" title="Duplicate the region (Ctrl+D)" run={C.duplicate} /><B i="math" l="Insert Above" title="New math region above (Ctrl+Shift+M)" run={C.insertAbove} /></S_></G>
-      <G l="Sheet" h="sheetset"><B big i="title" l="Title Block" run={() => D.titleBlock()} /><S_><B i="units" l="SI units" on={out()?.sheet.units === "SI"} run={() => C.units("SI")} /><B i="units" l="US units" on={out()?.sheet.units === "US"} run={() => C.units("US")} /></S_></G>
+      <G l="Arrange" h="arrange"><S_><B i="up" l="Move Up" run={() => C.move(true)} /><B i="down" l="Move Down" run={() => C.move(false)} /><B i="del" l="Delete" run={C.del} /></S_><S_><B i="dup" l="Duplicate" title="Duplicate the region (Ctrl+D)" run={C.duplicate} /><B i="insabove" l="Insert Above" title="New math region above (Ctrl+Shift+M)" run={C.insertAbove} /></S_></G>
+      <G l="Sheet" h="sheetset"><B big i="title" l="Title Block" run={() => D.titleBlock()} /><S_><B i="si" l="SI units" on={out()?.sheet.units === "SI"} run={() => C.units("SI")} /><B i="us" l="US units" on={out()?.sheet.units === "US"} run={() => C.units("US")} /></S_></G>
       <G l="Print" h="print"><B big i="print" l="Print / PDF" run={C.print} /></G>
     </Show>
     <Show when={tab() === "insert"}>
-      <G l="Regions" h="insert"><B big i="math" l="Math" run={() => C.insert("math")} /><B big i="text" l="Text" run={() => C.insert("text")} /><B big i="check" l="Check" run={() => C.insert("check")} /><B big i="solve" l="Solve" run={() => C.insert("solve")} /><B big i="plot" l="Plot" run={() => C.insert("plot")} /><B big i="table" l="Table" run={() => C.insert("table")} /><B i="table" l="From CSV" title="A table from a CSV or text file: a heading row such as Q (m3/h) gives each column its name and unit" run={() => C.importTable()} /><B big i="mat" l="Material" title="Properties of a material from the library: density, modulus, strength, conductivity …" run={() => C.insert("material")} /><B big i="prog" l="Program" title="A small program: if, else, for and while over several lines, or a function that returns a value" run={() => C.insert("program")} /><B big i="image" l="Picture" run={() => C.picture()} />
-        <S_><B i="text" l="Heading" run={() => C.insert("text").then(() => setStyle("heading"))} /><B i="text" l="Reference" run={() => C.insert("text", "Ref: ").then(() => setStyle("ref"))} /><B i="math" l="Input" run={() => C.insert("math").then(() => setStyle("input"))} /></S_></G>
+      <G l="Regions" h="insert"><B big i="math" l="Math" run={() => C.insert("math")} /><B big i="text" l="Text" run={() => C.insert("text")} /><B big i="check" l="Check" run={() => C.insert("check")} /><B big i="solve" l="Solve" run={() => C.insert("solve")} /><B big i="plot" l="Plot" run={() => C.insert("plot")} /><B big i="table" l="Table" run={() => C.insert("table")} /><B i="csv" l="From CSV" title="A table from a CSV or text file: a heading row such as Q (m3/h) gives each column its name and unit" run={() => C.importTable()} /><B big i="mat" l="Material" title="Properties of a material from the library: density, modulus, strength, conductivity …" run={() => C.insert("material")} /><B big i="prog" l="Program" title="A small program: if, else, for and while over several lines, or a function that returns a value" run={() => C.insert("program")} /><B big i="image" l="Picture" run={() => C.picture()} />
+        <S_><B i="heading" l="Heading" run={() => C.insert("text").then(() => setStyle("heading"))} /><B i="ref" l="Reference" run={() => C.insert("text", "Ref: ").then(() => setStyle("ref"))} /><B i="input" l="Input" run={() => C.insert("math").then(() => setStyle("input"))} /></S_></G>
     </Show>
     <Show when={tab() === "math"}>
       <G l="Operators" h="symbols"><div class="keys2"><K t="+" ins=" + " /><K t="−" ins=" - " /><K t="×" ins="*" /><K t="÷" ins="/" /><K t="xⁿ" ins="^" /><K t="√" ins="sqrt()" back={1} /><K t="( )" ins="()" back={1} /><K t="=" ins=" = " /><K t="≤" ins=" <= " /><K t="≥" ins=" >= " /><K t="x₁" ins="_" title="Subscript: type an underscore, then the subscript" /><K t=".." ins=" .. " title="A range: x = 0, 0.1 .. 10" /></div></G>
@@ -124,7 +151,7 @@ export const Ribbon = () => (
       <G l="Signals" h="signals"><div class="keys2"><K t="spectrum" ins="spectrum()" back={1} title="Amplitude of each frequency in a sampled signal, in its units; freqs(x, fs) gives the frequencies, fpeak(x, fs) the dominant one" /><K t="rms" ins="rms()" back={1} title="Root mean square of a signal; also std(x)" /><K t="THD" ins="thd(, , )" back={5} title="Total harmonic distortion: thd(i, f_s, 50 Hz), the harmonics over the fundamental" /><K t="filter" ins="lowpass(, , )" back={5} title="Butterworth filter: lowpass(x, f_s, 100 Hz) or highpass(x, f_s, fc, order); filter(b, a, x) for any difference equation; movmean(x, n)" /><K t="∫ dt" ins="trapz(, )" back={3} title="Integral of samples by the trapezoidal rule: trapz(P, t) is an energy" /></div></G>
     </Show>
     <Show when={tab() === "units"}>
-      <G l="Unit System" h="units"><B big i="units" l="SI" on={out()?.sheet.units === "SI"} run={() => C.units("SI")} /><B big i="units" l="US" on={out()?.sheet.units === "US"} run={() => C.units("US")} /></G>
+      <G l="Unit System" h="units"><B big i="si" l="SI" on={out()?.sheet.units === "SI"} run={() => C.units("SI")} /><B big i="us" l="US" on={out()?.sheet.units === "US"} run={() => C.units("US")} /></G>
       <G l="Insert Unit" h="units"><B big i="ruler" l="Unit" dd={e => openMenu(e, unitMenu())} /><B big i="list" l="All Units" run={() => D.unitsList()} /><div class="keys2"><For each={["m", "mm", "kg", "s", "N", "kN", "Pa", "MPa", "bar", "W", "kW", "°C", "K"]}>{u => <K t={u} ins={` ${u}`} />}</For></div></G>
     </Show>
     <Show when={tab() === "check"}>
@@ -133,19 +160,19 @@ export const Ribbon = () => (
     <Show when={tab() === "view"}>
       <G l="Zoom" h="zoom"><B big i="zin" l="Zoom In" run={C.zoomIn} /><B big i="zout" l="Zoom Out" run={C.zoomOut} /><S_><B i="fit" l="100 %" run={() => setZoom(100)} /><span class="muted zoomv">{zoom()} %</span></S_></G>
       <G l="Figures" h="figures"><div class="keys2 figs"><For each={[3, 4, 5, 6]}>{n => <button class="rb key" classList={{ on: out()?.sheet.digits === n }} title={`${n} significant figures`} onClick={() => C.figures(n)}>{n}</button>}</For></div></G>
-      <G l="Show" h="show"><B big i="vars" l="Variables" on={varsPanel()} run={C.vars} /><B big i="math" l="Numbers" title="Show each equation again with its numbers put in (also printed)" on={!!out()?.sheet.subst} run={() => act({ SheetSet: { field: "subst", value: !out()?.sheet.subst } })} /><B big i="polar" l="Polar" title="Show complex values as magnitude and angle (5∠53.13°) instead of 3 + 4j" on={!!out()?.sheet.polar} run={() => act({ SheetSet: { field: "polar", value: !out()?.sheet.polar } })} /><B big i="frac" l="Fractions" title="Show results that are fractions as fractions (1/3, not 0.3333), and whole numbers in full" on={!!out()?.sheet.exact} run={() => act({ SheetSet: { field: "exact", value: !out()?.sheet.exact } })} /></G>
+      <G l="Show" h="show"><B big i="vars" l="Variables" on={varsPanel()} run={C.vars} /><B big i="numbers" l="Numbers" title="Show each equation again with its numbers put in (also printed)" on={!!out()?.sheet.subst} run={() => act({ SheetSet: { field: "subst", value: !out()?.sheet.subst } })} /><B big i="polar" l="Polar" title="Show complex values as magnitude and angle (5∠53.13°) instead of 3 + 4j" on={!!out()?.sheet.polar} run={() => act({ SheetSet: { field: "polar", value: !out()?.sheet.polar } })} /><B big i="frac" l="Fractions" title="Show results that are fractions as fractions (1/3, not 0.3333), and whole numbers in full" on={!!out()?.sheet.exact} run={() => act({ SheetSet: { field: "exact", value: !out()?.sheet.exact } })} /></G>
       <G l="Theme" h="theme"><S_><For each={[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]}>{([k, l]) => <B i="theme" l={l} on={theme() === k} run={() => setTheme(k)} />}</For></S_></G>
     </Show>
     <Show when={tab() === "format" && sel()}>
-      <G l="Region Style" h="regions"><S_><For each={STYLES.slice(0, 3)}>{([k, l]) => <B i="style" l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_><S_><For each={STYLES.slice(3)}>{([k, l]) => <B i="style" l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_>
-        <S_><B i="style" l="Hide in Print" on={!!sel()?.hide} title="Keep the selected region out of print and exports; it is still worked out" run={() => { const r = sel(); if (r) act({ Set: { id: r.id, field: "hide", value: !r.hide } }); }} />
-        <B i="style" l="Fold Section" on={!!sel()?.fold} title="Fold away the regions under the selected heading on the screen (they still print)" run={() => { const r = sel(); if (!r) return; if (r.kind === "text" && (r.style === "heading" || r.style === "subheading")) act({ Set: { id: r.id, field: "fold", value: !r.fold } }); else toast("Only a heading or subheading folds its section: select one, or make this region a heading first."); }} /></S_></G>
-      <Show when={sel()?.kind === "image"}><G l="Picture" h="regions"><B big i="image" l="Change" run={() => pickPicture(selId())} /><S_><For each={[25, 50, 75, 100]}>{w => <B i="fit" l={`${w} %`} on={(sel()?.data?.width ?? 60) === w} run={() => act({ Set: { id: selId(), field: "data", value: { ...(sel()?.data ?? {}), width: w } } })} />}</For></S_></G></Show>
+      <G l="Region Style" h="regions"><S_><For each={STYLES.slice(0, 3)}>{([k, l]) => <B i={SICON[k] ?? "style"} l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_><S_><For each={STYLES.slice(3)}>{([k, l]) => <B i={SICON[k] ?? "style"} l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_>
+        <S_><B i="hideprint" l="Hide in Print" on={!!sel()?.hide} title="Keep the selected region out of print and exports; it is still worked out" run={() => { const r = sel(); if (r) act({ Set: { id: r.id, field: "hide", value: !r.hide } }); }} />
+        <B i="fold" l="Fold Section" on={!!sel()?.fold} title="Fold away the regions under the selected heading on the screen (they still print)" run={() => { const r = sel(); if (!r) return; if (r.kind === "text" && (r.style === "heading" || r.style === "subheading")) act({ Set: { id: r.id, field: "fold", value: !r.fold } }); else toast("Only a heading or subheading folds its section: select one, or make this region a heading first."); }} /></S_></G>
+      <Show when={sel()?.kind === "image"}><G l="Picture" h="regions"><B big i="image" l="Change" run={() => pickPicture(selId())} /><S_><For each={[25, 50, 75, 100]}>{w => <B i="pct" l={`${w} %`} on={(sel()?.data?.width ?? 60) === w} run={() => act({ Set: { id: selId(), field: "data", value: { ...(sel()?.data ?? {}), width: w } } })} />}</For></S_></G></Show>
       <G l="Kind" h="regions"><S_><For each={[["math", "Math"], ["text", "Text"], ["check", "Check"], ["solve", "Solve"], ["plot", "Plot"]] as const}>{([k, l]) => <B i={k} l={l} on={sel()?.kind === k} run={() => act({ Set: { id: selId(), field: "kind", value: k } })} />}</For></S_></G>
       <G l="Arrange" h="arrange"><S_><B i="up" l="Move Up" run={() => C.move(true)} /><B i="down" l="Move Down" run={() => C.move(false)} /><B i="del" l="Delete" run={C.del} /></S_></G>
     </Show>
     <Show when={tab() === "help"}>
-      <G l="Learn"><B big i="report" l="Getting Started" title="Open the Getting Started sheet; the ▾ shows a short summary" run={() => C.pack("getting-started")} dd={e => openMenu(e, [{ label: "Open the Getting Started sheet", run: () => C.pack("getting-started") }, { label: "Summary…", run: () => D.gettingStarted() }])} /><B big i="info" l="Glossary" title="What units, checks, utilisation and other terms mean" run={() => D.glossary()} /><B big i="help" l="What Is This Tool?" title="Every tool explained: click a ? beside a tool, or pick one here" dd={e => openMenu(e, Object.entries(HELP).map(([k, h]) => ({ label: h.t, run: () => helpCard(k) })))} /><B big i="keys" l="Shortcuts" run={() => D.shortcuts()} /><B big i="search" l="Tell Me" run={palette} /></G>
+      <G l="Learn"><B big i="start" l="Getting Started" title="Open the Getting Started sheet; the ▾ shows a short summary" run={() => C.pack("getting-started")} dd={e => openMenu(e, [{ label: "Open the Getting Started sheet", run: () => C.pack("getting-started") }, { label: "Summary…", run: () => D.gettingStarted() }])} /><B big i="book" l="Glossary" title="What units, checks, utilisation and other terms mean" run={() => D.glossary()} /><B big i="help" l="What Is This Tool?" title="Every tool explained: click a ? beside a tool, or pick one here" dd={e => openMenu(e, Object.entries(HELP).map(([k, h]) => ({ label: h.t, run: () => helpCard(k) })))} /><B big i="keys" l="Shortcuts" run={() => D.shortcuts()} /><B big i="search" l="Tell Me" run={palette} /></G>
       <G l="Datum Calc on GitHub"><B big i="github" l="GitHub" title="The project and its code" run={() => C.github()} /><B big i="tag" l="Releases" title="Every version and its change log" run={() => C.github("/releases")} /><B big i="bug" l="Report an Issue" run={() => C.github("/issues/new")} /></G>
       <G l="Updates"><B big i="upd" l="Check for Updates" run={() => setBackstage("about")} /></G>
     </Show>
