@@ -484,6 +484,8 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the ribbon never scrolls sideways", rib[0] <= rib[1] + 1 && (await ps.$$(".grp[data-fit='4']")).length > 0, String(rib));
   await ps.click(".grp[data-fit='4'] .gfold >> nth=-1"); await ps.waitForTimeout(100);
   check("a folded group opens its commands, named", await ps.$eval(".grp.open .items", el => getComputedStyle(el).display !== "none" && el.textContent.includes("All Functions")));
+  await ps.click(".grp.open .gfold"); await ps.waitForTimeout(100);
+  check("its button closes it again", (await ps.$$(".grp.open")).length === 0);
   await ps.mouse.click(300, 450);
   check("the Variables panel is out of the way", (await ps.$$(".vars")).length === 0);
   const pw = await ps.$eval(".canvas", el => [el.scrollWidth, el.clientWidth]);

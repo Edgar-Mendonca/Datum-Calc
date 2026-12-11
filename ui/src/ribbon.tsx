@@ -19,21 +19,25 @@ const B = (p: { i: string; l: string; run?: (e: MouseEvent) => void; big?: boole
     {p.run && p.dd && <button class="rb split" onClick={e => p.dd!(e)}>▾</button>}
   </div>
 );
+/** Closes the open folded group (if any) and drops its outside-click listener. */
+let closeFold = () => {};
 const G = (p: { l: string; h?: string; children: JSX.Element }) => {
   let g!: HTMLDivElement;
   // Folded (a narrow window): one button with the group's name opens its commands, named, below it.
   const open = (e: MouseEvent) => {
-    const was = g.classList.contains("open");
-    document.querySelectorAll(".ribbon .grp.open").forEach(x => x.classList.remove("open"));
+    const was = g.classList.contains("open"), btn = e.currentTarget as HTMLElement;
+    closeFold();
     if (was) return;
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), items = g.querySelector<HTMLElement>(".items")!;
+    const r = btn.getBoundingClientRect(), items = g.querySelector<HTMLElement>(".items")!;
     g.classList.add("open");
     items.style.left = `${Math.max(4, Math.min(r.left, innerWidth - items.offsetWidth - 8))}px`;
     items.style.top = `${r.bottom + 2}px`;
-    const close = (ev: MouseEvent) => { if (!items.contains(ev.target as Node) && ev.target !== e.currentTarget) { g.classList.remove("open"); removeEventListener("mousedown", close, true); } };
+    const off = () => { g.classList.remove("open"); removeEventListener("mousedown", close, true); closeFold = () => {}; };
+    const close = (ev: MouseEvent) => { const t = ev.target as Node; if (!items.contains(t) && !btn.contains(t)) off(); };
     addEventListener("mousedown", close, true);
+    closeFold = off;
   };
-  const ran = (e: MouseEvent) => { if (g.classList.contains("open") && (e.target as Element).closest("button") && !(e.target as Element).closest(".split, .bot")) setTimeout(() => g.classList.remove("open"), 0); };
+  const ran = (e: MouseEvent) => { if (g.classList.contains("open") && (e.target as Element).closest("button") && !(e.target as Element).closest(".split, .bot")) setTimeout(() => closeFold(), 0); };
   return <div class="grp" ref={g}><div class="items" onClick={ran}>{p.children}</div><button class="gfold" title={p.l} aria-haspopup="true" onClick={open}><span>{p.l}</span> ▾</button><div class="cap">{p.l}{p.h && <Help k={p.h} />}</div></div>;
 };
 const S_ = (p: { children: JSX.Element }) => <div class="stack">{p.children}</div>;
@@ -103,6 +107,7 @@ export const TitleBar = (p: { update: string | null }) => (
  *  into a button with the group's name, its commands named below it (never a row of icons without names). */
 const fitRibbon = (el: HTMLElement) => {
   const fit = () => {
+    closeFold();
     const gs = [...el.querySelectorAll<HTMLElement>(":scope > .grp")];
     el.dataset.fit = "0"; gs.forEach(g => delete g.dataset.fit);
     const over = () => el.scrollWidth > el.clientWidth + 1;

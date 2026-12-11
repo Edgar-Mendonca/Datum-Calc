@@ -1,6 +1,6 @@
 // The calc sheet on screen: the page with its title block and regions, top to bottom.
 // Click selects a region; double-click or Enter edits it; Esc or a click outside finishes.
-import { ErrorBoundary, For, Index, Show, createEffect, createMemo, createResource, createSignal, onMount, on, untrack } from "solid-js";
+import { ErrorBoundary, For, Index, Show, createEffect, createMemo, createResource, createSignal, onMount, onCleanup, on, untrack } from "solid-js";
 import { MatLibrary, Material, Region, TableData } from "./api";
 import { act, call, out, S, selId, setSelId, editId, setEditId, zoom, openMenu, toast, shown, foldedOver } from "./store";
 export { shown };
@@ -244,7 +244,7 @@ export const SheetView = () => {
   // Keep the selected region in view.
   createEffect(() => { const id = selId(); out(); queueMicrotask(() => page?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" })); });
   return (
-    <div class="canvas" ref={el => new ResizeObserver(() => setRoom(el.clientWidth)).observe(el)} onMouseDown={e => { if (e.target === e.currentTarget) setEditId(0); }}>
+    <div class="canvas" ref={el => { const ro = new ResizeObserver(() => setRoom(el.clientWidth)); ro.observe(el); onCleanup(() => ro.disconnect()); }} onMouseDown={e => { if (e.target === e.currentTarget) setEditId(0); }}>
       <div class="pagewrap" style={{ zoom: scale() }}>
         <div class="cpage" ref={page} tabindex="0" onKeyDown={key} style={{ width: `${width()}px`, padding: `${S().page.margins[0] * MM}px ${S().page.margins[1] * MM}px ${S().page.margins[2] * MM}px ${S().page.margins[3] * MM}px` }}>
           <TitleBlockView />

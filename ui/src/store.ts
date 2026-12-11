@@ -81,7 +81,9 @@ export const kept = <T,>(key: string, first: T) => {
 /** A small window (under 1100 px wide): the Variables panel opens over the sheet instead of beside it. */
 const narrowQ = typeof matchMedia === "function" ? matchMedia("(max-width: 1100px)") : null;
 export const [narrow, setNarrow] = createSignal(!!narrowQ?.matches);
-narrowQ?.addEventListener("change", e => { setNarrow(e.matches); setVarsPanel(!e.matches); });
+/** The Variables panel as the user left it on a wide window: restored when the window is wide again. */
+export const [varsWide, setVarsWide] = createSignal(true);
+narrowQ?.addEventListener("change", e => { setNarrow(e.matches); setVarsPanel(e.matches ? false : varsWide()); });
 if (narrowQ?.matches) setVarsPanel(false);
 
 // ---------- editing ----------

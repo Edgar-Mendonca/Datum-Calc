@@ -562,7 +562,7 @@ tr.behind td { background: var(--err-bg); }
 
 
 /* The calc sheet on screen */
-.canvas { flex: 1; overflow: auto; background: var(--panel2); padding: 22px 0 60px; height: 100%; }
+.canvas { flex: 1; overflow: auto; scrollbar-gutter: stable; background: var(--panel2); padding: 22px 0 60px; height: 100%; }
 .pagewrap { display: flex; }
 .pagewrap > .cpage { margin: 0 auto; }
 .cpage { background: #fff; color: #1B2733; box-shadow: 0 1px 3px rgba(12,26,43,.18); min-height: 1000px; outline: none; display: flex; flex-direction: column; gap: 4px; }

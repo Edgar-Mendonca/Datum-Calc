@@ -19,7 +19,7 @@ A new look, in line with the family's other apps, and a window that fits small s
 - The PNG button on plots is readable in the dark theme.
 
 **Checks**
-- 144 UI tests (new: the Home filters and search, Import on the File bar, and a 600 × 520 window: the File bar fits, the ribbon folds and collapses, the page fits).
+- 145 UI tests (new: the Home filters and search, Import on the File bar, and a 600 × 520 window: the File bar fits, the ribbon folds and collapses, the page fits).
 
 ## 0.2.22 — 2026-12-08
 

@@ -508,6 +508,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - File › Home in sections (New, Recent cards, packs with a drawn sheet picture, field chips and a search, Learn and plan); File bar with Import and Plan's height-fitting sizes.
 - Ribbon: groups fold from the right into named buttons; collapse to the tabs with Ctrl+F1, a double-click or the arrow (a tab then peeks the ribbon over the sheet). Variables panel over the sheet under 1100 px; the page fits the width at 100 % or less; the plot's PNG button readable in the dark theme.
 - New UI tests (Home filters and search, Import, a 600 × 520 window); before/after screenshots sent to the user before release.
+- Independent review fixed: a folded group's button could not close it (Solid's delegated currentTarget is read later as document); the close listener now goes with the popup and a resize closes it; crossing 1100 px restores the Variables panel as the user left it on a wide window; the canvas keeps its scrollbar gutter so fitting the width cannot flip the scrollbar on and off.
 
 ## 5. Known limits and next steps
 

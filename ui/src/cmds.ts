@@ -1,5 +1,5 @@
 // Commands shared by the ribbon, menus, keys and Tell Me.
-import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, setVarsPanel, varsPanel, S, shown, section } from "./store";
+import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, setVarsPanel, varsPanel, narrow, setVarsWide, S, shown, section } from "./store";
 import { Kind, Out } from "./api";
 import * as D from "./dialogs";
 import { outs, ratio } from "./calc";
@@ -127,7 +127,7 @@ export const C = {
   units: (u: "SI" | "US") => act({ SheetSet: { field: "units", value: u } }),
   zoomIn: () => setZoom(Math.min(200, zoom() + 10)),
   zoomOut: () => setZoom(Math.max(50, zoom() - 10)),
-  vars: () => setVarsPanel(!varsPanel()),
+  vars: () => { setVarsPanel(!varsPanel()); if (!narrow()) setVarsWide(varsPanel()); },
   file: (page: string) => setBackstage(page),
   options: () => setBackstage("options"),
   github: (path = "") => call("open_url", { url: GH + path }),
