@@ -647,15 +647,13 @@ tr.behind td { background: var(--err-bg); }
 .btn.pngbtn, :root[data-theme="dark"] .btn.pngbtn { background: #fff; color: #3A2A10; border: 1px solid #CFC6B8; --ic-b: #FCE3B4; }
 .pr .tex { font-size: 13px; }
 .pr .rerr, .pr .rwarn { font-size: 10.5px; }
-.vars { width: 260px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 10px 12px; }
-.vars header { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
-.vars table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.vars td:first-child { width: 34%; overflow: hidden; } .vars td:last-child { width: 22%; overflow: hidden; text-overflow: ellipsis; }
-.vars td { padding: 3px 4px; border-bottom: 1px solid var(--line2); font-size: 12px; white-space: nowrap; }
-.vars td.r { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
-.vars tr { cursor: pointer; }
-.vars tr:hover { background: var(--sel); }
-.vars .tex { font-size: 13px; }
+.lpane table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.lpane .vlist td:first-child { width: 30%; overflow: hidden; } .lpane .vlist td:nth-child(3) { width: 22%; overflow: hidden; text-overflow: ellipsis; } .lpane .vlist td.ln { width: 30px; text-align: right; color: var(--muted); font: 11px var(--mono); }
+.lpane td { padding: 3px 4px; border-bottom: 1px solid var(--line2); font-size: 12px; white-space: nowrap; }
+.lpane td.r { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.lpane tr { cursor: pointer; }
+.lpane tr:hover { background: var(--sel); }
+.lpane .tex { font-size: 13px; }
 .vsum { margin-top: 12px; font-size: 12px; }
 .vsum .failn, .errn { color: var(--crit); }
 
@@ -696,8 +694,8 @@ tr.behind td { background: var(--err-bg); }
 h3.packf { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--blue2); margin: 16px 0 6px; }
 .subst { color: #3B4859; }
 .subst .katex { font-size: 0.98em; }
-.vars table.vchecks { margin-top: 6px; table-layout: auto; }
-.vars .vchecks td:first-child, .vars .vchecks td:last-child { width: auto; overflow: visible; }
+.lpane table.vchecks { margin-top: 6px; table-layout: auto; }
+.lpane .vchecks td:first-child, .lpane .vchecks td:last-child { width: auto; overflow: visible; }
 .vchecks td { white-space: nowrap; }
 .vchecks .badge { font-size: 9px; padding: 1px 5px; }
 .figs { grid-template-rows: repeat(2, 22px); }
@@ -775,5 +773,65 @@ h3.packf { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: 
 .tabs .ribmin { margin-left: auto; margin-right: 6px; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; color: var(--text2, var(--muted)); background: var(--bg2); border: 1px solid var(--line); }
 .tabs .ribmin:hover { color: var(--blue); border-color: var(--blue); }
 /* A small window: the Variables panel opens over the sheet, at the right, instead of taking its width. */
-@media (max-width: 1100px) { .content { position: relative; } .vars { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; box-shadow: -8px 0 20px rgba(16, 32, 56, .16); } }
 @media (max-width: 700px) { .tabs button { padding: 5px 7px 6px; } .top .title { display: none; } }
+
+/* The pane beside the sheet (0.2.24): white, as in Datum Flow and Mesh; the sheet keeps the rest of the window. */
+.lpane { flex: none; position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg2); border-right: 1px solid var(--line); }
+.lpane > header { display: flex; align-items: center; gap: 6px; padding: 9px 10px 8px 12px; border-bottom: 1px solid var(--line2); }
+.lpane > header b { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text2, var(--muted)); }
+.lpane > header .pcount { font: 10.5px var(--mono); color: var(--muted); }
+.lpane > header .x { font-size: 16px; line-height: 1; color: var(--muted); padding: 0 4px; }
+.lpane > header .x:hover { color: var(--text); }
+.lpane .pfind { margin: 8px 10px 4px; width: auto; }
+.lpane .pbody { flex: 1; overflow: auto; padding: 4px 0 12px; }
+.lpane .pbody > table, .lpane .vwhere, .lpane .phint, .lpane .pempty { margin-left: 10px; margin-right: 10px; }
+.lpane .pbody > table { width: calc(100% - 20px); }
+.lpane .pempty { font-size: 12px; line-height: 1.45; }
+.lpane .phint { font-size: 11.5px; margin-top: 4px; margin-bottom: 2px; }
+.pgrip { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; }
+.pgrip:hover { background: var(--blue); opacity: .35; }
+.steps { outline: none; }
+.steps:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
+.phead { display: block; width: 100%; text-align: left; padding: 8px 10px 3px; font-weight: 600; font-size: 12.5px; color: var(--navy, var(--text)); }
+.phead.sub { padding-left: 20px; font-weight: 500; }
+.phead.on { background: var(--sel); }
+.pstep { display: flex; align-items: baseline; gap: 7px; padding: 4px 10px 4px 12px; font-size: 12.5px; cursor: pointer; border-left: 3px solid transparent; min-width: 0; }
+.pstep:hover { background: var(--pale); }
+.pstep.on { background: var(--sel); border-left-color: var(--blue); }
+.pstep.inp { background: var(--hl); }
+.pstep.inp.on { background: var(--sel); }
+.pstep.txt span { color: var(--muted); font-style: italic; }
+.pstep.hid { opacity: .55; }
+.pstep > i { font: 10.5px var(--mono); color: var(--muted); font-style: normal; min-width: 18px; text-align: right; flex: none; }
+.pstep > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pstep .pval { font: 11px var(--mono); color: var(--text2, var(--muted)); white-space: nowrap; max-width: 45%; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.pstep .pchk { font: 11px var(--mono); white-space: nowrap; flex: none; display: inline-flex; gap: 4px; align-items: center; }
+.pstep .pchk .badge { font-size: 9.5px; padding: 0 4px; }
+.pstep .perr { font: 11px var(--mono); color: var(--fail, #B3261E); white-space: nowrap; flex: none; }
+.lpane tr.on { background: var(--sel); }
+.vwhere { border-top: 1px solid var(--line2); margin-top: 10px; padding-top: 8px; font-size: 12px; }
+.vwhere h4 { margin: 0 0 4px; font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.vwhere p { margin: 0; line-height: 1.5; }
+.lnk { color: var(--blue); text-decoration: underline; padding: 0 1px; font: inherit; }
+.perrh { margin: 14px 10px 4px; font-size: 12px; color: var(--fail, #B3261E); }
+.perrl { display: block; width: 100%; text-align: left; padding: 4px 10px 4px 14px; font-size: 12px; line-height: 1.4; color: var(--text); border-left: 3px solid var(--fail, #B3261E); margin-bottom: 3px; }
+.perrl:hover { background: var(--pale); }
+.psec h4 { margin: 10px 10px 4px; font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.psym { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; padding: 0 10px; }
+.psym button { border: 1px solid var(--line); background: var(--bg); padding: 4px 2px; font-size: 13.5px; min-height: 28px; }
+.psym button.wide { grid-column: span 2; font-size: 12px; }
+.psym button:hover { border-color: var(--blue); color: var(--blue); background: var(--pale); }
+.pgrp { display: flex; align-items: center; gap: 5px; width: 100%; text-align: left; padding: 7px 10px 4px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text2, var(--muted)); }
+.pgrp small { color: var(--muted); letter-spacing: 0; }
+.pgrp:hover { color: var(--blue); }
+.pfn { display: block; width: 100%; text-align: left; padding: 4px 10px 4px 18px; min-width: 0; }
+.pfn code { display: block; font: 12px var(--mono); color: #8E5409; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfn small { display: block; font-size: 11px; color: var(--muted); line-height: 1.35; }
+.pfn:hover { background: var(--pale); }
+.pfn.unit { display: flex; gap: 10px; align-items: baseline; }
+.pfn.unit code { min-width: 64px; flex: none; }
+:root[data-theme="dark"] .pfn code { color: #F0C060; }
+.side button { position: relative; }
+.side .sbadge { position: absolute; top: 3px; right: 9px; min-width: 15px; height: 15px; border-radius: 8px; background: var(--fail, #B3261E); color: #fff; font: 600 9.5px var(--mono); font-style: normal; display: flex; align-items: center; justify-content: center; padding: 0 3px; }
+/* A small window: the pane opens over the sheet, at the left, instead of taking its width. */
+@media (max-width: 1100px) { .content { position: relative; } .lpane { position: absolute; left: 0; top: 0; bottom: 0; z-index: 20; box-shadow: 8px 0 20px rgba(16, 32, 56, .16); } }

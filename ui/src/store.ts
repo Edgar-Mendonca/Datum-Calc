@@ -70,7 +70,6 @@ export const [tab, setTab] = createSignal("home");
 export const [selId, setSelId] = createSignal(0);
 export const [editId, setEditId] = createSignal(0);
 export const [zoom, setZoom] = createSignal(100);
-export const [varsPanel, setVarsPanel] = createSignal(true);
 /** A value kept on this computer between sessions (window conveniences only, never the sheet). */
 export const kept = <T,>(key: string, first: T) => {
   let v = first;
@@ -78,13 +77,21 @@ export const kept = <T,>(key: string, first: T) => {
   const [get, put] = createSignal<T>(v);
   return [get, (x: T) => { put(() => x); try { localStorage.setItem(key, JSON.stringify(x)); } catch { /* no storage */ } }] as const;
 };
-/** A small window (under 1100 px wide): the Variables panel opens over the sheet instead of beside it. */
+/** The pane beside the sheet, chosen in the sidebar (0.2.24, as in Datum Flow and Mesh): the calculation's steps,
+ *  its variables, its checks, or the symbols, functions and units to type. Clicking the open one closes it. */
+export type Pane = "steps" | "vars" | "checks" | "symbols" | "functions" | "units";
+const [paneKept, setPaneKept] = kept<Pane | null>("pane", "steps");
+export const [paneW, setPaneW] = kept("pane-w", 300);
+/** A small window (under 1100 px wide): the pane opens over the sheet instead of beside it, and starts closed. */
 const narrowQ = typeof matchMedia === "function" ? matchMedia("(max-width: 1100px)") : null;
 export const [narrow, setNarrow] = createSignal(!!narrowQ?.matches);
-/** The Variables panel as the user left it on a wide window: restored when the window is wide again. */
-export const [varsWide, setVarsWide] = createSignal(true);
-narrowQ?.addEventListener("change", e => { setNarrow(e.matches); setVarsPanel(e.matches ? false : varsWide()); });
-if (narrowQ?.matches) setVarsPanel(false);
+export const [pane, setPaneNow] = createSignal<Pane | null>(narrowQ?.matches ? null : paneKept());
+narrowQ?.addEventListener("change", e => { setNarrow(e.matches); setPaneNow(e.matches ? null : paneKept()); });
+/** Opens a pane (or closes it when it is the open one); a wide window remembers it for next time. */
+let lastPane: Pane = paneKept() ?? "steps";
+export const togglePane = (k: Pane, open = false) => { const v = pane() === k && !open ? null : k; if (v) lastPane = v; setPaneNow(v); if (!narrow()) setPaneKept(v); };
+/** Ctrl+B: hides the pane, or shows the one used last. */
+export const flipPane = () => togglePane(pane() ?? lastPane, !pane());
 
 // ---------- editing ----------
 /** Edits, undo and redo are worked out off the window's thread: they go one at a time, in the order made. While one

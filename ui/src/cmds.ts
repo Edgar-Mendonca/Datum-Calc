@@ -1,5 +1,5 @@
 // Commands shared by the ribbon, menus, keys and Tell Me.
-import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, setVarsPanel, varsPanel, narrow, setVarsWide, S, shown, section } from "./store";
+import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, togglePane, editId, S, shown, section } from "./store";
 import { Kind, Out } from "./api";
 import * as D from "./dialogs";
 import { outs, ratio } from "./calc";
@@ -21,8 +21,22 @@ const STARTER: Record<Kind, string> = { math: "", text: "", check: "check ", sol
 /** The textarea being edited, so symbol buttons can type into it. */
 let field: HTMLTextAreaElement | null = null;
 export const setField = (el: HTMLTextAreaElement | null) => { field = el; };
-export const typeText = (t: string, back = 0) => {
-  if (!field || !document.body.contains(field)) return toast("Double-click a region to edit it first, then click the symbol.");
+/** Where the cursor was when a region was last left: a symbol or function clicked in a pane goes there. */
+let lastPos: { id: number; a: number; b: number } | null = null;
+export const savePos = (id: number, a: number, b: number) => { lastPos = { id, a, b }; };
+const frame = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+const TYPED: Kind[] = ["math", "check", "solve", "plot", "program", "text"];
+/** Types text where the cursor is. With no region being edited, it goes into the selected line where its cursor
+ *  was left (when a symbol, function or unit is clicked in a pane), or into a new math line below. */
+export const typeText = async (t: string, back = 0) => {
+  if ((!field || !document.body.contains(field)) && out()) {
+    const r = S().regions.find(x => x.id === selId());
+    if (r && TYPED.includes(r.kind) && editId() !== r.id) {
+      setEditId(r.id); await frame();
+      if (field && lastPos?.id === r.id) field.selectionStart = field.selectionEnd = Math.min(lastPos.b, field.value.length);
+    } else if (!r || !TYPED.includes(r.kind)) { await C.insert("math"); await frame(); }
+  }
+  if (!field || !document.body.contains(field)) return toast("Select a line on the sheet, then click the symbol.");
   const a = field.selectionStart, b = field.selectionEnd;
   field.setRangeText(t, a, b, "end");
   if (back) field.selectionStart = field.selectionEnd = a + t.length - back;
@@ -127,7 +141,7 @@ export const C = {
   units: (u: "SI" | "US") => act({ SheetSet: { field: "units", value: u } }),
   zoomIn: () => setZoom(Math.min(200, zoom() + 10)),
   zoomOut: () => setZoom(Math.max(50, zoom() - 10)),
-  vars: () => { setVarsPanel(!varsPanel()); if (!narrow()) setVarsWide(varsPanel()); },
+  vars: () => togglePane("vars"),
   file: (page: string) => setBackstage(page),
   options: () => setBackstage("options"),
   github: (path = "") => call("open_url", { url: GH + path }),

@@ -25,6 +25,14 @@ pub mod sym;
 pub mod tabin;
 pub mod units;
 
+/// A function's signature and what it gives.
+pub type Func = (&'static str, &'static str);
+/// Every function by field, in the order an engineer looks for them (the Functions pane, 0.2.24).
+pub fn function_groups() -> Vec<(&'static str, &'static [Func])> {
+    vec![("Maths", &eval::FUNCTIONS), ("Calculus", &calculus::FUNCTIONS), ("Water, steam and gases", &eval::FLUID_FUNCTIONS), ("Flow", &pipeflow::FUNCTIONS), ("Heat", &heat::FUNCTIONS),
+        ("Electrical", &electrical::FUNCTIONS), ("Mechanical", &mechanical::FUNCTIONS), ("HVAC", &hvac::FUNCTIONS), ("Signals", &signal::FUNCTIONS), ("Dynamics", &dynsys::FUNCTIONS)]
+}
+
 pub use sheet::{Doc, Kind, Op, Region, Sheet};
 
 #[cfg(test)]

@@ -29,7 +29,7 @@ export interface Material { id: string; name: string; family: string; syn: strin
 export interface MatLibrary { from: string; sources: Record<string, { title: string; kind: string; note: string }>; materials: Material[] }
 export interface VarOut { name: string; tex: string; value: string; unit: string; id: number }
 export interface SheetOut { regions: RegionOut[]; vars: VarOut[]; checks: number; failed: number; errors: number }
-export interface Lists { units: [string, string, string, string][]; constants: [string, string][]; functions: [string, string][] }
+export interface Lists { units: [string, string, string, string][]; constants: [string, string][]; functions: [string, string][]; groups: [string, [string, string][]][] }
 export interface TableOut { cols: { name: string; tex: string; unit: string; formula: string; cells: string[]; error: string }[]; rows: number }
 export interface TableData { cols: { name: string; unit: string; formula: string }[]; rows: string[][] }
 export interface PackCard { id: string; name: string; field: string; desc: string; checks: number; regions: number }

@@ -10,18 +10,32 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./styles.css";
 import { invoke, listen, Out, Options } from "./api";
-import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, varsPanel } from "./store";
+import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, pane, togglePane, flipPane, Pane } from "./store";
 import { C } from "./cmds";
 import { TitleBar, Ribbon, palette, toggleRibbon } from "./ribbon";
 import { Backstage, update, checkUpdate } from "./backstage";
 import { SheetView } from "./sheet";
-import { VarsPanel } from "./calc";
+import { SidePane } from "./panes";
 import { Menu, Toast, Icon, Dialog } from "./ui";
 import * as D from "./dialogs";
 
-const SIDE: [string, string, string, () => void][] = [
-  ["setup", "setup", "Setup", () => D.titleBlock()], ["sheet", "sheet", "Sheet", () => setBackstage(null)], ["print", "print", "Print", () => C.print()],
+/** The sidebar (0.2.24, as in Datum Flow and Mesh): the panes beside the sheet, then the title block and printing. */
+const PANES: [Pane, string, string, string][] = [
+  ["steps", "steps", "Steps", "The calculation in order: click a line to go to it"], ["vars", "vars", "Variables", "Every name with its value and where it is used"],
+  ["checks", "check", "Checks", "Every check with its utilisation, and the lines with errors"], ["symbols", "sym", "Symbols", "Operators, Greek letters, complex numbers and constants to type"],
+  ["functions", "fx", "Functions", "Every function by field, to type into the selected line"], ["units", "ruler", "Units", "Units by kind, to type after a number"],
 ];
+const Side = () => {
+  const badge = (k: Pane) => k === "checks" ? (out()?.calc.failed || out()?.calc.errors || 0) : 0;
+  return (
+    <nav class="side" aria-label="Panes">
+      <For each={PANES}>{([k, i, l, t]) => <button classList={{ on: pane() === k }} aria-pressed={pane() === k} onClick={() => togglePane(k)} title={`${l}: ${t}`}><Icon n={i} /><span>{l}</span><Show when={badge(k)}><i class="sbadge">{badge(k)}</i></Show></button>}</For>
+      <hr />
+      <button onClick={() => D.titleBlock()} title="Setup: the title block"><Icon n="setup" /><span>Setup</span></button>
+      <button onClick={() => C.print()} title="Print or save as PDF"><Icon n="print" /><span>Print</span></button>
+    </nav>
+  );
+};
 
 const Status = () => (
   <footer class="status">
@@ -79,6 +93,7 @@ const App = () => {
     else if (ctrl && k === "y" && !typing) { e.preventDefault(); C.redo(); }
     else if (ctrl && k === "c" && !typing && !backstage() && !editId()) { e.preventDefault(); C.copy(); }
 
+    else if (ctrl && k === "b" && out() && !backstage()) { e.preventDefault(); flipPane(); }
     else if (e.key === "F1" && ctrl) { e.preventDefault(); toggleRibbon(); }
     else if (e.key === "F1") { e.preventDefault(); D.shortcuts(); }
     else if (e.key === "Escape" && backstage() && out()) setBackstage(null);
@@ -88,10 +103,10 @@ const App = () => {
       <TitleBar update={update()?.available ? update()!.latest : null} />
       <Ribbon />
       <main class="work">
-        <nav class="side"><For each={SIDE}>{x => <button classList={{ on: x[0] === "sheet" }} onClick={x[3]} title={x[2]}><Icon n={x[1]} /><span>{x[2]}</span></button>}</For></nav>
+        <Side />
         <div class="content"><Show when={out()}>
+          <ErrorBoundary fallback={<aside class="lpane"><p class="muted pempty">The pane could not be shown.</p></aside>}><SidePane /></ErrorBoundary>
           <ErrorBoundary fallback={(e, reset) => <div class="crash"><h3>The sheet could not be shown</h3><p>{String(e).slice(0, 300)}</p><p>Your work is safe: save it (Ctrl+S), then try again. Please report this on GitHub (Help › Report an Issue).</p><button class="btn pri" onClick={reset}>Try again</button></div>}><SheetView /></ErrorBoundary>
-          <Show when={varsPanel()}><ErrorBoundary fallback={<aside class="vars"><p class="muted">The Variables panel could not be shown.</p></aside>}><VarsPanel /></ErrorBoundary></Show>
         </Show></div>
       </main>
       <Status />

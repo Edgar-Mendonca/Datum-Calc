@@ -108,5 +108,5 @@ fn main() {
     let ex = serde_json::json!({ "sheet": ex, "calc": eval::run(&ex), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     let mut tabin = tab.clone();
     tabin["caption"] = "pump".into();
-    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex }));
+    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
 }

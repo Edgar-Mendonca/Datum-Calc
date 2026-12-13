@@ -539,11 +539,12 @@ fn open_url(url: String) -> R<()> {
 
 /// Every unit, constant and function, for the Units and Help lists.
 #[derive(Serialize)]
-struct Lists { units: Vec<(&'static str, &'static str, &'static str, String)>, constants: Vec<(&'static str, &'static str)>, functions: Vec<(&'static str, &'static str)> }
+struct Lists { units: Vec<(&'static str, &'static str, &'static str, String)>, constants: Vec<(&'static str, &'static str)>, functions: Vec<(&'static str, &'static str)>, groups: Vec<(&'static str, &'static [(&'static str, &'static str)])> }
 
 #[tauri::command]
 fn lists() -> Lists {
-    Lists { units: datum_core::units::list(), constants: eval::CONSTANTS.to_vec(), functions: eval::FUNCTIONS.iter().chain(eval::FLUID_FUNCTIONS.iter()).chain(datum_core::dynsys::FUNCTIONS.iter()).chain(datum_core::signal::FUNCTIONS.iter()).chain(datum_core::pipeflow::FUNCTIONS.iter()).chain(datum_core::heat::FUNCTIONS.iter()).chain(datum_core::electrical::FUNCTIONS.iter()).chain(datum_core::mechanical::FUNCTIONS.iter()).chain(datum_core::hvac::FUNCTIONS.iter()).chain(datum_core::calculus::FUNCTIONS.iter()).copied().collect() }
+    let groups = datum_core::function_groups();
+    Lists { units: datum_core::units::list(), constants: eval::CONSTANTS.to_vec(), functions: groups.iter().flat_map(|g| g.1.iter()).copied().collect(), groups }
 }
 
 #[tauri::command]

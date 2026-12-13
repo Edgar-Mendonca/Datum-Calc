@@ -5,9 +5,8 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { Chart, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
 import { MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
-import { out, act, call, openMenu, openDialog, setSelId, toast } from "./store";
+import { out, act, call, openMenu, openDialog, toast } from "./store";
 import { Dialog, Icon } from "./ui";
-import { Help } from "./help";
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend);
 
@@ -150,20 +149,3 @@ export const ImageView = (p: { r: Region }) => (
   </figure>
 );
 
-/** Every name on the sheet with its value and unit; a click selects the line that defines it. */
-export const VarsPanel = () => {
-  const vars = () => out()?.calc.vars ?? [];
-  return (
-    <aside class="vars">
-      <header>Variables <Help k="vars" /></header>
-      <Show when={vars().length} fallback={<p class="muted">Every name the sheet defines appears here with its value and unit.</p>}>
-        <table class="vlist"><tbody><For each={vars()}>{v => <tr onClick={() => setSelId(v.id)} title="Go to the line that defines it"><td><Tex s={v.tex} /></td><td class="r">{v.value}</td><td>{v.unit}</td></tr>}</For></tbody></table>
-      </Show>
-      <Show when={(out()?.calc.checks ?? 0) > 0}>
-        <div class="vsum"><b>Checks</b> {out()!.calc.checks - out()!.calc.failed} of {out()!.calc.checks} pass{out()!.calc.failed ? <span class="failn"> · {out()!.calc.failed} fail</span> : ""}</div>
-        <table class="vchecks"><tbody><For each={(out()?.calc.regions ?? []).filter(r => r.check)}>{r => <tr onClick={() => setSelId(r.id)} title="Go to the check"><td><Tex s={r.latex} /></td><td class="r">{ratio(r.check!.ratio)}</td><td><Badge pass={r.check!.pass} /></td></tr>}</For></tbody></table>
-      </Show>
-      <Show when={(out()?.calc.errors ?? 0) > 0}><div class="vsum errn">{out()!.calc.errors} line{out()!.calc.errors > 1 ? "s" : ""} with errors</div></Show>
-    </aside>
-  );
-};

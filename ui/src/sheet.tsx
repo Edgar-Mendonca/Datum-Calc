@@ -4,7 +4,7 @@ import { ErrorBoundary, For, Index, Show, createEffect, createMemo, createResour
 import { MatLibrary, Material, Region, TableData } from "./api";
 import { act, call, out, S, selId, setSelId, editId, setEditId, zoom, openMenu, toast, shown, foldedOver } from "./store";
 export { shown };
-import { C, setField } from "./cmds";
+import { C, setField, savePos } from "./cmds";
 import * as D from "./dialogs";
 import { Help } from "./help";
 import { PAPERS } from "./print";
@@ -42,7 +42,7 @@ const Editor = (p: { r: Region }) => {
     } else if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); commit(); setEditId(0); }
   };
   return <textarea ref={el} class="redit" spellcheck={p.r.kind === "text"} rows="1" onInput={fit} onKeyDown={key}
-    onBlur={e => { commit(); if (editId() === p.r.id && !(e.relatedTarget as HTMLElement | null)?.closest(".top, .ribbon")) setEditId(0); }} placeholder={PH[p.r.kind] ?? "Text, a heading or a reference"} />;
+    onBlur={e => { savePos(p.r.id, e.currentTarget.selectionStart, e.currentTarget.selectionEnd); commit(); if (editId() === p.r.id && !(e.relatedTarget as HTMLElement | null)?.closest(".top, .ribbon")) setEditId(0); }} placeholder={PH[p.r.kind] ?? "Text, a heading or a reference"} />;
 };
 
 /** The table editor: names, units and formulas over the cells. Edits stay local until it closes, so typing

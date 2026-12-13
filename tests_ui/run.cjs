@@ -106,11 +106,32 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click(".menu button:has-text('Other unit')"); await p.waitForTimeout(120);
   await p.fill(".dlg input.find", "kN*m/s"); await p.click(".dlg footer .btn.pri"); await p.waitForTimeout(120);
   check("Other unit… sets a typed unit", (await lastApply()).includes('"value":"kN*m/s"'), await lastApply());
-  const vars = await p.$$eval(".vars .vlist tr", rs => rs.map(r => r.textContent));
-  check("the Variables panel lists every name with its value", vars.length === 9 && vars.some(v => v.includes("19.61") && v.includes("kW")), JSON.stringify(vars));
-  check("the panel counts the checks and errors", (await p.textContent(".vars")).includes("1 of 1 pass") && (await p.textContent(".vars")).includes("1 line with errors"));
-  await p.click(".vars .vlist tr:nth-child(2)"); await p.waitForTimeout(100);
+  // The pane at the left (0.2.24): Steps lists the calculation in order; a click goes to the line.
+  check("the Steps pane is open beside the sheet", (await p.$$(".lpane[data-pane='steps']")).length === 1 && (await p.$eval(".lpane", el => el.getBoundingClientRect().right <= document.querySelector(".canvas").getBoundingClientRect().left + 1)));
+  const steps = await p.$$eval(".pstep", rs => rs.map(r => r.textContent));
+  check("Steps lists each line with its result, check and error", steps.some(t => t.includes("P = ρ·g·Q·H/η") && t.includes("19.61 kW")) && steps.some(t => t.includes("PASS") && t.includes("0.89")) && steps.some(t => t.includes("error")) && steps.some(t => t.includes("m³/h")), JSON.stringify(steps));
+  check("Steps groups the lines under their heading", (await p.$$(".phead")).length >= 1);
+  check("the inputs are highlighted in Steps", (await p.$$(".pstep.inp")).length === 4);
+  await p.click(".pstep:has-text('P = ρ·g·Q·H/η')"); await p.waitForTimeout(100);
+  check("clicking a step selects its line", await (await R(5)).evaluate(e => e.classList.contains("sel")));
+  await p.focus(".steps"); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(80);
+  check("the arrow keys move from step to step", await (await R(6)).evaluate(e => e.classList.contains("sel")));
+  await p.fill(".pfind", "motor"); await p.waitForTimeout(80);
+  check("the search finds the steps with a name", (await p.$$(".pstep")).length === 2);
+  await p.fill(".pfind", ""); await p.waitForTimeout(50);
+  await p.click(".side button:has-text('Variables')"); await p.waitForTimeout(120);
+  const vars = await p.$$eval(".lpane .vlist tr", rs => rs.map(r => r.textContent));
+  check("the Variables pane lists every name with its value", vars.length === 9 && vars.some(v => v.includes("19.61") && v.includes("kW")), JSON.stringify(vars));
+  await p.click(".lpane .vlist tr:nth-child(2)"); await p.waitForTimeout(100);
   check("clicking a variable selects its line", await (await R(2)).evaluate(e => e.classList.contains("sel")));
+  check("a variable shows where it is used", /Defined in step 2, used in step/.test(await p.textContent(".vwhere")), await p.textContent(".vwhere"));
+  await p.click(".side button:has-text('Checks')"); await p.waitForTimeout(120);
+  check("the Checks pane counts the checks and lists the errors", (await p.textContent(".lpane")).includes("1 of 1 pass") && (await p.textContent(".lpane")).includes("1 line with errors"));
+  check("the sidebar marks Checks with the lines that need a look", (await p.textContent(".side .sbadge")) === "1");
+  await p.click(".side button:has-text('Checks')"); await p.waitForTimeout(100);
+  check("clicking the open pane closes it", (await p.$$(".lpane")).length === 0);
+  await p.keyboard.press("Control+b"); await p.waitForTimeout(100);
+  check("Ctrl+B opens it again", (await p.$$(".lpane[data-pane='checks']")).length === 1);
   check("the status bar counts the checks", (await p.textContent(".status")).includes("1/1 checks pass"));
 
   // 4c. Tables, pictures, paste and the units list (0.1.2).
@@ -136,22 +157,36 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.evaluate(async () => { const dt = new DataTransfer(); const b = await (await fetch("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")).blob(); dt.items.add(new File([b], "p.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true })); }); await p.waitForTimeout(300);
   check("pasting a picture adds a picture region", (await lastApply()).includes('"kind":"image"') && (await lastApply()).includes("data:image/png"), (await lastApply()).slice(0, 120));
   await p.click(".tabs > button:text-is('Units')"); await p.waitForTimeout(80);
-  await p.evaluate(() => { window.__TAURI__.core.invoke = ((orig) => async (c, a) => c === "lists" ? { units: [["kW", "kilowatt", "Power", "m²·kg/s³"], ["hp", "horsepower (mechanical)", "Power", "m²·kg/s³"], ["psi", "pound-force per square inch", "Pressure", "kg/(m·s²)"]], constants: [["g", "standard gravity"]], functions: [["sqrt(x)", "square root"]] } : orig(c, a))(window.__TAURI__.core.invoke); });
   await p.click(".ribbon button:has-text('All Units')"); await p.waitForTimeout(200);
-  check("the units list groups units by kind", (await p.$$eval(".ulist h4", h => h.map(x => x.textContent))).join() === "Power,Pressure");
-  await p.fill(".ulhead .find", "psi"); await p.waitForTimeout(80);
-  check("the units list searches", (await p.$$(".ulist tr")).length === 1);
-  await p.keyboard.press("Escape");
-  await p.keyboard.press("Escape");
+  check("Units › All Units opens the Units pane, units grouped by kind", (await p.$$(".lpane[data-pane='units']")).length === 1 && (await p.$$eval(".lpane .pgrp", h => h.map(x => x.textContent))).some(t => t.startsWith("▸ Pressure")));
+  await p.fill(".pfind", "psi"); await p.waitForTimeout(80);
+  check("the Units pane searches", (await p.$$eval(".pfn.unit code", c => c.map(x => x.textContent))).includes("psi"));
+  await p.fill(".pfind", ""); await p.keyboard.press("Escape");
 
   // 5. Ribbon: the seven tabs, symbols type into the editor, no sideways scrolling.
   const tabs = await p.$$eval(".tabs > button:not(.file):not(.ribmin)", bs => bs.map(b => b.textContent));
   check("ribbon tabs", JSON.stringify(tabs) === JSON.stringify(["Home", "Insert", "Math", "Engineering", "Units", "Check", "View", "Help"]), JSON.stringify(tabs));
   await (await p.$$(".region"))[3].dblclick(); await p.waitForTimeout(120);
-  await p.click(".tabs > button:text-is('Math')"); await p.waitForTimeout(100);
-  await p.click(".rb.key:text-is('σ')"); await p.waitForTimeout(80);
-  check("a Greek key types its name into the editor", (await p.$eval(".region.editing textarea", t => t.value)).endsWith("sigma"));
+  await p.click(".side button:has-text('Symbols')"); await p.waitForTimeout(100);
+  await p.click(".psym button:text-is('σ')"); await p.waitForTimeout(80);
+  check("a Greek letter in the Symbols pane types its name into the editor", (await p.$eval(".region.editing textarea", t => t.value)).endsWith("sigma"));
   await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  await (await R(6)).click(); await p.waitForTimeout(80);
+  await p.click(".psym button:text-is('√')"); await p.waitForTimeout(150);
+  check("with no line being edited, a symbol goes into the selected line where its cursor was", await p.$eval(".region.editing textarea", t => t.value.includes("sqrt()") && t.selectionStart === t.value.indexOf("sqrt(") + 5).catch(() => false));
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  await p.click(".side button:has-text('Functions')"); await p.waitForTimeout(150);
+  await p.fill(".pfind", "pressure drop"); await p.waitForTimeout(100);
+  check("the Functions pane finds a function by what it does", (await p.textContent(".lpane")).includes("pipe_dp"));
+  await (await R(6)).click(); await p.waitForTimeout(80);
+  await p.click(".pfn:has-text('pipe_dp')"); await p.waitForTimeout(150);
+  check("a function goes in with its argument places, the cursor in the first", await p.$eval(".region.editing textarea", t => t.value.includes("pipe_dp(, , , , , )") && t.value.slice(0, t.selectionStart).endsWith("pipe_dp(")).catch(() => false));
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  await p.click(".tabs > button:text-is('Engineering')"); await p.waitForTimeout(100);
+  await p.click(".ribbon button:has-text('Electrical')"); await p.waitForTimeout(100);
+  check("Engineering › a field lists its functions by what they give", (await p.textContent(".menu")).includes("isc3") && (await p.$$(".menu button")).length > 10);
+  await p.keyboard.press("Escape"); await p.mouse.click(900, 700); await p.waitForTimeout(80);
+  await p.click(".side button:has-text('Steps')"); await p.waitForTimeout(100);
   for (const t of tabs) {
     await p.click(`.tabs > button:text-is('${t}')`); await p.waitForTimeout(60);
     const over = await p.$eval(".ribbon", r => r.scrollWidth - r.clientWidth);
@@ -180,10 +215,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click(".tabs > button:text-is('View')"); await p.waitForTimeout(80);
   await p.click(".ribbon button:has-text('Numbers')"); await p.waitForTimeout(120);
   check("View › Numbers turns on the substituted line", (await lastApply()).includes('"field":"subst"') && (await lastApply()).includes('"value":true'), await lastApply());
-  check("the side panel lists the checks with their badges", (await p.$$(".vars .vchecks tr")).length === 1 && (await p.textContent(".vars .vchecks")).includes("PASS"));
-  await p.click(".vars .vchecks tr"); await p.waitForTimeout(100);
+  await p.click(".side button:has-text('Checks')"); await p.waitForTimeout(100);
+  check("the Checks pane lists the checks with their badges", (await p.$$(".lpane .vchecks tr")).length === 1 && (await p.textContent(".lpane .vchecks")).includes("PASS"));
+  await p.click(".lpane .vchecks tr"); await p.waitForTimeout(100);
   check("clicking a listed check selects it", await (await R(7)).evaluate(e => e.classList.contains("sel")));
-  const badgeW = await p.$eval(".vars .vchecks .badge", b => b.scrollWidth <= b.clientWidth + 1);
+  const badgeW = await p.$eval(".lpane .vchecks .badge", b => b.scrollWidth <= b.clientWidth + 1);
   check("the check badge in the panel is not cut", badgeW);
 
   // 5d. Figures per sheet, Duplicate, Insert Above (0.1.6).
@@ -277,13 +313,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const bode = [(await p6.$$(".cpage canvas")).length, (await p6.$$(".cpage .katex-error")).length, /log[\s\u00a0]scale/.test(await p6.textContent(".cpage")), (await p6.$$(".cpage .rerr")).length];
   check("Bode plots draw on a log frequency axis", bode[0] === 2 && bode[1] === 0 && bode[2] && bode[3] === 0, JSON.stringify(bode));
   await p6.click(".tabs > button:text-is('Math')"); await p6.waitForTimeout(100);
-  check("the Math tab has the complex keys", (await p6.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["j", "∠", "dB"].includes(t)).length === 3);
+  check("the Math tab opens the Symbols pane, with the complex keys", (await p6.click(".ribbon .rb:has-text('Symbols')"), await p6.$$eval(".lpane .psym button", bs => bs.map(b => b.textContent))).filter(t => ["j", "∠", "dB"].includes(t)).length === 3);
   await p6.close();
 
   // 13c. Exact maths: algebra results and fractions draw; View › Fractions and the Algebra keys (0.2.0).
   const p7 = await b.newPage({ viewport: { width: 1440, height: 900 } });
   p7.on("pageerror", e => errors.push(String(e)));
-  await p7.addInitScript(st => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, fix.alg);
+  await p7.addInitScript(([st, lists]) => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "lists" ? lists : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, [fix.alg, fix.lists]);
   await p7.goto(url); await p7.waitForTimeout(500); await p7.click(".bs aside .back"); await p7.waitForTimeout(500);
   const algText = (await p7.textContent(".cpage")).replace(/[\s  ]/g, "");
   check("algebra results draw as maths", algText.includes("x2+2x+1") && algText.includes("(2x+1)(x−1)") && algText.includes("(x+1)3") && (await p7.$$(".cpage .katex-error")).length === 0 && (await p7.$$(".cpage .rerr")).length === 0, algText.slice(0, 300));
@@ -301,19 +337,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p7.keyboard.press("Tab"); await p7.keyboard.press("Control+z");
   check("Tab indents selected program lines, Shift+Tab outdents, Ctrl+Z undoes", tabbed.startsWith("  s = 0\n  for i in 1 .. 10\n") && back.startsWith("s = 0\nfor i in") && (await ed.inputValue()) === back, JSON.stringify([tabbed.slice(0, 40), back.slice(0, 30)]));
   await p7.keyboard.press("Escape"); await p7.waitForTimeout(100);
-  await p7.click(".tabs > button:text-is('Math')"); await p7.waitForTimeout(100);
-  check("the Math tab has the Calculus keys, and an integral draws as ∫ with its result", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["∫", "d/dx", "roots"].includes(t)).length === 3 && algText.includes("∫") && algText.includes("=9"), algText.slice(-80));
-  check("the Math tab has the Algebra keys", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["simplify", "expand", "factor"].includes(t)).length === 3);
+  await p7.click(".tabs > button:text-is('Math')"); await p7.waitForTimeout(100); const rib7 = await p7.$$eval(".ribbon .rb", bs => bs.map(b => b.textContent));
+  check("the Math tab has the Calculus buttons, and an integral draws as ∫ with its result", ["Integral", "Derivative", "Polynomial Roots"].every(t => rib7.includes(t)) && algText.includes("∫") && algText.includes("=9"), algText.slice(-80));
+  check("the Math tab has the Algebra buttons", ["Simplify", "Expand", "Factor"].every(t => rib7.includes(t)));
   await p7.click(".tabs > button:text-is('Engineering')"); await p7.waitForTimeout(100);
-  check("the Engineering tab has the Properties keys, and properties draw with their fluid", (await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent))).filter(t => ["water", "steam", "gas"].includes(t)).length === 3 && algText.includes("3214kJ/kg") && algText.includes("CO2") && (await p7.$$(".cpage .katex-error")).length === 0, algText.slice(-200));
-  const keys7 = await p7.$$eval(".ribbon .rb.key", bs => bs.map(b => b.textContent));
-  check("the Engineering tab has the HVAC keys, and a dew point shows", ["W", "h air", "T dew", "p_ws", "D duct"].every(t => keys7.includes(t)) && algText.includes("=20.28∘C"), algText.slice(-120));
-  check("the Engineering tab has the Mechanical keys, and a von Mises stress shows", ["σ vM", "fatigue", "Pcr", "L10", "Lamé"].every(t => keys7.includes(t)) && algText.includes("=149.3MPa"), algText.slice(-120));
-  check("the Engineering tab has the Electrical keys, and a short-circuit current shows", ["R cable", "ΔU", "Ik", "seq", "Q pf"].every(t => keys7.includes(t)) && algText.includes("=27.55kA"), algText.slice(-120));
-  check("the Engineering tab has the Heat keys, and an effectiveness shows", ["LMTD", "ε-NTU", "Nu tube", "Nu free", "erf"].every(t => keys7.includes(t)) && algText.includes("=0.5647"), algText.slice(-120));
-  check("the Engineering tab has the Flow keys, and a pipe's pressure drop shows", ["Δp pipe", "f", "ns", "orifice", "a wave"].every(t => keys7.includes(t)) && algText.includes("=35.42kPa"), algText.slice(-120));
-  check("the Engineering tab has the Signals keys, and a sampled signal's dominant frequency shows", ["spectrum", "rms", "THD", "filter", "∫ dt"].every(t => keys7.includes(t)) && algText.includes("fpeak") && algText.includes("=50Hz"), algText.slice(-120));
-  check("the Engineering tab has the Dynamics keys; poles show in pairs and the step response draws", ["G(s)", "step", "poles", "OS", "PM"].every(t => keys7.includes(t)) && algText.includes("1.732j") && (await p7.$$(".cpage .region canvas")).length >= 1, algText.slice(-160));
+  const fieldMenu = async l => { await p7.click(`.ribbon .rb:has-text("${l}")`); await p7.waitForTimeout(60); const ks = await p7.$$eval(".menu button", bs => bs.map(b => b.textContent)); await p7.keyboard.press("Escape"); return ks.join(" "); };
+  const has = (ks, ns) => ns.every(n => ks.includes(n));
+  check("the Engineering tab has the Properties menu, and properties draw with their fluid", has(await fieldMenu("Properties"), ["water_h", "water_psat", "gas_cp"]) && algText.includes("3214kJ/kg") && algText.includes("CO2") && (await p7.$$(".cpage .katex-error")).length === 0, algText.slice(-200));
+  check("the Engineering tab has the HVAC menu, and a dew point shows", has(await fieldMenu("HVAC"), ["psy_w", "psy_dew", "deq_rect"]) && algText.includes("=20.28∘C"), algText.slice(-120));
+  check("the Engineering tab has the Mechanical menu, and a von Mises stress shows", has(await fieldMenu("Mechanical"), ["vonmises", "buckling", "l10_ball"]) && algText.includes("=149.3MPa"), algText.slice(-120));
+  check("the Engineering tab has the Electrical menu, and a short-circuit current shows", has(await fieldMenu("Electrical"), ["isc3", "vdrop3", "symcomp"]) && algText.includes("=27.55kA"), algText.slice(-120));
+  check("the Engineering tab has the Heat menu, and an effectiveness shows", has(await fieldMenu("Heat"), ["lmtd", "eff_counter", "nu_dittus", "erf"]) && algText.includes("=0.5647"), algText.slice(-120));
+  check("the Engineering tab has the Flow menu, and a pipe's pressure drop shows", has(await fieldMenu("Flow"), ["pipe_dp", "fdarcy", "orifice_m", "wavespeed"]) && algText.includes("=35.42kPa"), algText.slice(-120));
+  check("the Engineering tab has the Signals menu, and a sampled signal's dominant frequency shows", has(await fieldMenu("Signals"), ["spectrum", "rms", "thd", "filter"]) && algText.includes("fpeak") && algText.includes("=50Hz"), algText.slice(-120));
+  check("the Engineering tab has the Dynamics menu; poles show in pairs and the step response draws", has(await fieldMenu("Dynamics"), ["step", "poles", "overshoot", "pm"]) && algText.includes("1.732j") && (await p7.$$(".cpage .region canvas")).length >= 1, algText.slice(-160));
   await p7.click(".tabs > button:text-is('View')"); await p7.waitForTimeout(100);
   await p7.click(".ribbon button:has-text('Fractions')"); await p7.waitForTimeout(120);
   const fr = await p7.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop() ?? null));
@@ -328,7 +365,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p8.addInitScript(([st, lib]) => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "materials" ? lib : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, [fix.mat, lib]);
   await p8.goto(url); await p8.waitForTimeout(500); await p8.click(".bs aside .back"); await p8.waitForTimeout(500);
   check("a material region draws its datasheet", (await p8.$$(".cpage .matview .ctable.mat tr")).length >= 10 && (await p8.textContent(".cpage .matview")).includes("Structural steel, EN S355") && (await p8.textContent(".cpage .matsrc")).includes("not design values") && (await p8.$$(".cpage .katex-error")).length === 0);
-  check("its names work in the lines below", (await p8.$$(".cpage .badge.pass")).length === 1 && (await p8.textContent(".vars")).includes("360"));
+  check("its names work in the lines below", (await p8.$$(".cpage .badge.pass")).length === 1 && (await p8.click(".side button:has-text('Variables')"), await p8.textContent(".lpane")).includes("360"));
   await p8.dblclick(".cpage .region.k-material"); await p8.waitForTimeout(400);
   // Renaming a region that names only its material's id keeps the material (review of 0.2.1).
   await p8.fill(".matedit input.matname", "s355 "); await p8.dispatchEvent(".matedit input.matname", "change"); await p8.waitForTimeout(150);
@@ -483,11 +520,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const rib = await ps.$eval(".ribbon", el => [el.scrollWidth, el.clientWidth]);
   check("the ribbon never scrolls sideways", rib[0] <= rib[1] + 1 && (await ps.$$(".grp[data-fit='4']")).length > 0, String(rib));
   await ps.click(".grp[data-fit='4'] .gfold >> nth=-1"); await ps.waitForTimeout(100);
-  check("a folded group opens its commands, named", await ps.$eval(".grp.open .items", el => getComputedStyle(el).display !== "none" && el.textContent.includes("All Functions")));
+  check("a folded group opens its commands, named", await ps.$eval(".grp.open .items", el => getComputedStyle(el).display !== "none" && el.textContent.includes("Factor")));
   await ps.click(".grp.open .gfold"); await ps.waitForTimeout(100);
   check("its button closes it again", (await ps.$$(".grp.open")).length === 0);
   await ps.mouse.click(300, 450);
-  check("the Variables panel is out of the way", (await ps.$$(".vars")).length === 0);
+  check("the left pane is out of the way", (await ps.$$(".lpane")).length === 0);
   const pw = await ps.$eval(".canvas", el => [el.scrollWidth, el.clientWidth]);
   check("the page fits the window's width", pw[0] <= pw[1] + 1, String(pw));
   await ps.keyboard.press("Control+F1"); await ps.waitForTimeout(100);
