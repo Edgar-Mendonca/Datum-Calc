@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.24 — 2026-12-13
+
+Easier to work with: everything you write with is in a pane at the left, and the ribbon has named buttons instead of rows of keys.
+
+**The left bar and its panes**
+- A bar at the left opens one pane beside the sheet: Steps, Variables, Checks, Symbols, Functions or Units. Click the open one again to close it, or press Ctrl+B to show or hide the pane; drag its edge to make it wider. It opens as you left it.
+- Steps lists the calculation in order, numbered under its headings, each line with its result and unit, its check with PASS or FAIL and the utilisation, or ⚠ for a line with an error; inputs are marked. A click goes to the line, a double-click edits it, the arrow keys move from step to step, and a search finds a step or a name.
+- Variables lists every name with its value and unit and the step that defines it; a click shows where it is defined and used, and goes there.
+- Checks lists every check, failures first, and the lines with errors; the Checks button counts the failures and errors.
+- Symbols has the operators, Greek letters, complex numbers, calculus and the constants; Functions has every function by field with what it gives, and the statements (check, solve, minimize, ode, fit, plot), found by a search; Units has the common units and every unit by kind. A click types it into the line being edited, or into the selected line, with the cursor where the next value goes.
+
+**A tidy ribbon**
+- The rows of symbol and function keys move into the panes. The Math tab has Integral, Derivative, Polynomial Roots, Minimize, Maximize, Fit to Data, Simplify, Expand and Factor by name; the Engineering tab has a menu per field (Properties, Flow, Heat, Electrical, Mechanical, HVAC, Signals, Dynamics) listing what each function gives.
+- Menus close with Escape.
+- Under 1100 px wide the pane opens over the sheet.
+
+**Checks**
+- UI tests for every pane: Steps, a click and the arrow keys, the search, Variables and where a name is used, Checks with its count, Symbols and Functions typing into a line with the cursor in place, and the field menus.
+
 ## 0.2.23 — 2026-12-11
 
 A new look, in line with the family's other apps, and a window that fits small screens.
