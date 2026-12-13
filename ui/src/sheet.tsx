@@ -42,7 +42,7 @@ const Editor = (p: { r: Region }) => {
     } else if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); commit(); setEditId(0); }
   };
   return <textarea ref={el} class="redit" spellcheck={p.r.kind === "text"} rows="1" onInput={fit} onKeyDown={key}
-    onBlur={e => { savePos(p.r.id, e.currentTarget.selectionStart, e.currentTarget.selectionEnd); commit(); if (editId() === p.r.id && !(e.relatedTarget as HTMLElement | null)?.closest(".top, .ribbon")) setEditId(0); }} placeholder={PH[p.r.kind] ?? "Text, a heading or a reference"} />;
+    onBlur={e => { savePos(p.r.id, e.currentTarget.selectionStart, e.currentTarget.selectionEnd); commit(); if (editId() === p.r.id && !(e.relatedTarget as HTMLElement | null)?.closest(".top, .ribbon, .side, .lpane")) setEditId(0); }} placeholder={PH[p.r.kind] ?? "Text, a heading or a reference"} />;
 };
 
 /** The table editor: names, units and formulas over the cells. Edits stay local until it closes, so typing
@@ -105,7 +105,7 @@ const TableEditor = (p: { r: Region }) => {
     }
   };
   return (
-    <div class="teditor" ref={el} onKeyDown={key} onPaste={paste} onFocusOut={e => { const t = e.relatedTarget as HTMLElement | null; if (!t || (!el.contains(t) && !t.closest(".top, .ribbon"))) commit(); }}>
+    <div class="teditor" ref={el} onKeyDown={key} onPaste={paste} onFocusOut={e => { const t = e.relatedTarget as HTMLElement | null; if (!t || (!el.contains(t) && !t.closest(".top, .ribbon, .side, .lpane"))) commit(); }}>
       <input class="tcapin" placeholder="Caption (optional), such as Pump curve from the data sheet" value={cap()} onInput={e => setCap(e.currentTarget.value)} />
       <table class="ctable edit">
         <thead>

@@ -1,9 +1,9 @@
 // The pane beside the sheet (0.2.24), as in Datum Flow and Mesh: the sidebar chooses what it shows. Steps lists the
 // calculation in order (a click goes to the line), Variables and Checks read it, and Symbols, Functions and Units
 // type into the selected line, so the ribbon keeps only commands.
-import { For, Show, JSX, createMemo, createResource, createSignal, createEffect, on } from "solid-js";
+import { ErrorBoundary, For, Show, JSX, createMemo, createResource, createSignal, createEffect, on } from "solid-js";
 import { Lists, Region } from "./api";
-import { out, S, call, pane, togglePane, paneW, setPaneW, selId, setSelId, setEditId, Pane } from "./store";
+import { out, S, call, pane, togglePane, paneW, setPaneW, narrow, selId, setSelId, setEditId, Pane } from "./store";
 import { typeText } from "./cmds";
 import { outs, Tex, Badge, ratio } from "./calc";
 import { Help } from "./help";
@@ -15,7 +15,7 @@ const GREEK: Record<string, string> = { alpha: "α", beta: "β", gamma: "γ", de
 /** A line as typed, made readable for a list: Greek names as letters, * as ·, <= as ≤, without its note. */
 const pretty = (s: string) => s.split("\n")[0].replace(/\s#.*$/, "")
   .replace(/(^|[^A-Za-z0-9])([A-Za-z]+)(?=[^A-Za-z0-9]|$)/g, (m, a, w) => GREEK[w] ? a + GREEK[w] : m)
-  .replace(/\^(-?\d+)/g, (_, d: string) => [...d].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]).join(""))
+  .replace(/\^(-?\d+)(?![.\d])/g, (_, d: string) => [...d].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]).join(""))
   .replace(/\*/g, "·").replace(/<=/g, "≤").replace(/>=/g, "≥").replace(/\s+/g, " ").trim();
 const KIND_NAME: Record<string, string> = { plot: "plot", table: "table", image: "picture", material: "material", program: "program", solve: "solve" };
 const isHead = (r: Region) => r.kind === "text" && (r.style === "heading" || r.style === "subheading");
@@ -41,7 +41,7 @@ const Steps = () => {
     return rs.map(r => {
       if (r.kind === "text" && r.style === "heading") { head = r.id; sub = 0; return { r, n: 0, head: 0, sub: 0 }; }
       if (r.kind === "text" && r.style === "subheading") { sub = r.id; return { r, n: 0, head, sub: 0 }; }
-      return { r, n: ++n, head, sub };
+      return { r, n: r.kind === "text" && !r.text.trim() ? 0 : ++n, head, sub };
     });
   });
   const label = (r: Region) => r.kind === "table" ? `Table${r.text ? `: ${r.text}` : ""}` : r.kind === "image" ? `Picture${r.text ? `: ${r.text}` : ""}` : r.kind === "material" ? `Material${r.text ? `: ${r.text}` : ""}` : r.kind === "program" ? `Program: ${pretty(r.text)}` : pretty(r.text) || "(empty)";
@@ -54,12 +54,18 @@ const Steps = () => {
     return KIND_NAME[r.kind] ? <span class="pval">{KIND_NAME[r.kind]}</span> : "";
   };
   const shown = () => rows().filter(x => (q() ? has(q(), x.r.text) && !isHead(x.r) : !shut().includes(x.head) && !shut().includes(x.sub)) && (x.r.kind !== "text" || isHead(x.r) || q() || x.r.text.trim()));
-  const move = (d: number) => { const s = shown().filter(x => !isHead(x.r)); const i = s.findIndex(x => x.r.id === selId()); const t = s[Math.max(0, Math.min(s.length - 1, i < 0 ? 0 : i + d))]; if (t) setSelId(t.r.id); };
+  const move = (d: number) => {
+    const s = shown(), i = s.findIndex(x => x.r.id === selId());
+    let j = i < 0 ? (d > 0 ? -1 : s.length) : i;
+    do j += d; while (j >= 0 && j < s.length && isHead(s[j].r));
+    const t = s[j] ?? (i >= 0 && !isHead(s[i].r) ? undefined : s.find(x => !isHead(x.r)));
+    if (t) setSelId(t.r.id);
+  };
   createEffect(on(selId, id => queueMicrotask(() => list?.querySelector<HTMLElement>(`[data-step="${id}"]`)?.scrollIntoView({ block: "nearest" }))));
   return (
     <Frame title="Steps" help="steps" count={String(rows().filter(x => x.n).length)} find={[q, setQ, "Find a step or a name"]}>
       <div class="steps" ref={list} role="listbox" aria-label="Steps of the calculation" tabindex="0"
-        onKeyDown={e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); } else if (e.key === "Enter" && selId()) { e.preventDefault(); setEditId(selId()); } }}>
+        onKeyDown={e => { if ((e.target as HTMLElement).closest("button")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); } else if (e.key === "Enter" && selId()) { e.preventDefault(); setEditId(selId()); } }}>
         <Show when={rows().length} fallback={<p class="muted pempty">The calculation's lines appear here in order as you write them: click one to go to it.</p>}>
           <For each={shown()}>{x => isHead(x.r)
             ? <button class="phead" classList={{ sub: x.r.style === "subheading", on: selId() === x.r.id }} data-step={x.r.id} aria-expanded={!shut().includes(x.r.id)}
@@ -77,7 +83,7 @@ const Steps = () => {
 const Vars = () => {
   const [q, setQ] = createSignal(""), [pick, setPick] = createSignal("");
   const vars = () => (out()?.calc.vars ?? []).filter(v => has(q(), v.name, v.value, v.unit));
-  const num = (id: number) => { let n = 0; for (const r of S().regions) { if (!isHead(r)) n++; if (r.id === id) return n; } return 0; };
+  const num = (id: number) => { let n = 0; for (const r of S().regions) { if (!isHead(r) && (r.kind !== "text" || r.text.trim())) n++; if (r.id === id) return n; } return 0; };
   const uses = (name: string, def: number) => { const re = new RegExp(`(^|[^A-Za-z0-9_])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`); return S().regions.filter(r => r.id !== def && r.kind !== "text" && re.test(r.text)); };
   const v = () => out()?.calc.vars.find(x => x.name === pick());
   return (
@@ -109,7 +115,7 @@ const Checks = () => {
 
 /** A key: what it shows, what it types (| marks where the cursor goes) and what it is. */
 type Key = [string, string, string?];
-const put = (t: string) => { const i = t.indexOf("|"); return i < 0 ? typeText(t) : typeText(t.replace("|", ""), t.length - 1 - i); };
+const put = (t: string, line = false) => { const i = t.indexOf("|"); return i < 0 ? typeText(t, 0, line) : typeText(t.replace("|", ""), t.length - 1 - i, line); };
 const SYMBOLS: [string, Key[]][] = [
   ["Operators", [["+", " + "], ["−", " - "], ["×", "*"], ["÷", "/"], ["xⁿ", "^", "power"], ["√", "sqrt(|)", "square root"], ["( )", "(|)", "brackets"], ["=", " = "], ["≤", " <= "], ["≥", " >= "], ["<", " < "], [">", " > "], ["x₁", "_", "subscript: an underscore, then the subscript"], ["..", " .. ", "a range: x = 0, 0.1 .. 10"], ["[ ]", "[|]", "a vector: [1, 2, 3]"], ["#", "  # ", "a note after the line"]]],
   ["Greek", Object.entries(GREEK).map(([n, g]) => [g, n, n] as Key)],
@@ -152,7 +158,7 @@ const Functions = () => {
   const [q, setQ] = createSignal(""), [open, setOpen] = createSignal<string[]>(["Statements"]);
   const groups = () => [["Statements", STATEMENTS.map(s => [s[0], s[2]] as [string, string])] as [string, [string, string][]], ...(lists()?.groups ?? [])]
     .map(([g, fs]) => [g, fs.filter(f => has(q(), f[0], f[1], g))] as [string, [string, string][]]).filter(g => g[1].length);
-  const insert = (g: string, sig: string) => g === "Statements" ? put(STATEMENTS.find(x => x[0] === sig)![1]) : typeText(...template(sig));
+  const insert = (g: string, sig: string) => g === "Statements" ? put(STATEMENTS.find(x => x[0] === sig)![1], true) : typeText(...template(sig));
   return (
     <Frame title="Functions" help="functions" find={[q, setQ, "Find: pressure drop, steam, rms …"]}>
       <For each={groups()}>{([g, fs]) => { const shownOpen = () => !!q() || open().includes(g); return <section class="psec fn">
@@ -182,10 +188,16 @@ const PANES: Record<Pane, () => JSX.Element> = { steps: Steps, vars: Vars, check
 /** The open pane, with a grip at its right edge to make it wider or narrower (kept for next time). */
 export const SidePane = () => {
   const grip = (e: PointerEvent) => {
-    const x0 = e.clientX, w0 = paneW(), el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);
-    const mv = (ev: PointerEvent) => setPaneW(Math.max(220, Math.min(560, w0 + ev.clientX - x0)));
-    const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); };
-    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up);
+    e.preventDefault();
+    const x0 = e.clientX, w0 = paneW(), el = e.currentTarget as HTMLElement, aside = el.parentElement!; el.setPointerCapture(e.pointerId);
+    let w = w0;
+    const mv = (ev: PointerEvent) => { w = Math.max(220, Math.min(560, w0 + ev.clientX - x0)); aside.style.width = `${w}px`; };
+    const up = () => { for (const n of ["pointermove", "pointerup", "pointercancel", "lostpointercapture"]) el.removeEventListener(n, n === "pointermove" ? mv as EventListener : up); setPaneW(w); };
+    el.addEventListener("pointermove", mv); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, up);
   };
-  return <Show when={pane()}>{k => <aside class="lpane" data-pane={k()} style={{ width: `${paneW()}px` }} aria-label={`${k()} pane`}>{PANES[k()]()}<div class="pgrip" title="Drag to make the pane wider or narrower" onPointerDown={grip} /></aside>}</Show>;
+  // Keyed, so another pane (or closing and opening again) also clears a pane that could not be shown.
+  return <Show when={pane()} keyed>{k => <aside class="lpane" data-pane={k} style={{ width: `min(${paneW()}px, 85%)` }} aria-label={`${k} pane`}
+    onKeyDown={e => { if (e.key === "Escape" && narrow()) { e.preventDefault(); togglePane(k); } }}>
+    <ErrorBoundary fallback={<p class="muted pempty">The pane could not be shown. <button class="lnk" onClick={() => togglePane(k)}>Close it</button></p>}>{PANES[k]()}</ErrorBoundary>
+    <div class="pgrip" title="Drag to make the pane wider or narrower" onPointerDown={grip} /></aside>}</Show>;
 };

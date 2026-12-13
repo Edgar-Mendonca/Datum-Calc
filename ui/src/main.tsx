@@ -29,7 +29,7 @@ const Side = () => {
   const badge = (k: Pane) => k === "checks" ? (out()?.calc.failed || out()?.calc.errors || 0) : 0;
   return (
     <nav class="side" aria-label="Panes">
-      <For each={PANES}>{([k, i, l, t]) => <button classList={{ on: pane() === k }} aria-pressed={pane() === k} onClick={() => togglePane(k)} title={`${l}: ${t}`}><Icon n={i} /><span>{l}</span><Show when={badge(k)}><i class="sbadge">{badge(k)}</i></Show></button>}</For>
+      <For each={PANES}>{([k, i, l, t]) => <button classList={{ on: pane() === k }} aria-pressed={pane() === k} onMouseDown={e => e.preventDefault()} onClick={() => togglePane(k)} title={`${l}: ${t}`}><Icon n={i} /><span>{l}</span><Show when={badge(k)}><i class="sbadge">{badge(k)}</i></Show></button>}</For>
       <hr />
       <button onClick={() => D.titleBlock()} title="Setup: the title block"><Icon n="setup" /><span>Setup</span></button>
       <button onClick={() => C.print()} title="Print or save as PDF"><Icon n="print" /><span>Print</span></button>
@@ -105,7 +105,7 @@ const App = () => {
       <main class="work">
         <Side />
         <div class="content"><Show when={out()}>
-          <ErrorBoundary fallback={<aside class="lpane"><p class="muted pempty">The pane could not be shown.</p></aside>}><SidePane /></ErrorBoundary>
+          <SidePane />
           <ErrorBoundary fallback={(e, reset) => <div class="crash"><h3>The sheet could not be shown</h3><p>{String(e).slice(0, 300)}</p><p>Your work is safe: save it (Ctrl+S), then try again. Please report this on GitHub (Help › Report an Issue).</p><button class="btn pri" onClick={reset}>Try again</button></div>}><SheetView /></ErrorBoundary>
         </Show></div>
       </main>

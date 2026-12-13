@@ -1,5 +1,5 @@
 // Commands shared by the ribbon, menus, keys and Tell Me.
-import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, togglePane, editId, S, shown, section } from "./store";
+import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, togglePane, S, shown, section } from "./store";
 import { Kind, Out } from "./api";
 import * as D from "./dialogs";
 import { outs, ratio } from "./calc";
@@ -26,22 +26,28 @@ let lastPos: { id: number; a: number; b: number } | null = null;
 export const savePos = (id: number, a: number, b: number) => { lastPos = { id, a, b }; };
 const frame = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 const TYPED: Kind[] = ["math", "check", "solve", "plot", "program", "text"];
-/** Types text where the cursor is. With no region being edited, it goes into the selected line where its cursor
- *  was left (when a symbol, function or unit is clicked in a pane), or into a new math line below. */
-export const typeText = async (t: string, back = 0) => {
-  if ((!field || !document.body.contains(field)) && out()) {
+/** Types text where the cursor is: in the line or table cell being edited, else in the selected line where its
+ *  cursor was last left (or an empty selected line), else in a new math line below. A whole statement (`line`)
+ *  goes on a new line unless the line being edited is empty. Clicks are typed one after another. */
+let typing = Promise.resolve();
+export const typeText = (t: string, back = 0, line = false) => (typing = typing.then(() => typeNow(t, back, line)));
+const typeNow = async (t: string, back: number, line: boolean) => {
+  const cell = document.activeElement instanceof HTMLInputElement && document.activeElement.closest(".teditor") ? document.activeElement : null;
+  const live = () => !!field && document.body.contains(field);
+  let f: HTMLInputElement | HTMLTextAreaElement | null = cell ?? (live() ? field : null);
+  if (!f && out()) {
     const r = S().regions.find(x => x.id === selId());
-    if (r && TYPED.includes(r.kind) && editId() !== r.id) {
-      setEditId(r.id); await frame();
-      if (field && lastPos?.id === r.id) field.selectionStart = field.selectionEnd = Math.min(lastPos.b, field.value.length);
-    } else if (!r || !TYPED.includes(r.kind)) { await C.insert("math"); await frame(); }
-  }
-  if (!field || !document.body.contains(field)) return toast("Select a line on the sheet, then click the symbol.");
-  const a = field.selectionStart, b = field.selectionEnd;
-  field.setRangeText(t, a, b, "end");
-  if (back) field.selectionStart = field.selectionEnd = a + t.length - back;
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.focus();
+    const resume = r && TYPED.includes(r.kind) && !line && (lastPos?.id === r.id || !r.text.trim());
+    if (resume) { setEditId(r.id); await frame(); if (live() && lastPos?.id === r.id) field!.selectionStart = field!.selectionEnd = Math.min(lastPos.b, field!.value.length); }
+    else { await C.insert("math"); await frame(); }
+    f = live() ? field : null;
+  } else if (f && !cell && line && f.value.trim()) { await C.insert("math"); await frame(); f = live() ? field : null; }
+  if (!f) return toast("Select a line on the sheet, then click the symbol.");
+  const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+  f.setRangeText(t, a, b, "end");
+  if (back) f.selectionStart = f.selectionEnd = a + t.length - back;
+  f.dispatchEvent(new Event("input", { bubbles: true }));
+  f.focus();
 };
 
 export const C = {
