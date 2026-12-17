@@ -52,7 +52,8 @@
     "About 250 materials from Datum Atlas: pick one and its density, moduli, strengths and thermal properties become names with units, with their sources.",
     "A printable calc sheet with a title block, a summary of checks, page numbers and references; export to a .docx document (with equations you can edit), a web page, PDF and CSV.",
     "A window that fits any screen: two-tone icons, a File page with every pack shown and filtered by field, a ribbon that folds its groups into named buttons on a small window or collapses to its tabs (Ctrl+F1), and a page that shrinks to the window's width.",
-    "Everything at the left: the calculation as numbered steps that go to their line on a click, every name with its value and where it is used, every check with failures first, and panes of symbols, functions by field and units, found by a search, that type into the line."
+    "Everything at the left: the calculation as numbered steps that go to their line on a click, every name with its value and where it is used, every check with failures first, and panes of symbols, functions by field and units, found by a search, that type into the line.",
+    "For everyone: maths read aloud by screen readers, names for every control, F6 between areas and every menu and dialog from the keyboard, a text-size option, high-contrast support and colours that meet the contrast guidelines."
   ],
   "screenshots": [
     "docs/images/pack.png",
@@ -61,22 +62,20 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.25",
-      "title": "Accessibility",
+      "v": "0.2.26",
+      "title": "Curves, grids and eigenvalues",
       "when": "Next",
       "items": [
-        "Maths read aloud by screen readers",
-        "Names and roles for every button and panel, focus kept in dialogs",
-        "F6 between areas and a visible keyboard focus",
-        "A text-size option and high-contrast support"
+        "Smooth curves through measured points (splines)",
+        "Values from a table over two quantities",
+        "Eigenvalues and eigenvectors with units, such as natural frequencies"
       ]
     },
     {
-      "v": "0.2.26 →",
+      "v": "0.2.27 →",
       "title": "More numeric tools",
       "when": "Later",
       "items": [
-        "Splines, 2-D interpolation and eigenvalues",
         "Statistics and parameter studies",
         "Contour plots",
         "Spreadsheet files and locked regions"

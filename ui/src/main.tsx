@@ -39,9 +39,14 @@ const Side = () => {
 
 /** F6 and Shift+F6 move between the window's areas, as in other desktop apps: the title bar, the ribbon tabs, the
  *  ribbon, the left bar, the open pane, the sheet and the status bar. */
-const AREAS = [".top .qat", ".tabs", ".ribbon", ".side", ".lpane", ".cpage", ".status"];
+const PAGE_AREAS = [".top .qat", ".tabs", ".ribbon", ".side", ".lpane", ".cpage", ".status"];
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select, textarea, [tabindex='0']";
+/** Lines are read out only when the keyboard moved to them: a click needs no telling. */
+let byKey = false;
+addEventListener("keydown", () => { byKey = true; }, true);
+addEventListener("mousedown", () => { byKey = false; }, true);
 const nextArea = (d: number) => {
+  const AREAS = backstage() ? [".bs aside", ".bsmain"] : PAGE_AREAS; // the File page covers the rest
   const at = AREAS.findIndex(a => document.activeElement?.closest(a));
   for (let n = 1; n <= AREAS.length; n++) {
     const el = document.querySelector<HTMLElement>(AREAS[(at + d * n + AREAS.length * 2) % AREAS.length]);
@@ -81,7 +86,7 @@ const App = () => {
     } catch (e) { toast(String(e)); }
   });
   // A line chosen with the keyboard on the sheet or in Steps is read out with its result.
-  createEffect(on(selId, id => { const r = out()?.sheet.regions.find(x => x.id === id); if (r && document.activeElement?.closest(".cpage, .steps")) announce(describe(r)); }, { defer: true }));
+  createEffect(on(selId, id => { const r = out()?.sheet.regions.find(x => x.id === id); if (r && byKey && document.activeElement?.closest(".cpage, .steps")) announce(describe(r)); }, { defer: true }));
   /** Paste outside an editor: a picture becomes a picture region, text becomes regions (one per line). */
   const paste = (e: ClipboardEvent) => {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;

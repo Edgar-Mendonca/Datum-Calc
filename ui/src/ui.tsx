@@ -38,7 +38,7 @@ export const Menu = () => {
         <For each={items}>{it => it === "-" ? <hr role="separator" /> : (
           <button disabled={it.off} classList={{ on: it.on }} role={it.on !== undefined ? "menuitemcheckbox" : "menuitem"} aria-checked={it.on !== undefined ? !!it.on : undefined} aria-haspopup={it.sub ? "menu" : undefined}
             onMouseEnter={e => { const r = e.currentTarget.getBoundingClientRect(); setSubs([...subs().slice(0, depth), ...(it.sub ? [{ x: r.right, y: r.top - 4, px: r.left, items: it.sub }] : [])]); }}
-            onClick={() => { if (it.sub) return; close(); it.run?.(); }}>
+            onClick={() => { if (it.sub) return; close(); if (back?.isConnected) back.focus(); it.run?.(); }}>
             <i class="tick">{it.on ? "✓" : it.icon ? <Icon n={it.icon} /> : ""}</i><span>{it.label}</span>{it.keys && <kbd>{it.keys}</kbd>}{it.sub && <b class="more">›</b>}
           </button>
         )}</For>
@@ -77,9 +77,10 @@ export const Dialog = (p: { title: string; wide?: boolean; children: JSX.Element
   let el!: HTMLDivElement;
   // Focus goes into the dialog, stays there with Tab and Shift+Tab, and goes back where it was when the dialog closes.
   const back = document.activeElement as HTMLElement | null, id = `dlg${++dlgN}`;
-  onMount(() => { nameControls(el); new MutationObserver(() => nameControls(el)).observe(el, { childList: true, subtree: true }); });
+  const mo = new MutationObserver(() => nameControls(el));
+  onMount(() => { nameControls(el); mo.observe(el, { childList: true, subtree: true }); });
   onMount(() => ((el.querySelector("input:not([type=checkbox]),textarea") ?? el.querySelector(".btn.pri") ?? el.querySelector("footer .btn")) as HTMLElement | null)?.focus());
-  onCleanup(() => { if (back?.isConnected) back.focus(); });
+  onCleanup(() => { mo.disconnect(); if (back?.isConnected) back.focus(); });
   const trap = (e: KeyboardEvent) => {
     if (e.key !== "Tab") return;
     const fs = [...el.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, a[href], [tabindex='0']")].filter(x => x.offsetParent);

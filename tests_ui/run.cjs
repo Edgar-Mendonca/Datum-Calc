@@ -563,7 +563,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     const pa = await b.newPage({ viewport: { width: 1440, height: 900 } });
     pa.on("pageerror", e => errors.push(e.message));
     await pa.addInitScript(([f, theme]) => { const m = { ...f, options: { autosave: 0, beta: false, theme, openLast: false, units: "SI", digits: 4, paper: "A4", company: "", by: "", logo: "", number: "auto", textSize: 100 }, startup_file: null, recovery: null, check_update: null, recent: [], version: "test" };
-      window.__TAURI__ = { core: { invoke: async c => c in m ? m[c] : (c === "apply" || c === "history" || c === "new_sheet" || c === "set_options") ? JSON.parse(JSON.stringify(f.state)) : null }, event: { listen: async () => () => {} } }; }, [fix, theme]);
+      window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => (window.__calls.push([c, a]), c in m) ? m[c] : (c === "apply" || c === "history" || c === "new_sheet" || c === "set_options") ? JSON.parse(JSON.stringify(f.state)) : null }, event: { listen: async () => () => {} } }; }, [fix, theme]);
     await pa.goto(url); await pa.waitForTimeout(600);
     const bad = [];
     const axe = async where => { if (!(await pa.evaluate(() => !!window.axe))) await pa.addScriptTag({ content: axeSrc }); const r = await pa.evaluate(() => axe.run(document, { resultTypes: ["violations"] })); for (const v of r.violations) bad.push(`${where}: ${v.id} (${v.nodes.slice(0, 2).map(n => n.target.join(" ")).join(", ")})`); };
@@ -599,6 +599,9 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
       await pa.keyboard.press("Shift+Tab"); const inDlg2 = await pa.evaluate(() => !!document.activeElement.closest(".dlg"));
       await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
       check("Tab stays in a dialog and focus goes back when it closes", inDlg && inDlg2 && await pa.evaluate(() => document.activeElement.textContent.includes("Setup")));
+      await pa.focus(".side button:has-text('Steps')"); await pa.keyboard.press("Control+k"); await pa.waitForTimeout(120); await pa.keyboard.press("Tab");
+      const palIn = await pa.evaluate(() => !!document.activeElement.closest(".pal")); await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
+      check("Tell me keeps the focus and gives it back when closed", palIn && await pa.evaluate(() => document.activeElement.textContent.includes("Steps")));
       await pa.click(".tabs > button:text-is('Units')"); await pa.focus(".ribbon .rb:has-text('Unit')"); await pa.keyboard.press("Enter"); await pa.waitForTimeout(150);
       const m1 = await pa.evaluate(() => document.activeElement.getAttribute("role"));
       await pa.keyboard.press("ArrowDown"); const m2 = await pa.evaluate(() => [...document.querySelectorAll(".menu > button")].indexOf(document.activeElement));
@@ -606,8 +609,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
       check("a menu works from the keyboard: focus on its items, the arrows move, Escape goes back", /^menuitem/.test(m1) && m2 === 1 && !(await pa.$(".menu")) && await pa.evaluate(() => document.activeElement.textContent.includes("Unit")), `${m1} ${m2}`);
       await pa.click(".tabs > .file"); await pa.click(".bs aside button:has-text('Options')"); await pa.waitForTimeout(200);
       await pa.selectOption("select[aria-label='Text size']", "125"); await pa.waitForTimeout(100);
-      check("Options › Text size makes the whole window larger", await pa.evaluate(() => document.documentElement.style.zoom === "1.25"));
-      await pa.selectOption("select[aria-label='Text size']", "100"); await pa.click(".bs aside .back"); await pa.waitForTimeout(200);
+      check("Options › Text size zooms the window (the webview's zoom, not CSS zoom)", await pa.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "text_size").pop()) === '["text_size",{"n":125}]' && !document.documentElement.style.zoom));
+      await pa.selectOption("select[aria-label='Text size']", "100");
+      const bsF6 = []; for (let i = 0; i < 3; i++) { await pa.keyboard.press("F6"); await pa.waitForTimeout(40); bsF6.push(await pa.evaluate(() => !!document.activeElement.closest(".bs"))); }
+      check("F6 on the File page stays on the File page", bsF6.every(x => x), bsF6.join());
+      await pa.click(".bs aside .back"); await pa.waitForTimeout(200);
       await pa.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" }); await pa.waitForTimeout(100);
       const fc = await pa.$eval(".side button.on", el => [getComputedStyle(el).outlineStyle, getComputedStyle(el).transitionDuration]).catch(e => [String(e)]);
       check("high contrast marks what is on, and motion is reduced on request", fc[0] === "solid" && fc[1].split(",").every(d => parseFloat(d) === 0), JSON.stringify(fc));

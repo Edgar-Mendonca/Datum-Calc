@@ -58,8 +58,9 @@ export const section = (id: number) => {
 /** auto, light or dark; auto follows Windows. */
 export const [theme, setThemeRaw] = createSignal("auto");
 const darkMq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
-/** The window's text size (Options › Text size): the whole window scales, as with the browser's zoom. */
-export const applyTextSize = (n = opts().textSize ?? 100) => { document.documentElement.style.zoom = String((n || 100) / 100); };
+/** The window's text size (Options › Text size): the whole window scales by the webview's own zoom (not CSS zoom,
+ *  which would shift every menu and popup placed from the pointer, and enlarge printed pages). */
+export const applyTextSize = (n = opts().textSize ?? 100) => { invoke("text_size", { n: n || 100 }).catch(() => {}); };
 /** Tells a screen reader something: the polite live region at the end of the window reads it out. */
 export const [said, setSaid] = createSignal("");
 export const announce = (t: string) => { setSaid(""); queueMicrotask(() => setSaid(t)); };

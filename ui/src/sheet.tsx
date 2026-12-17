@@ -34,6 +34,7 @@ const Editor = (p: { r: Region }) => {
     el.setSelectionRange(from, from + next.length); fit();
   };
   const key = (e: KeyboardEvent) => {
+    if (e.key === "F6") return; // F6 still moves between the window's areas
     e.stopPropagation();
     if (e.key === "Escape") { e.preventDefault(); commit(); setEditId(0); }
     else if (e.key === "Tab" && p.r.kind === "program") { e.preventDefault(); indent(e.shiftKey); } else if (e.key === "Enter" && !["text", "image", "program"].includes(p.r.kind) && !e.shiftKey) {
@@ -93,6 +94,7 @@ const TableEditor = (p: { r: Region }) => {
     if (v.notes.length) toast(v.notes.join(" "));
   };
   const key = (e: KeyboardEvent) => {
+    if (e.key === "F6") return; // F6 still moves between the window's areas
     e.stopPropagation();
     if (e.key === "Escape") { e.preventDefault(); commit(); }
     else if (e.key === "Enter") {

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.25 — 2026-12-17
+
+Calc for everyone: with a screen reader, from the keyboard alone, larger or in high contrast.
+
+**Screen readers**
+- Maths is read aloud: every equation and result carries MathML beside its drawing.
+- Every button, field, pane, menu and dialog has a name and a role; the panes and dialogs have headings, and the window has landmarks (title bar, ribbon, left bar, pane, sheet, status bar).
+- Moving to a line with the keyboard reads it out: "Line 4: P = ρ g Q H / η, equals 9.81 kW", or a check's pass or fail with the utilisation, or its error. Messages at the foot of the window are read out too, and the counts of failed checks and errors.
+
+**The keyboard**
+- F6 and Shift+F6 move between the window's areas: the title bar, the ribbon tabs, the ribbon, the left bar, the pane, the sheet and the status bar (on the File page, between its list and the page).
+- Menus work with the arrows, Home, End, → into a submenu and ← back, Escape and Tab; focus goes back where it was. Dialogs and Tell me keep the focus inside while open and give it back when they close.
+- Steps is a tree: the arrows reach the headings too, Enter or ← and → fold them.
+- A clear focus ring on whatever has the keyboard.
+
+**Seeing it**
+- File › Options › Text size: 100, 112, 125 or 150 % for the whole window; printed sheets keep their size.
+- Colours meet the contrast guidelines, in both themes; the page stays white paper with dark text in the dark theme.
+- High-contrast modes are followed, and a request for reduced motion stops the animations.
+
+**Checks**
+- The UI tests run an automated accessibility check on every page, pane, tab, menu and dialog in both themes, and try F6, the menus, Tell me, the dialogs, the announcements and the text size from the keyboard.
+
 ## 0.2.24 — 2026-12-13
 
 Easier to work with: everything you write with is in a pane at the left, and the ribbon has named buttons instead of rows of keys.

@@ -19,7 +19,7 @@ const pretty = (s: string) => s.split("\n")[0].replace(/\s#.*$/, "")
   .replace(/\*/g, "·").replace(/<=/g, "≤").replace(/>=/g, "≥").replace(/\s+/g, " ").trim();
 /** A line read out to a screen reader when it is selected on the sheet or in Steps: what it says and what it gives. */
 export const describe = (r: Region) => {
-  const o = outs().get(r.id), n = S().regions.filter(x => x.kind !== "text" || x.text.trim()).findIndex(x => x.id === r.id) + 1;
+  const o = outs().get(r.id), n = S().regions.filter(x => !isHead(x) && (x.kind !== "text" || x.text.trim())).findIndex(x => x.id === r.id) + 1;
   const what = r.kind === "text" ? (r.text.split("\n")[0] || "empty text") : r.kind === "math" || r.kind === "check" || r.kind === "solve" ? pretty(r.text) : `${KIND_NAME[r.kind] ?? r.kind}${r.text ? `: ${pretty(r.text)}` : ""}`;
   const res = o?.error ? `error: ${o.error.msg}` : o?.check ? `${o.check.pass ? "pass" : "fail"}${o.check.ratio != null ? `, utilisation ${ratio(o.check.ratio)}` : ""}` : o?.value ? `equals ${o.value}${o.unit ? ` ${o.unit}` : ""}` : "";
   return `${isHead(r) ? "Heading" : `Line ${n}`}: ${what}${res ? `, ${res}` : ""}`;
@@ -64,9 +64,7 @@ const Steps = () => {
   const fold = (id: number) => setShut(shut().includes(id) ? shut().filter(i => i !== id) : [...shut(), id]);
   const move = (d: number) => {
     const s = shown(), i = s.findIndex(x => x.r.id === selId());
-    let j = i < 0 ? (d > 0 ? -1 : s.length) : i;
-    do j += d; while (j >= 0 && j < s.length && isHead(s[j].r));
-    const t = s[j] ?? (i >= 0 && !isHead(s[i].r) ? undefined : s.find(x => !isHead(x.r)));
+    const t = s[i < 0 ? (d > 0 ? 0 : s.length - 1) : i + d]; // headings too: Enter or the arrows fold them
     if (t) setSelId(t.r.id);
   };
   createEffect(on(selId, id => queueMicrotask(() => list?.querySelector<HTMLElement>(`[data-step="${id}"]`)?.scrollIntoView({ block: "nearest" }))));

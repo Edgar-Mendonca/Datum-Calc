@@ -1,5 +1,5 @@
 // Title bar, quick access toolbar, Tell Me and the ribbon.
-import { For, Show, JSX, createSignal, createMemo, onMount } from "solid-js";
+import { For, Show, JSX, createSignal, createMemo, onMount, onCleanup } from "solid-js";
 import { out, tab, setTab, setBackstage, openMenu, openDialog, closeDialog, theme, setTheme, selId, zoom, setZoom, act, pane, togglePane, toast, kept } from "./store";
 import { C, ALL_CMDS, typeText } from "./cmds";
 import * as D from "./dialogs";
@@ -60,12 +60,14 @@ export const palette = () => openDialog(() => {
   const list = createMemo(() => { const s = q().toLowerCase(); return ALL_CMDS.filter(c => c[0].toLowerCase().includes(s)).slice(0, 14); });
   const go = (i: number) => { const c = list()[i]; if (c) { closeDialog(); setTimeout(() => c[1]()); } };
   let input!: HTMLInputElement;
+  const back = document.activeElement as HTMLElement | null;
   onMount(() => input.focus());
+  onCleanup(() => { if (back?.isConnected) back.focus(); });
   return (
     <div class="ov top" onMouseDown={e => e.target === e.currentTarget && closeDialog()}>
       <div class="pal" role="dialog" aria-modal="true" aria-label="Tell me what you want to do">
         <input ref={input} placeholder="Tell me what you want to do" role="combobox" aria-label="Tell me what you want to do" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-activedescendant={list().length ? `pal-${k()}` : undefined} value={q()} onInput={e => { setQ(e.currentTarget.value); setK(0); }}
-          onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setK(Math.min(list().length - 1, k() + 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setK(Math.max(0, k() - 1)); } else if (e.key === "Enter") { e.preventDefault(); go(k()); } else if (e.key === "Escape") closeDialog(); }} />
+          onKeyDown={e => { if (e.key === "Tab") e.preventDefault(); else if (e.key === "ArrowDown") { e.preventDefault(); setK(Math.min(list().length - 1, k() + 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setK(Math.max(0, k() - 1)); } else if (e.key === "Enter") { e.preventDefault(); go(k()); } else if (e.key === "Escape") closeDialog(); }} />
         <div class="pl" id="pal-list" role="listbox" aria-label="Commands"><For each={list()}>{(c, i) => <button id={`pal-${i()}`} role="option" tabindex="-1" aria-selected={i() === k()} classList={{ on: i() === k() }} onMouseEnter={() => setK(i())} onClick={() => go(i())}><span>{c[0]}</span>{c[2] && <kbd>{c[2]}</kbd>}</button>}</For></div>
       </div>
     </div>

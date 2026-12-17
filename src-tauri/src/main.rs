@@ -369,6 +369,13 @@ fn options_file(app: &AppHandle) -> Option<PathBuf> { dir(app, false).map(|d| d.
 #[tauri::command]
 fn options(st: State<St>) -> Options { st.lock().opts.clone() }
 
+/// The window's text size (Options › Text size) by the webview's own zoom, as Ctrl and + in a browser: the page's
+/// coordinates and printing stay as they are, unlike CSS zoom.
+#[tauri::command]
+fn text_size(app: AppHandle, n: u16) {
+    for w in app.webview_windows().values() { let _ = w.set_zoom(f64::from(n.clamp(100, 150)) / 100.0); }
+}
+
 #[tauri::command]
 fn set_options(app: AppHandle, st: State<St>, opts: Options) -> Out {
     if let Some(f) = options_file(&app) {
@@ -613,7 +620,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             state, apply, history, new_sheet, packs, new_from_pack, open, save, save_file, export_docx, pick_image, table_text, import_table, templates, save_template, new_from_template, delete_template,
-            lists, materials, options, set_options, autosave, recovery, recover, recent, startup_file, version, open_url, quit, check_update, install_update
+            lists, materials, options, set_options, text_size, autosave, recovery, recover, recent, startup_file, version, open_url, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())
         .expect("Datum Calc failed to start");

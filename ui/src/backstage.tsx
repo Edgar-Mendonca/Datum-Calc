@@ -165,7 +165,7 @@ const OptionsPage = () => {
       <p class="muted">Settings for Datum Calc on this computer. Defaults for new sheets apply when a sheet is created; change an open sheet from Home › Sheet.</p>
       <Sec t="General" about="How the window and numbers look.">
         <Opt l="Theme" hint="Auto follows the Windows light or dark setting. Printed sheets are always black on white."><Pick value={o().theme || "auto"} set={v => { put("theme", v); setThemeRaw(v); applyTheme(); }} options={[["auto", "Auto (follow Windows)"], ["light", "Light"], ["dark", "Dark"]]} /></Opt>
-        <Opt l="Text size" hint="Makes the whole window larger: the ribbon, the panes and the sheet. Printing is not changed."><Pick value={String(o().textSize || 100)} set={v => { put("textSize", +v); applyTextSize(+v); }} options={[["100", "100 % (normal)"], ["112", "112 %"], ["125", "125 %"], ["150", "150 %"]]} /></Opt>
+        <Opt l="Text size" hint="Makes the whole window larger: the ribbon, the panes and the sheet. Printed sheets keep their size."><Pick value={String(o().textSize || 100)} set={v => { put("textSize", +v); applyTextSize(+v); }} options={[["100", "100 % (normal)"], ["112", "112 %"], ["125", "125 %"], ["150", "150 %"]]} /></Opt>
         <Opt l="Number format" hint="How results are written. Engineering notation uses powers of ten in steps of three (12.5×10³)."><Pick value={o().number || "auto"} set={v => put("number", v)} options={[["auto", "Plain, engineering for very large or small numbers"], ["eng", "Always engineering notation"]]} /></Opt>
       </Sec>
       <Sec t="Start-up and saving" about="What happens when Datum Calc starts, and how your work is protected.">
