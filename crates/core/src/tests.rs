@@ -2697,3 +2697,54 @@ fn error_messages_say_what_to_do() {
     assert_eq!(error(&["y = zq"]), "zq is not defined. Define it above this line, such as zq = 1.");
     assert_eq!(result(&["a = 2", "b = 1", "y = (a > 1)*(b < 2)"]), "1");
 }
+
+#[test]
+fn numeric_tools_on_the_sheet() {
+    // Splines with units: a pump curve's head between its points (reference values from SciPy's natural CubicSpline
+    // and PchipInterpolator: 53.475, 53.3775, 50.44 m); a straight line stays straight.
+    let pts = ["Q = [0, 50, 100, 150] m^3/h", "H = [60, 57, 48, 32] m"];
+    for (line, want) in [("spline(75 m^3/h, Q, H)", "53.48 m"), ("pchip(75 m^3/h, Q, H)", "53.38 m"), ("spline(25 L/s, Q, H)", "50.44 m")] {
+        assert_eq!(result(&[pts[0], pts[1], line]), want, "{line}");
+    }
+    assert_eq!(result(&["xs = [0, 1, 2, 3] s", "spline([0.5, 4] s, xs, 2*xs)"]), "[1, 8] s");
+    // 2-D: efficiency over flow and speed, bilinear between the grid's points; pairs of values give a vector.
+    let g = ["Qs = [0, 100] m^3/h", "ns = [1000, 2000] rpm", "E = [[0.5, 0.7], [0.6, 0.8]]"];
+    assert_eq!(result(&[g[0], g[1], g[2], "interp2(50 m^3/h, 1500 rpm, Qs, ns, E)"]), "0.65");
+    assert_eq!(result(&[g[0], g[1], g[2], "interp2([0, 100] m^3/h, [1000, 2000] rpm, Qs, ns, E)"]), "[0.5, 0.8]");
+    // Eigenvalues: two masses on three springs; natural frequencies from K and M, in rad/s and Hz.
+    let km = ["K = [[200, -100], [-100, 200]] N/m", "M = [[1, 0], [0, 1]] kg"];
+    assert_eq!(result(&[km[0], km[1], "eig(K, M)"]), "[100, 300] 1/s²");
+    assert_eq!(result(&[km[0], km[1], "ω = sqrt(eig(K, M))"]), "[10, 17.32] rad/s");
+    assert_eq!(result(&[km[0], km[1], "eigvecs(K, M)"]), "[[1, 1], [1, -1]]");
+    assert_eq!(result(&["eig([[0, 1], [-4, -0.4]])"]), "[-0.2 − 1.99j, -0.2 + 1.99j]");
+    // What it says when it cannot.
+    for (lines, msg) in [
+        (&[pts[0], pts[1], "spline(75 m, Q, H)"][..], "Cannot look up a length and"),
+        (&["spline(1, [0, 2, 1], [1, 2, 3])"][..], "spline needs the xs in increasing order."),
+        (&["eig([[1, 2, 3], [4, 5, 6]])"][..], "eig needs a square matrix."),
+        (&["eigvecs([[0, -1], [1, 0]])"][..], "eigvecs: this matrix has complex eigenvalues"),
+        (&["eig([[2, 0], [0, 1]], [[1, 0], [0, -1]])"][..], "eig: M is not positive definite"),
+        (&[g[0], g[1], "interp2(50 m^3/h, 1500 rpm, Qs, ns, [[1, 2, 3], [4, 5, 6]])"][..], "interp2 needs Z with a row for each of the 2 ys"),
+    ] { assert!(error(lines).starts_with(msg), "{lines:?}: {}", error(lines)); }
+}
+
+#[test]
+fn numeric_tools_edge_cases() {
+    // Huge entries (no endless balancing, no overflow); torsion K/J in rad/s; a difference among temperatures refused;
+    // rpm looked up among Hz; a repeated eigenvalue with two vectors, a defective matrix refused, a badly scaled one;
+    // the shape of x kept; round-off zero; conjugate pairs together.
+    for (l, want) in [
+        ("eig([[1, 2, 3], [1e308, 1, 1], [1e308, 1, 1]])", "[-22.36×10¹⁵³, 0, 22.36×10¹⁵³]"),
+        ("eig([[1e300, 1e300], [-1e300, 1e300]])", "[1×10³⁰⁰ − 1×10³⁰⁰j, 1×10³⁰⁰ + 1×10³⁰⁰j]"),
+        ("sqrt(eig([[200, -100], [-100, 200]] N*m/rad, [[1, 0], [0, 1]] kg*m^2))", "[10, 17.32] rad/s"),
+        ("spline(3000 rpm, [0, 25, 50, 75] Hz, [0, 0.5, 1, 1.5])", "1"),
+        ("interp2(1, 3000 rpm, [0, 2], [0, 100] Hz, [[0, 0], [1, 1]])", "0.5"),
+        ("eigvecs([[2, 0, 1], [0, 2, 0], [0, 0, 3]])", "[[-0.1818, 1, 1], [1, 0.1818, 0], [0, 0, 1]]"),
+        ("eigvecs([[1e6, 1, 1], [0, 1e-6, 1], [0, 0, 2e-6]])", "[[-1×10⁻⁶, -1×10⁻⁶, 1], [1, 1, 0], [0, 1×10⁻⁶, 0]]"),
+        ("interp2([[0.5, 1.5], [0.2, 0.8]], 0.5, [0, 2], [0, 1], [[0, 2], [2, 4]])", "[[1.5, 2.5], [1.2, 1.8]]"),
+        ("eig([[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]])", "[-1, -1j, 1j, 1]"),
+        ("eig([[1, -2, 0], [2, 1, 0], [0, 0, 1]])", "[1, 1 − 2j, 1 + 2j]"),
+    ] { assert_eq!(result(&[l]), want, "{l}"); }
+    assert!(error(&["spline(20 delta°C, [0, 50, 100] °C, [1, 2, 3])"]).contains("temperature difference"));
+    assert!(error(&["eigvecs([[0, 1, 0], [0, 0, 1], [0, 0, 0]])"]).contains("full set"));
+}

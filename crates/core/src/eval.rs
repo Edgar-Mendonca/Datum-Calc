@@ -98,7 +98,7 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
 pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -372,7 +372,7 @@ impl Env {
         if !builtin_name(f) && !["log10", "points", "if"].contains(&f) && !crate::sym::OPS.contains(&f) {
             if self.later.get(&k) == Some(&false) { return fail(format!("{f} is defined further down: move its line above this one."), at); }
             let mine: Vec<&str> = self.funcs.keys().chain(self.progs.keys()).chain(self.odes.keys()).map(|x| x.as_str()).collect();
-            let all = FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).filter_map(|x| x.0.split('(').next());
+            let all = FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).filter_map(|x| x.0.split('(').next());
             return match near(f, mine.into_iter().chain(all)) {
                 Some(s) => fail(format!("{f} is not a function: did you mean {s}?"), at),
                 None => fail(format!("{f} is not a function. Define it first, such as {f}(x) = 2*x."), at),
@@ -409,6 +409,8 @@ impl Env {
         if crate::mechanical::is_fn(f) { return crate::mechanical::call(f, vals, at); }
         // HVAC (0.2.17): moist air and ducts.
         if crate::hvac::is_fn(f) { return crate::hvac::call(f, vals, at); }
+        // Numeric tools (0.2.26): splines, 2-D interpolation, eigenvalues and eigenvectors.
+        if crate::numeric::is_fn(f) { return crate::numeric::call(f, vals, at); }
         builtin(f, vals, at)
     }
 }

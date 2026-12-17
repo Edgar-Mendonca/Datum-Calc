@@ -45,6 +45,7 @@
     "Mechanical: von Mises and principal stresses, fatigue by Goodman, Gerber and Soderberg, column buckling, thick cylinders and press fits, bearing life and gear-tooth bending.",
     "HVAC: moist air by ASHRAE's psychrometric relations (humidity ratio, dew point, wet bulb, enthalpy, density) with units, and rectangular duct sizes.",
     "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
+    "Curves, grids and eigenvalues with units: smooth curves through measured points, values from a map over two quantities, and the eigenvalues and mode shapes of a stiffness and a mass matrix as natural frequencies in rad/s.",
     "Thirty-nine ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
     "Each equation can be shown again with its numbers put in, as on a hand calculation.",
@@ -62,19 +63,9 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.26",
-      "title": "Curves, grids and eigenvalues",
-      "when": "Next",
-      "items": [
-        "Smooth curves through measured points (splines)",
-        "Values from a table over two quantities",
-        "Eigenvalues and eigenvectors with units, such as natural frequencies"
-      ]
-    },
-    {
       "v": "0.2.27 →",
       "title": "More numeric tools",
-      "when": "Later",
+      "when": "Next",
       "items": [
         "Statistics and parameter studies",
         "Contour plots",

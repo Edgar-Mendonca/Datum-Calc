@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.26 — 2026-12-17
+
+Curves, grids and eigenvalues, with units.
+
+**Curves through measured points**
+- spline(x, xs, ys): a smooth curve through the points (a natural cubic spline), straight beyond the ends. spline(75 m^3/h, Q, H) reads a pump's head between the points of its curve.
+- pchip(x, xs, ys): a smooth curve that keeps the points' shape: it never overshoots between them, so a falling curve keeps falling.
+- Both take a vector of x values too, so one line gives a whole curve to plot.
+
+**Values from a grid**
+- interp2(x, y, xs, ys, Z): a value from a table over two quantities, such as an efficiency map over flow and speed, by straight lines in both directions. Z has a row for each value of ys and a column for each value of xs.
+
+**Eigenvalues and eigenvectors**
+- eig(A): the eigenvalues of a square matrix, smallest first; complex ones as a ± bj.
+- eig(K, M) for a stiffness and a mass matrix (K·v = λ·M·v): sqrt(eig(K, M)) gives the natural frequencies in rad/s.
+- eigvecs(A) and eigvecs(K, M): the eigenvectors as columns, in the order of eig, each scaled so its largest value is 1 (mode shapes).
+- Symmetric matrices by Jacobi's method, others by the QR algorithm, up to 100 × 100.
+- A repeated eigenvalue gets independent vectors; a matrix without a full set of eigenvectors is told so, not given copies.
+- Looked-up values keep their meaning: a speed in rpm or rad/s among points in Hz is converted, a temperature difference among temperatures is refused.
+
+**Where to find them**
+- Math › Curves and Matrices: Spline, Grid Value and Eigenvalues; the Functions pane has them under Interpolation and eigenvalues, with a help card.
+
+**Checks**
+- Unit tests against reference values: spline and pchip, symmetric and general matrices, two masses on springs, a damped oscillator, complex pairs and random matrices.
+
 ## 0.2.25 — 2026-12-17
 
 Calc for everyone: with a screen reader, from the keyboard alone, larger or in high contrast.

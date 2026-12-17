@@ -200,6 +200,9 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click(".side button:has-text('Functions')"); await p.waitForTimeout(150);
   await p.fill(".pfind", "pressure drop"); await p.waitForTimeout(100);
   check("the Functions pane finds a function by what it does", (await p.textContent(".lpane")).includes("pipe_dp"));
+  await p.fill(".pfind", "natural frequencies"); await p.waitForTimeout(100);
+  check("the Functions pane has the curves, grids and eigenvalues (0.2.26)", (await p.textContent(".lpane")).includes("Interpolation and eigenvalues") && (await p.textContent(".lpane")).includes("eig(A) or eig(K, M)"));
+  await p.fill(".pfind", "pressure drop"); await p.waitForTimeout(100);
   await (await R(6)).click(); await p.waitForTimeout(80);
   await p.click(".pfn:has-text('pipe_dp')"); await p.waitForTimeout(150);
   check("a function goes in with its argument places, the cursor in the first", await p.$eval(".region.editing textarea", t => t.value.includes("pipe_dp(, , , , , )") && t.value.slice(0, t.selectionStart).endsWith("pipe_dp(")).catch(() => false));
@@ -362,6 +365,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p7.click(".tabs > button:text-is('Math')"); await p7.waitForTimeout(100); const rib7 = await p7.$$eval(".ribbon .rb", bs => bs.map(b => b.textContent));
   check("the Math tab has the Calculus buttons, and an integral draws as ∫ with its result", ["Integral", "Derivative", "Polynomial Roots"].every(t => rib7.includes(t)) && algText.includes("∫") && algText.includes("=9"), algText.slice(-80));
   check("the Math tab has the Algebra buttons", ["Simplify", "Expand", "Factor"].every(t => rib7.includes(t)));
+  check("the Math tab has the Curves and Matrices buttons", ["Spline", "Grid Value", "Eigenvalues"].every(t => rib7.includes(t)));
   await p7.click(".tabs > button:text-is('Engineering')"); await p7.waitForTimeout(100);
   const fieldMenu = async l => { await p7.click(`.ribbon .rb:has-text("${l}")`); await p7.waitForTimeout(60); const ks = await p7.$$eval(".menu button", bs => bs.map(b => b.textContent)); await p7.keyboard.press("Escape"); return ks.join(" "); };
   const has = (ks, ns) => ns.every(n => ks.includes(n));
