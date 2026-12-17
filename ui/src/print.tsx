@@ -22,7 +22,7 @@ const SummaryBlock = () => {
   const failed = () => checks().filter(x => !x.o!.check!.pass).length;
   return (
     <div class="psum">
-      <h4>Summary of checks</h4>
+      <h3>Summary of checks</h3>
       <p class="psumv" classList={{ fail: failed() > 0 }}>{checks().length === 0 ? "This sheet has no checks." : failed() ? `${failed()} of ${checks().length} checks fail.` : `All ${checks().length} checks pass.`}</p>
       <table><tbody><For each={checks()}>{x => <tr><td><Tex s={x.o!.latex} /></td><td>{x.o!.check!.lhs} {({ "<=": "≤", ">=": "≥" } as Record<string, string>)[x.o!.check!.op] ?? x.o!.check!.op} {x.o!.check!.rhs}</td><td class="r">{ratio(x.o!.check!.ratio)}</td><td><Badge pass={x.o!.check!.pass} /></td></tr>}</For></tbody></table>
     </div>
@@ -84,7 +84,7 @@ const Page = (p: { pg: PageOf; n: number; pages: number; firstRef: boolean }) =>
         <TitleBlock page={p.n} pages={p.pages} />
         <div class="pbody">
           <For each={p.pg.regions}>{(r, i) => <>
-            <Show when={p.firstRef && r.style === "ref" && (i() === 0 || p.pg.regions[i() - 1].style !== "ref")}><h4 class="prefs">References</h4></Show>
+            <Show when={p.firstRef && r.style === "ref" && (i() === 0 || p.pg.regions[i() - 1].style !== "ref")}><h3 class="prefs">References</h3></Show>
             <PrintRegion r={r} />
           </>}</For>
         </div>
@@ -121,8 +121,8 @@ export const PrintPage = () => {
         <p class="pwhat">Printing: <b>{S().title.title || S().name}</b><br /><span class="muted">The calc sheet with its title block on every page, page numbers and the references at the end.</span></p>
         <div class="pbtns"><button class="btn pri big" onClick={printNow}><svg class="ic"><use href="#i-print" /></svg> Print / Save as PDF</button></div>
         <p class="muted">In the print window choose your printer, or <b>Save as PDF</b>. {pages().length} {pages().length === 1 ? "page" : "pages"} · {S().page.paper} portrait.</p>
-        <h4>Page</h4>
-        <label class="pl">Paper</label><Pick value={S().page.paper} set={v => act({ SheetSet: { field: "paper", value: v } }).then(() => requestAnimationFrame(measure))} options={PAPERS.map(p => p[0])} />
+        <h2>Page</h2>
+        <label class="pl">Paper</label><Pick value={S().page.paper} set={v => act({ SheetSet: { field: "paper", value: v } }).then(() => requestAnimationFrame(measure))} label="Paper" options={PAPERS.map(p => p[0])} />
         <label class="pl">Margins (mm)</label>
         <div class="prow">{(["Top", "Right", "Bottom", "Left"] as const).map((l, i) => <label>{l}<input type="number" min="0" max="60" value={S().page.margins[i]} onChange={e => {
           const m = [...S().page.margins]; m[i] = Math.min(60, Math.max(0, +e.currentTarget.value)); act({ SheetSet: { field: "margins", value: m } }).then(() => requestAnimationFrame(measure));
@@ -132,7 +132,7 @@ export const PrintPage = () => {
         <Show when={!S().regions.length}><p class="warnline">The sheet is empty: only the title block will print.</p></Show>
       </div>
       <div class="pprev">
-        <div class="pzoom"><span class="muted">Preview</span><input type="range" min="0.3" max="1.2" step="0.05" value={zoomP()} onInput={e => setZoomP(+e.currentTarget.value)} /><span class="muted">{Math.round(zoomP() * 100)}%</span></div>
+        <div class="pzoom"><span class="muted">Preview</span><input type="range" min="0.3" max="1.2" step="0.05" aria-label="Preview size" value={zoomP()} onInput={e => setZoomP(+e.currentTarget.value)} /><span class="muted">{Math.round(zoomP() * 100)}%</span></div>
         <For each={pages()}>{(pg, k) => <div class="pwrap" style={{ width: `${geom().pw * MM * zoomP()}px`, height: `${geom().ph * MM * zoomP()}px` }}><div style={{ transform: `scale(${zoomP()})`, "transform-origin": "0 0" }}><Page pg={pg} n={k() + 1} pages={pages().length} firstRef={firstRef(k())} /></div></div>}</For>
       </div>
       {/* The measuring pass: every region at the printed width, off screen. */}

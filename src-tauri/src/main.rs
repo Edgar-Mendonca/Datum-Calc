@@ -31,11 +31,13 @@ struct Options {
     checked: String,
     /// Number format: "auto" (plain, engineering above 1e6) or "eng" (always engineering).
     number: String,
+    /// Text size of the window in percent (0.2.25): 100, 112, 125 or 150.
+    text_size: u16,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { autosave: 5, beta: false, theme: "auto".into(), open_last: false, units: "SI".into(), digits: 4, paper: "A4".into(), company: String::new(), by: String::new(), logo: String::new(), client: String::new(), checked: String::new(), number: "auto".into() }
+        Self { autosave: 5, beta: false, theme: "auto".into(), open_last: false, units: "SI".into(), digits: 4, paper: "A4".into(), company: String::new(), by: String::new(), logo: String::new(), client: String::new(), checked: String::new(), number: "auto".into(), text_size: 100 }
     }
 }
 

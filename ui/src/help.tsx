@@ -83,14 +83,14 @@ export const HELP: Record<string, Topic> = {
 };
 
 /** The small "?" beside a tool. */
-export const Help = (p: { k: string }) => <button class="help" title={`What is ${HELP[p.k]?.t ?? "this"}?`} onClick={e => { e.stopPropagation(); helpCard(p.k); }}>?</button>;
+export const Help = (p: { k: string }) => <button class="help" title={`What is ${HELP[p.k]?.t ?? "this"}?`} aria-label={`Help: ${HELP[p.k]?.t ?? "this"}`} onClick={e => { e.stopPropagation(); helpCard(p.k); }}>?</button>;
 
 export const helpCard = (k: string) => openDialog(() => {
   const h = HELP[k];
   return (
     <Dialog title={h?.t ?? "Help"}>
       <div class="helpcard"><p>{h?.what}</p>
-        <Show when={h?.how}><h4>How to use it</h4><ul><For each={h!.how}>{x => <li>{x}</li>}</For></ul></Show>
+        <Show when={h?.how}><h3>How to use it</h3><ul><For each={h!.how}>{x => <li>{x}</li>}</For></ul></Show>
         <Show when={h?.tip}><p class="muted">{h!.tip}</p></Show></div>
     </Dialog>
   );

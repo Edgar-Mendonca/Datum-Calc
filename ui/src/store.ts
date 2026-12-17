@@ -58,6 +58,11 @@ export const section = (id: number) => {
 /** auto, light or dark; auto follows Windows. */
 export const [theme, setThemeRaw] = createSignal("auto");
 const darkMq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+/** The window's text size (Options › Text size): the whole window scales, as with the browser's zoom. */
+export const applyTextSize = (n = opts().textSize ?? 100) => { document.documentElement.style.zoom = String((n || 100) / 100); };
+/** Tells a screen reader something: the polite live region at the end of the window reads it out. */
+export const [said, setSaid] = createSignal("");
+export const announce = (t: string) => { setSaid(""); queueMicrotask(() => setSaid(t)); };
 export const applyTheme = () => { document.documentElement.dataset.theme = theme() === "auto" ? (darkMq?.matches ? "dark" : "light") : theme(); setThemeTick(t => t + 1); };
 export const [themeTick, setThemeTick] = createSignal(0);
 darkMq?.addEventListener("change", () => theme() === "auto" && applyTheme());
@@ -118,7 +123,7 @@ export const loadOut = async (cmd: string, args?: object) => { const o = await s
 // ---------- messages, menus, dialogs ----------
 export const [msg, setMsg] = createSignal<{ text: string; ok: boolean } | null>(null);
 let timer = 0;
-export const toast = (text: string, ok = false) => { setMsg({ text, ok }); clearTimeout(timer); timer = window.setTimeout(() => setMsg(null), ok ? 3000 : 7000); };
+export const toast = (text: string, ok = false) => { setMsg({ text, ok }); announce(text); clearTimeout(timer); timer = window.setTimeout(() => setMsg(null), ok ? 3000 : 7000); };
 export type Item = { label: string; run?: () => void; keys?: string; off?: boolean; on?: boolean; sub?: Item[]; icon?: string } | "-";
 export const [menu, setMenu] = createSignal<{ x: number; y: number; items: Item[] } | null>(null);
 export const openMenu = (e: MouseEvent | { x: number; y: number }, items: Item[]) => {

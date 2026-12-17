@@ -555,6 +555,66 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("a tab shows the collapsed ribbon over the sheet", await ps.$eval(".ribbon", el => getComputedStyle(el).position === "fixed" && el.getBoundingClientRect().top >= document.querySelector(".tabs").getBoundingClientRect().bottom - 1));
   await ps.close();
 
+  // 17. Accessibility (0.2.25): no axe violations on every page, pane, tab, dialog and menu in both themes; F6 between
+  // areas; focus kept in dialogs and returned; menus by keyboard; lines read out; maths as MathML; text size; high
+  // contrast and less motion.
+  const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+  for (const theme of ["light", "dark"]) {
+    const pa = await b.newPage({ viewport: { width: 1440, height: 900 } });
+    pa.on("pageerror", e => errors.push(e.message));
+    await pa.addInitScript(([f, theme]) => { const m = { ...f, options: { autosave: 0, beta: false, theme, openLast: false, units: "SI", digits: 4, paper: "A4", company: "", by: "", logo: "", number: "auto", textSize: 100 }, startup_file: null, recovery: null, check_update: null, recent: [], version: "test" };
+      window.__TAURI__ = { core: { invoke: async c => c in m ? m[c] : (c === "apply" || c === "history" || c === "new_sheet" || c === "set_options") ? JSON.parse(JSON.stringify(f.state)) : null }, event: { listen: async () => () => {} } }; }, [fix, theme]);
+    await pa.goto(url); await pa.waitForTimeout(600);
+    const bad = [];
+    const axe = async where => { if (!(await pa.evaluate(() => !!window.axe))) await pa.addScriptTag({ content: axeSrc }); const r = await pa.evaluate(() => axe.run(document, { resultTypes: ["violations"] })); for (const v of r.violations) bad.push(`${where}: ${v.id} (${v.nodes.slice(0, 2).map(n => n.target.join(" ")).join(", ")})`); };
+    await axe("Home");
+    for (const t of ["New", "Export", "Print", "Roadmap", "Options"]) { await pa.click(`.bs aside button:has-text('${t}')`); await pa.waitForTimeout(250); await axe(`File › ${t}`); }
+    await pa.click(".bs aside .back"); await pa.waitForTimeout(300);
+    await axe("sheet");
+    for (const t of ["Variables", "Checks", "Symbols", "Functions", "Units", "Steps"]) { await pa.click(`.side button:has-text('${t}')`); await pa.waitForTimeout(150); await axe(`${t} pane`); }
+    for (const t of ["Home", "Insert", "Math", "Engineering", "Units", "Check", "View", "Help"]) { await pa.click(`.tabs > button:text-is('${t}')`); await pa.waitForTimeout(100); await axe(`${t} tab`); }
+    await pa.click(".tabs > button:text-is('Units')"); await pa.click(".ribbon .rb:has-text('Unit')"); await pa.waitForTimeout(120); await axe("a menu"); await pa.keyboard.press("Escape");
+    await pa.keyboard.press("Control+k"); await pa.waitForTimeout(150); await axe("Tell me"); await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
+    await pa.click(".side button:has-text('Setup')"); await pa.waitForTimeout(200); await axe("Setup dialog"); await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
+    await pa.click(".ribbon .grp .help >> nth=0"); await pa.waitForTimeout(150); await axe("a help card"); await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
+    const tbl = (await pa.$$(".region.k-table"))[0]; if (tbl) { await tbl.dblclick(); await pa.waitForTimeout(150); await axe("table editor"); await pa.keyboard.press("Escape"); await pa.waitForTimeout(100); }
+    check(`axe finds no accessibility violations (${theme})`, bad.length === 0, bad.slice(0, 8).join(" | "));
+    if (theme === "light") {
+      check("maths is also given as MathML for screen readers", (await pa.$$(".cpage math")).length > 5);
+      await pa.click(".region >> nth=2"); await pa.keyboard.press("ArrowDown"); await pa.waitForTimeout(150);
+      const said = await pa.textContent(".sr[role=status]");
+      check("a line chosen with the keyboard is read out with its result", /^Line \d+: .+/.test(said), said);
+      await pa.focus(".cpage"); await pa.keyboard.press("F6"); await pa.waitForTimeout(50);
+      const a1 = await pa.evaluate(() => document.activeElement.closest(".status") ? "status" : document.activeElement.className);
+      await pa.keyboard.press("F6"); await pa.waitForTimeout(50);
+      const a2 = await pa.evaluate(() => !!document.activeElement.closest(".top .qat"));
+      await pa.keyboard.press("Shift+F6"); await pa.waitForTimeout(50);
+      const a3 = await pa.evaluate(() => !!document.activeElement.closest(".status"));
+      await pa.keyboard.press("Shift+F6"); await pa.keyboard.press("Shift+F6"); await pa.waitForTimeout(50);
+      const a4 = await pa.evaluate(() => document.activeElement.closest(".lpane, .side")?.className ?? document.activeElement.className);
+      check("F6 and Shift+F6 move between the window's areas", a1 === "status" && a2 && a3 && /lpane/.test(a4), `${a1} ${a2} ${a3} ${a4}`);
+      await pa.focus(".side button:has-text('Setup')"); await pa.keyboard.press("Enter"); await pa.waitForTimeout(200);
+      for (let i = 0; i < 25; i++) await pa.keyboard.press("Tab");
+      const inDlg = await pa.evaluate(() => !!document.activeElement.closest(".dlg"));
+      await pa.keyboard.press("Shift+Tab"); const inDlg2 = await pa.evaluate(() => !!document.activeElement.closest(".dlg"));
+      await pa.keyboard.press("Escape"); await pa.waitForTimeout(100);
+      check("Tab stays in a dialog and focus goes back when it closes", inDlg && inDlg2 && await pa.evaluate(() => document.activeElement.textContent.includes("Setup")));
+      await pa.click(".tabs > button:text-is('Units')"); await pa.focus(".ribbon .rb:has-text('Unit')"); await pa.keyboard.press("Enter"); await pa.waitForTimeout(150);
+      const m1 = await pa.evaluate(() => document.activeElement.getAttribute("role"));
+      await pa.keyboard.press("ArrowDown"); const m2 = await pa.evaluate(() => [...document.querySelectorAll(".menu > button")].indexOf(document.activeElement));
+      await pa.keyboard.press("Escape"); await pa.waitForTimeout(80);
+      check("a menu works from the keyboard: focus on its items, the arrows move, Escape goes back", /^menuitem/.test(m1) && m2 === 1 && !(await pa.$(".menu")) && await pa.evaluate(() => document.activeElement.textContent.includes("Unit")), `${m1} ${m2}`);
+      await pa.click(".tabs > .file"); await pa.click(".bs aside button:has-text('Options')"); await pa.waitForTimeout(200);
+      await pa.selectOption("select[aria-label='Text size']", "125"); await pa.waitForTimeout(100);
+      check("Options › Text size makes the whole window larger", await pa.evaluate(() => document.documentElement.style.zoom === "1.25"));
+      await pa.selectOption("select[aria-label='Text size']", "100"); await pa.click(".bs aside .back"); await pa.waitForTimeout(200);
+      await pa.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" }); await pa.waitForTimeout(100);
+      const fc = await pa.$eval(".side button.on", el => [getComputedStyle(el).outlineStyle, getComputedStyle(el).transitionDuration]).catch(e => [String(e)]);
+      check("high contrast marks what is on, and motion is reduced on request", fc[0] === "solid" && fc[1].split(",").every(d => parseFloat(d) === 0), JSON.stringify(fc));
+    }
+    await pa.close();
+  }
+
   check("no script errors", errors.length === 0, errors.join(" | "));
   await b.close(); srv.close();
   console.log(failed ? `${failed} failed` : "all passed");

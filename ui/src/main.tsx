@@ -1,6 +1,6 @@
 // Datum Calc window: layout, sidebar, status bar, keyboard shortcuts, startup and recovery.
 import { render } from "solid-js/web";
-import { ErrorBoundary, For, Show, onMount } from "solid-js";
+import { ErrorBoundary, For, Show, onMount, createEffect, on } from "solid-js";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -10,12 +10,12 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./styles.css";
 import { invoke, listen, Out, Options } from "./api";
-import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, editId, pane, togglePane, flipPane, Pane } from "./store";
+import { out, setOut, busy, backstage, setBackstage, setOpts, opts, dialogs, call, zoom, setZoom, openDialog, toast, setThemeRaw, applyTheme, applyTextSize, said, announce, selId, editId, pane, togglePane, flipPane, Pane } from "./store";
 import { C } from "./cmds";
 import { TitleBar, Ribbon, palette, toggleRibbon } from "./ribbon";
 import { Backstage, update, checkUpdate } from "./backstage";
 import { SheetView } from "./sheet";
-import { SidePane } from "./panes";
+import { SidePane, describe } from "./panes";
 import { Menu, Toast, Icon, Dialog } from "./ui";
 import * as D from "./dialogs";
 
@@ -37,21 +37,35 @@ const Side = () => {
   );
 };
 
+/** F6 and Shift+F6 move between the window's areas, as in other desktop apps: the title bar, the ribbon tabs, the
+ *  ribbon, the left bar, the open pane, the sheet and the status bar. */
+const AREAS = [".top .qat", ".tabs", ".ribbon", ".side", ".lpane", ".cpage", ".status"];
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select, textarea, [tabindex='0']";
+const nextArea = (d: number) => {
+  const at = AREAS.findIndex(a => document.activeElement?.closest(a));
+  for (let n = 1; n <= AREAS.length; n++) {
+    const el = document.querySelector<HTMLElement>(AREAS[(at + d * n + AREAS.length * 2) % AREAS.length]);
+    if (!el || !el.offsetParent) continue;
+    const t = el.matches("[tabindex='0']") ? el : ([`:is(${FOCUSABLE}).on`, "input:not([disabled]), [tabindex='0']", FOCUSABLE].map(q => el.querySelector<HTMLElement>(q)).find(x => x) ?? null);
+    if (t) { t.focus(); return; }
+  }
+};
+
 const Status = () => (
   <footer class="status">
     <span>{busy() ? "Working out…" : "Ready"}</span>
     <span class="muted">{out() ? `${out()!.sheet.regions.length} regions · ${out()!.sheet.units} units · ${out()!.sheet.page.paper}` : ""}</span>
-    <Show when={out()?.calc.checks}><span classList={{ late: !!out()?.calc.failed }}>{out()!.calc.checks - out()!.calc.failed}/{out()!.calc.checks} checks pass</span></Show>
-    <Show when={out()?.calc.errors}><span class="late">{out()!.calc.errors} with errors</span></Show>
+    <span class="live" aria-live="polite" aria-atomic="true"><Show when={out()?.calc.checks}><span classList={{ late: !!out()?.calc.failed }}>{out()!.calc.checks - out()!.calc.failed}/{out()!.calc.checks} checks pass</span></Show>
+    <Show when={out()?.calc.errors}><span class="late">{out()!.calc.errors} with errors</span></Show></span>
     <span class="grow" />
-    <button onClick={C.zoomOut}>−</button><input class="zoom" type="range" min="50" max="200" step="10" value={zoom()} onInput={e => setZoom(+e.currentTarget.value)} /><button onClick={C.zoomIn}>+</button><span class="muted">{zoom()} %</span>
+    <button onClick={C.zoomOut} aria-label="Zoom out" title="Zoom out">−</button><input class="zoom" type="range" min="50" max="200" step="10" value={zoom()} aria-label="Zoom" aria-valuetext={`${zoom()} %`} onInput={e => setZoom(+e.currentTarget.value)} /><button onClick={C.zoomIn} aria-label="Zoom in" title="Zoom in">+</button><span class="muted">{zoom()} %</span>
   </footer>
 );
 
 const App = () => {
   onMount(async () => {
     try {
-      const o = await invoke<Options>("options"); setOpts(o); setThemeRaw(o.theme || "auto"); applyTheme();
+      const o = await invoke<Options>("options"); setOpts(o); setThemeRaw(o.theme || "auto"); applyTheme(); applyTextSize(o.textSize);
       setOut(await invoke<Out>("state"));
       const start = await invoke<string | null>("startup_file");
       if (start) await call("open", { path: start }).then(r => { if (r) { setOut(r as Out); setBackstage(null); } });
@@ -66,6 +80,8 @@ const App = () => {
       listen("close-requested", () => D.confirmClose(() => invoke("quit")));
     } catch (e) { toast(String(e)); }
   });
+  // A line chosen with the keyboard on the sheet or in Steps is read out with its result.
+  createEffect(on(selId, id => { const r = out()?.sheet.regions.find(x => x.id === id); if (r && document.activeElement?.closest(".cpage, .steps")) announce(describe(r)); }, { defer: true }));
   /** Paste outside an editor: a picture becomes a picture region, text becomes regions (one per line). */
   const paste = (e: ClipboardEvent) => {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -97,6 +113,7 @@ const App = () => {
     else if (e.key === "F1" && ctrl) { e.preventDefault(); toggleRibbon(); }
     else if (e.key === "F1") { e.preventDefault(); D.shortcuts(); }
     else if (e.key === "Escape" && backstage() && out()) setBackstage(null);
+    else if (e.key === "F6") { e.preventDefault(); nextArea(e.shiftKey ? -1 : 1); }
   };
   return (
     <div class="app" ref={() => { document.addEventListener("keydown", keys); document.addEventListener("paste", paste); }}>
@@ -108,11 +125,13 @@ const App = () => {
           <SidePane />
           <ErrorBoundary fallback={(e, reset) => <div class="crash"><h3>The sheet could not be shown</h3><p>{String(e).slice(0, 300)}</p><p>Your work is safe: save it (Ctrl+S), then try again. Please report this on GitHub (Help › Report an Issue).</p><button class="btn pri" onClick={reset}>Try again</button></div>}><SheetView /></ErrorBoundary>
         </Show></div>
+        <Menu />
       </main>
       <Status />
       <Show when={backstage()}><Backstage /></Show>
       <For each={dialogs()}>{d => d()}</For>
-      <Menu /><Toast />
+      <Toast />
+      <div class="sr" role="status" aria-live="polite">{said()}</div>
     </div>
   );
 };

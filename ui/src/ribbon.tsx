@@ -30,16 +30,16 @@ const G = (p: { l: string; h?: string; children: JSX.Element }) => {
     closeFold();
     if (was) return;
     const r = btn.getBoundingClientRect(), items = g.querySelector<HTMLElement>(".items")!;
-    g.classList.add("open");
+    g.classList.add("open"); btn.setAttribute("aria-expanded", "true");
     items.style.left = `${Math.max(4, Math.min(r.left, innerWidth - items.offsetWidth - 8))}px`;
     items.style.top = `${r.bottom + 2}px`;
-    const off = () => { g.classList.remove("open"); removeEventListener("mousedown", close, true); closeFold = () => {}; };
+    const off = () => { g.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); removeEventListener("mousedown", close, true); closeFold = () => {}; };
     const close = (ev: MouseEvent) => { const t = ev.target as Node; if (!items.contains(t) && !btn.contains(t)) off(); };
     addEventListener("mousedown", close, true);
     closeFold = off;
   };
   const ran = (e: MouseEvent) => { if (g.classList.contains("open") && (e.target as Element).closest("button") && !(e.target as Element).closest(".split, .bot")) setTimeout(() => closeFold(), 0); };
-  return <div class="grp" ref={g}><div class="items" onClick={ran}>{p.children}</div><button class="gfold" title={p.l} aria-haspopup="true" onClick={open}><span>{p.l}</span> ▾</button><div class="cap">{p.l}{p.h && <Help k={p.h} />}</div></div>;
+  return <div class="grp" ref={g} role="group" aria-label={p.l}><div class="items" onClick={ran} onKeyDown={e => { if (e.key === "Escape" && g.classList.contains("open")) { closeFold(); (g.querySelector(".gfold") as HTMLElement).focus(); } }}>{p.children}</div><button class="gfold" title={p.l} aria-haspopup="true" aria-expanded="false" onClick={open}><span>{p.l}</span> ▾</button><div class="cap">{p.l}{p.h && <Help k={p.h} />}</div></div>;
 };
 const S_ = (p: { children: JSX.Element }) => <div class="stack">{p.children}</div>;
 /** A named button that types into the selected line (| marks where the cursor goes). */
@@ -63,10 +63,10 @@ export const palette = () => openDialog(() => {
   onMount(() => input.focus());
   return (
     <div class="ov top" onMouseDown={e => e.target === e.currentTarget && closeDialog()}>
-      <div class="pal">
-        <input ref={input} placeholder="Tell me what you want to do" value={q()} onInput={e => { setQ(e.currentTarget.value); setK(0); }}
+      <div class="pal" role="dialog" aria-modal="true" aria-label="Tell me what you want to do">
+        <input ref={input} placeholder="Tell me what you want to do" role="combobox" aria-label="Tell me what you want to do" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-activedescendant={list().length ? `pal-${k()}` : undefined} value={q()} onInput={e => { setQ(e.currentTarget.value); setK(0); }}
           onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setK(Math.min(list().length - 1, k() + 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setK(Math.max(0, k() - 1)); } else if (e.key === "Enter") { e.preventDefault(); go(k()); } else if (e.key === "Escape") closeDialog(); }} />
-        <div class="pl"><For each={list()}>{(c, i) => <button classList={{ on: i() === k() }} onMouseEnter={() => setK(i())} onClick={() => go(i())}><span>{c[0]}</span>{c[2] && <kbd>{c[2]}</kbd>}</button>}</For></div>
+        <div class="pl" id="pal-list" role="listbox" aria-label="Commands"><For each={list()}>{(c, i) => <button id={`pal-${i()}`} role="option" tabindex="-1" aria-selected={i() === k()} classList={{ on: i() === k() }} onMouseEnter={() => setK(i())} onClick={() => go(i())}><span>{c[0]}</span>{c[2] && <kbd>{c[2]}</kbd>}</button>}</For></div>
       </div>
     </div>
   );
@@ -90,16 +90,16 @@ export const TitleBar = (p: { update: string | null }) => (
         <button title="Redo (Ctrl+Y)" disabled={!out()?.redo} onClick={C.redo}><Icon n="redo" /></button>
         <button title="Print (Ctrl+P)" onClick={C.print}><Icon n="print" /></button>
       </div>
-      <div class="title">{out() ? `${out()!.sheet.name}${out()!.dirty ? " •" : ""} — Datum Calc` : "Datum Calc"}</div>
+      <h1 class="title">{out() ? `${out()!.sheet.name}${out()!.dirty ? " •" : ""} — Datum Calc` : "Datum Calc"}</h1>
       <button class="search" onClick={palette} title="Tell me what you want to do (Alt+Q)"><Icon n="search" /><span>Tell me what you want to do</span><kbd>Ctrl+K</kbd></button>
       <Show when={p.update}><button class="upd" onClick={() => setBackstage("about")}>Update {p.update} available</button></Show>
       <button class="theme" title="Theme: Auto follows Windows" onClick={() => setTheme(theme() === "auto" ? "light" : theme() === "light" ? "dark" : "auto")}>Theme · {theme()}</button>
     </div>
-    <nav class="tabs" onClick={e => { if (ribbonMin() && tabBtn(e)) { document.documentElement.style.setProperty("--ribtop", `${e.currentTarget.getBoundingClientRect().bottom}px`); setPeek(true); } }} onDblClick={e => { if (tabBtn(e)) toggleRibbon(); }}>
+    <nav class="tabs" aria-label="Ribbon tabs" onClick={e => { if (ribbonMin() && tabBtn(e)) { document.documentElement.style.setProperty("--ribtop", `${e.currentTarget.getBoundingClientRect().bottom}px`); setPeek(true); } }} onDblClick={e => { if (tabBtn(e)) toggleRibbon(); }}>
       <button class="file" onClick={() => setBackstage("home")}>File</button>
       <For each={[["home", "Home"], ["insert", "Insert"], ["math", "Math"], ["eng", "Engineering"], ["units", "Units"], ["check", "Check"], ["view", "View"], ["help", "Help"]]}>{([k, l]) =>
-        <button classList={{ on: tab() === k }} onClick={() => setTab(k)}>{l}</button>}</For>
-      <Show when={selId() > 0}><div class="ctxgrp"><small>Region Tools</small><button classList={{ on: tab() === "format" }} onClick={() => setTab("format")}>Format</button></div></Show>
+        <button classList={{ on: tab() === k }} aria-current={tab() === k ? "true" : undefined} aria-controls="ribbon" onClick={() => setTab(k)}>{l}</button>}</For>
+      <Show when={selId() > 0}><div class="ctxgrp"><small>Region Tools</small><button classList={{ on: tab() === "format" }} aria-current={tab() === "format" ? "true" : undefined} aria-controls="ribbon" onClick={() => setTab("format")}>Format</button></div></Show>
       <button class="ribmin" title={ribbonMin() ? "Pin the ribbon (Ctrl+F1)" : "Collapse the ribbon to its tab names, for more room (Ctrl+F1)"} aria-label={ribbonMin() ? "Pin the ribbon" : "Collapse the ribbon"} onClick={toggleRibbon}><svg viewBox="0 0 12 12" width="12" height="12"><path d={ribbonMin() ? "M2 4.5 6 8.5 10 4.5" : "M2 7.5 6 3.5 10 7.5"} fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>
     </nav>
   </header>
@@ -126,8 +126,9 @@ const SICON: Record<string, string> = { "": "normal", input: "input", heading: "
 const sel = () => out()?.sheet.regions.find(r => r.id === selId());
 const setStyle = (s: string) => { const r = sel(); if (r) act({ Set: { id: r.id, field: "style", value: s } }); };
 
+const TAB_NAMES: Record<string, string> = { home: "Home", insert: "Insert", math: "Math", eng: "Engineering", units: "Units", check: "Check", view: "View", help: "Help", format: "Format" };
 export const Ribbon = () => (
-  <section class="ribbon" classList={{ min: ribbonMin(), peek: ribbonMin() && peek() }} ref={fitRibbon} onClick={e => { if (peek() && (e.target as Element).closest("button:not(.gfold)")) setPeek(false); }}>
+  <section class="ribbon" id="ribbon" aria-label={`${TAB_NAMES[tab()] ?? "Ribbon"} commands`} classList={{ min: ribbonMin(), peek: ribbonMin() && peek() }} ref={fitRibbon} onClick={e => { if (peek() && (e.target as Element).closest("button:not(.gfold)")) setPeek(false); }}>
     <Show when={tab() === "home"}>
       <G l="Clipboard" h="clipboard"><B big i="paste" l="Paste" run={() => C.paste()} /><S_><B i="copy" l="Copy" run={C.copy} /><B i="cut" l="Cut" run={() => C.copy().then(C.del)} /><B i="copyres" l="Copy Result" run={C.copyResult} /></S_></G>
       <G l="Regions" h="regions"><B big i="math" l="Math" title="New math region (Ctrl+M)" run={() => C.insert("math")} /><B big i="text" l="Text" title="New text region (Ctrl+T)" run={() => C.insert("text")} /><B big i="check" l="Check" run={() => C.insert("check")} /></G>

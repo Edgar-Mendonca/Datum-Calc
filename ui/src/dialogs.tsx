@@ -54,18 +54,18 @@ export const confirm = (text: string, okText: string, then: () => unknown) => op
 export const gettingStarted = () => openDialog(() => (
   <Dialog title="Getting started" wide>
     <div class="gloss">
-      <h4>A calc sheet in three steps</h4>
+      <h3>A calc sheet in three steps</h3>
       <dl><dt>1. Write the equations</dt><dd>Insert a math region (Ctrl+M) and type an equation with its units, such as <code>Q = 120 m^3/h</code>. Each line can use the names defined above it: <code>P = rho*g*Q*H/eta</code>.</dd>
         <dt>2. Check the results</dt><dd>Insert a check such as <code>check sigma &lt;= sigma_allow</code>. It shows PASS or FAIL and how much of the limit is used.</dd>
         <dt>3. Print the calc sheet</dt><dd>Fill in the title block (Home › Title Block) and press Ctrl+P. Choose Save as PDF to make a PDF to hand in.</dd></dl>
-      <h4>Start from a calc pack</h4>
+      <h3>Start from a calc pack</h3>
       <dl><dt>File › New from pack</dt><dd>Ten ready sheets for pumps, pipes, compressors, heat exchangers, pressure vessels, beams, bolts and motors. Change the highlighted inputs at the top; the results and checks follow.</dd></dl>
-      <h4>Typing maths</h4>
+      <h3>Typing maths</h3>
       <dl><dt>Names</dt><dd>Greek letters by name (<code>sigma</code>, <code>rho</code>, <code>eta</code>); a subscript after an underscore (<code>sigma_allow</code>).</dd>
         <dt>Operators</dt><dd><code>+ - * / ^</code> and brackets; <code>sqrt(x)</code>, <code>sin(30 deg)</code>, <code>ln</code>, <code>exp</code>, <code>min</code>, <code>max</code>, <code>abs</code>, <code>if(a &gt; b, x, y)</code>.</dd>
         <dt>Notes</dt><dd>Text after # describes the line: <code>Q = 120 m^3/h  # rated flow</code>.</dd>
         <dt>Units</dt><dd>Put the unit after the number: <code>2.5 kN*m</code>, <code>9.81 m/s^2</code>, <code>20 °C</code>. Results keep their units; mixing metres and seconds is an error shown on that line.</dd></dl>
-      <h4>Finding things</h4>
+      <h3>Finding things</h3>
       <dl><dt>Tell me (Ctrl+K)</dt><dd>Type what you want to do, such as “print”, “check”, “units”.</dd><dt>The ? beside each tool</dt><dd>Says what the tool is for and how to use it.</dd></dl>
     </div>
   </Dialog>
@@ -106,7 +106,7 @@ export const glossary = () => openDialog(() => {
   return (
     <Dialog title="Glossary" wide>
       <input class="find" placeholder="Search terms" value={q()} onInput={e => setQ(e.currentTarget.value)} />
-      <div class="gloss"><For each={GLOSSARY}>{([h, list]) => { const f = () => list.filter(x => (x[0] + x[1]).toLowerCase().includes(q().toLowerCase())); return <Show when={f().length}><h4>{h}</h4><dl><For each={f()}>{([t, d]) => <><dt>{t}</dt><dd>{d}</dd></>}</For></dl></Show>; }}</For></div>
+      <div class="gloss"><For each={GLOSSARY}>{([h, list]) => { const f = () => list.filter(x => (x[0] + x[1]).toLowerCase().includes(q().toLowerCase())); return <Show when={f().length}><h3>{h}</h3><dl><For each={f()}>{([t, d]) => <><dt>{t}</dt><dd>{d}</dd></>}</For></dl></Show>; }}</For></div>
     </Dialog>
   );
 });
@@ -115,7 +115,7 @@ export const shortcuts = () => openDialog(() => (
   <Dialog title="Keyboard shortcuts">
     <table class="keys"><tbody><For each={[["Ctrl+M", "New math region"], ["Ctrl+T", "New text region"], ["Enter or F2", "Edit the selected region"], ["Esc", "Finish editing"], ["↑ / ↓", "Select the region above or below"],
       ["Alt+↑ / Alt+↓", "Move the region up or down"], ["Delete", "Delete the region"], ["Ctrl+D", "Duplicate the region"], ["Ctrl+Shift+M", "New math region above"], ["Ctrl+C / Ctrl+V", "Copy and paste regions"], ["Ctrl+Z / Ctrl+Y", "Undo, redo"],
-      ["Ctrl+S", "Save"], ["Ctrl+O", "Open"], ["Ctrl+N", "New sheet"], ["Ctrl+P", "Print or save as PDF"], ["Ctrl+K or Alt+Q", "Tell me what you want to do"], ["Ctrl+F1", "Collapse or pin the ribbon"], ["F1", "This list"]]}>{([k, v]) => <tr><td>{k}</td><td>{v}</td></tr>}</For></tbody></table>
+      ["Ctrl+S", "Save"], ["Ctrl+O", "Open"], ["Ctrl+N", "New sheet"], ["Ctrl+P", "Print or save as PDF"], ["Ctrl+K or Alt+Q", "Tell me what you want to do"], ["Ctrl+F1", "Collapse or pin the ribbon"], ["Ctrl+B", "Show or hide the pane at the left"], ["F6 / Shift+F6", "Go to the next or previous area: title bar, tabs, ribbon, left bar, pane, sheet, status bar"], ["↑ / ↓ in a menu", "Move between its items; → opens a submenu, Esc closes"], ["F1", "This list"]]}>{([k, v]) => <tr><td>{k}</td><td>{v}</td></tr>}</For></tbody></table>
   </Dialog>
 ));
 
@@ -140,7 +140,7 @@ export const unitsList = (start = "units") => openDialog(() => {
         <input class="find" placeholder="Search, such as pressure or psi" value={q()} onInput={e => setQ(e.currentTarget.value)} /></div>
       <p class="muted">Click one to type it into the region you are editing. Units go after a number: <code>120 m^3/h</code>, <code>2.5 kN*m</code>; combine them with * / ^ and brackets.</p>
       <div class="ulist">
-        <Show when={tab() === "units"}><For each={groups()}>{([g, us]) => <section><h4>{g}</h4><table><tbody><For each={us}>{u => <tr onClick={() => ins(` ${u[0]}`)}><td class="sym">{u[0]}</td><td>{u[1]}</td><td class="muted">{u[3]}</td></tr>}</For></tbody></table></section>}</For></Show>
+        <Show when={tab() === "units"}><For each={groups()}>{([g, us]) => <section><h3>{g}</h3><table><tbody><For each={us}>{u => <tr onClick={() => ins(` ${u[0]}`)}><td class="sym">{u[0]}</td><td>{u[1]}</td><td class="muted">{u[3]}</td></tr>}</For></tbody></table></section>}</For></Show>
         <Show when={tab() === "constants"}><table><tbody><For each={(lists()?.constants ?? []).filter(c => match(...c))}>{c => <tr onClick={() => ins(c[0])}><td class="sym">{c[0]}</td><td>{c[1]}</td></tr>}</For></tbody></table>
           <p class="muted">A name you define on the sheet takes the place of a constant. σ is not a constant (it usually means stress); Stefan–Boltzmann is σ_SB.</p></Show>
         <Show when={tab() === "functions"}><table><tbody><For each={(lists()?.functions ?? []).filter(c => match(...c))}>{c => <tr onClick={() => ins(c[0].replace(/\(.*\)/, "()"))}><td class="sym">{c[0]}</td><td>{c[1]}</td></tr>}</For></tbody></table></Show>

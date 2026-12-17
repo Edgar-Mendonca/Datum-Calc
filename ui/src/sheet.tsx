@@ -41,7 +41,7 @@ const Editor = (p: { r: Region }) => {
       e.preventDefault(); commit(); setEditId(0); C.insert(p.r.kind === "check" ? "check" : "math");
     } else if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); commit(); setEditId(0); }
   };
-  return <textarea ref={el} class="redit" spellcheck={p.r.kind === "text"} rows="1" onInput={fit} onKeyDown={key}
+  return <textarea ref={el} class="redit" aria-label={`Edit the ${p.r.kind === "text" ? "text" : `${p.r.kind} line`}`} spellcheck={p.r.kind === "text"} rows="1" onInput={fit} onKeyDown={key}
     onBlur={e => { savePos(p.r.id, e.currentTarget.selectionStart, e.currentTarget.selectionEnd); commit(); if (editId() === p.r.id && !(e.relatedTarget as HTMLElement | null)?.closest(".top, .ribbon, .side, .lpane")) setEditId(0); }} placeholder={PH[p.r.kind] ?? "Text, a heading or a reference"} />;
 };
 
@@ -109,11 +109,11 @@ const TableEditor = (p: { r: Region }) => {
       <input class="tcapin" placeholder="Caption (optional), such as Pump curve from the data sheet" value={cap()} onInput={e => setCap(e.currentTarget.value)} />
       <table class="ctable edit">
         <thead>
-          <tr><th class="rl">Name</th><Index each={d().cols}>{(c, j) => <th><input value={c().name} placeholder="name" onInput={e => col(j, "name", e.currentTarget.value)} /></th>}</Index></tr>
-          <tr><th class="rl">Unit</th><Index each={d().cols}>{(c, j) => <th><input value={c().unit} placeholder="m^3/h" onInput={e => col(j, "unit", e.currentTarget.value)} /></th>}</Index></tr>
-          <tr><th class="rl">Formula</th><Index each={d().cols}>{(c, j) => <th><input value={c().formula} placeholder="typed values" title="A formula fills the column from the columns to its left, such as rho*g*Q*H" onInput={e => col(j, "formula", e.currentTarget.value)} /></th>}</Index></tr>
+          <tr><th class="rl">Name</th><Index each={d().cols}>{(c, j) => <th><input value={c().name} placeholder="name" aria-label={`Column ${j + 1} name`} onInput={e => col(j, "name", e.currentTarget.value)} /></th>}</Index></tr>
+          <tr><th class="rl">Unit</th><Index each={d().cols}>{(c, j) => <th><input value={c().unit} placeholder="m^3/h" aria-label={`Column ${j + 1} unit`} onInput={e => col(j, "unit", e.currentTarget.value)} /></th>}</Index></tr>
+          <tr><th class="rl">Formula</th><Index each={d().cols}>{(c, j) => <th><input value={c().formula} placeholder="typed values" aria-label={`Column ${j + 1} formula`} title="A formula fills the column from the columns to its left, such as rho*g*Q*H" onInput={e => col(j, "formula", e.currentTarget.value)} /></th>}</Index></tr>
         </thead>
-        <tbody><Index each={d().rows}>{(r, i) => <tr><th class="rl">{i + 1}</th><Index each={r()}>{(x, j) => <td><input data-r={i} data-c={j} value={x()} disabled={!!d().cols[j]?.formula.trim()} placeholder={d().cols[j]?.formula.trim() ? "ƒ" : ""} onInput={e => cell(i, j, e.currentTarget.value)} /></td>}</Index></tr>}</Index></tbody>
+        <tbody><Index each={d().rows}>{(r, i) => <tr><th class="rl">{i + 1}</th><Index each={r()}>{(x, j) => <td><input data-r={i} data-c={j} value={x()} aria-label={`${d().cols[j]?.name || `Column ${j + 1}`}, row ${i + 1}`} disabled={!!d().cols[j]?.formula.trim()} placeholder={d().cols[j]?.formula.trim() ? "ƒ" : ""} onInput={e => cell(i, j, e.currentTarget.value)} /></td>}</Index></tr>}</Index></tbody>
       </table>
       <div class="tbtns"><button class="btn sm" onClick={addRow}>+ Row</button><button class="btn sm" onClick={delRow}>− Row</button><button class="btn sm" onClick={addCol}>+ Column</button><button class="btn sm" onClick={delCol}>− Column</button>
         <span class="muted">Each column becomes a vector named by its heading. A cell without a unit takes the column's unit.</span><span class="grow" /><button class="btn sm pri" onClick={commit}>Done</button></div>
@@ -159,7 +159,7 @@ const MaterialEditor = (p: { r: Region }) => {
       <input class="find" placeholder="Search 250 materials: S355, 6061, nylon, oak, alumina…" value={q()} onInput={e => setQ(e.currentTarget.value)} />
       <div class="matlist">
         <Show when={lib()} fallback={<span class="muted">Loading the library…</span>}>
-          <For each={families()}>{f => <><h4>{f}</h4><For each={list().filter(m => m.family === f)}>{m =>
+          <For each={families()}>{f => <><h3>{f}</h3><For each={list().filter(m => m.family === f)}>{m =>
             <button classList={{ on: d().id === m.id }} onClick={() => choose(m)}><b>{m.name}</b><Show when={m.des || m.syn.length}><span class="muted"> · {[m.des, ...m.syn].filter(Boolean).join(", ")}</span></Show></button>}</For></>}</For>
           <Show when={!list().length}><span class="muted">No material matches “{q()}”.</span></Show>
         </Show>
@@ -246,7 +246,7 @@ export const SheetView = () => {
   return (
     <div class="canvas" ref={el => { const ro = new ResizeObserver(() => setRoom(el.clientWidth)); ro.observe(el); onCleanup(() => ro.disconnect()); }} onMouseDown={e => { if (e.target === e.currentTarget) setEditId(0); }}>
       <div class="pagewrap" style={{ zoom: scale() }}>
-        <div class="cpage" ref={page} tabindex="0" onKeyDown={key} style={{ width: `${width()}px`, padding: `${S().page.margins[0] * MM}px ${S().page.margins[1] * MM}px ${S().page.margins[2] * MM}px ${S().page.margins[3] * MM}px` }}>
+        <div class="cpage" ref={page} tabindex="0" role="group" aria-label="Calc sheet: the arrow keys move between lines, Enter edits one" onKeyDown={key} style={{ width: `${width()}px`, padding: `${S().page.margins[0] * MM}px ${S().page.margins[1] * MM}px ${S().page.margins[2] * MM}px ${S().page.margins[3] * MM}px` }}>
           <TitleBlockView />
           <Show when={S().regions.length} fallback={
             <div class="cempty">

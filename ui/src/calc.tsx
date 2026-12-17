@@ -15,7 +15,7 @@ const cache = new Map<string, string>();
 export const tex = (s: string) => {
   let h = cache.get(s);
   if (h === undefined) {
-    try { h = katex.renderToString(s, { throwOnError: false, output: "html", strict: false }); } catch { h = s; }
+    try { h = katex.renderToString(s, { throwOnError: false, output: "htmlAndMathml", strict: false }); } catch { h = s; }
     if (cache.size > 4000) cache.clear();
     cache.set(s, h);
   }
@@ -132,8 +132,8 @@ export const MaterialView = (p: { m: MatOut }) => (
 export const TableView = (p: { t: TableOut }) => (
   <table class="ctable">
     <thead>
-      <tr><For each={p.t.cols}>{c => <th><Show when={c.tex} fallback={<span class="muted">—</span>}><Tex s={c.tex} /></Show></th>}</For></tr>
-      <tr class="cu"><For each={p.t.cols}>{c => <th>{c.unit ? `(${c.unit})` : ""}{c.formula ? <span class="fx" title={`= ${c.formula}`}> ƒ</span> : ""}</th>}</For></tr>
+      <tr><For each={p.t.cols}>{c => <th><span class="sr">{c.name}</span><Show when={c.tex} fallback={<span class="muted">—</span>}><Tex s={c.tex} /></Show></th>}</For></tr>
+      <tr class="cu"><For each={p.t.cols}>{c => <th>{c.unit ? `(${c.unit})` : <span class="sr">no unit</span>}{c.formula ? <span class="fx" title={`= ${c.formula}`}> ƒ</span> : ""}</th>}</For></tr>
     </thead>
     <tbody><For each={Array.from({ length: p.t.rows }, (_, i) => i)}>{i => <tr><For each={p.t.cols}>{c => <td classList={{ calc: !!c.formula }}>{c.cells[i] ?? ""}</td>}</For></tr>}</For></tbody>
   </table>

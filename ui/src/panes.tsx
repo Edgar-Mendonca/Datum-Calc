@@ -17,6 +17,13 @@ const pretty = (s: string) => s.split("\n")[0].replace(/\s#.*$/, "")
   .replace(/(^|[^A-Za-z0-9])([A-Za-z]+)(?=[^A-Za-z0-9]|$)/g, (m, a, w) => GREEK[w] ? a + GREEK[w] : m)
   .replace(/\^(-?\d+)(?![.\d])/g, (_, d: string) => [...d].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]).join(""))
   .replace(/\*/g, "·").replace(/<=/g, "≤").replace(/>=/g, "≥").replace(/\s+/g, " ").trim();
+/** A line read out to a screen reader when it is selected on the sheet or in Steps: what it says and what it gives. */
+export const describe = (r: Region) => {
+  const o = outs().get(r.id), n = S().regions.filter(x => x.kind !== "text" || x.text.trim()).findIndex(x => x.id === r.id) + 1;
+  const what = r.kind === "text" ? (r.text.split("\n")[0] || "empty text") : r.kind === "math" || r.kind === "check" || r.kind === "solve" ? pretty(r.text) : `${KIND_NAME[r.kind] ?? r.kind}${r.text ? `: ${pretty(r.text)}` : ""}`;
+  const res = o?.error ? `error: ${o.error.msg}` : o?.check ? `${o.check.pass ? "pass" : "fail"}${o.check.ratio != null ? `, utilisation ${ratio(o.check.ratio)}` : ""}` : o?.value ? `equals ${o.value}${o.unit ? ` ${o.unit}` : ""}` : "";
+  return `${isHead(r) ? "Heading" : `Line ${n}`}: ${what}${res ? `, ${res}` : ""}`;
+};
 const KIND_NAME: Record<string, string> = { plot: "plot", table: "table", image: "picture", material: "material", program: "program", solve: "solve" };
 const isHead = (r: Region) => r.kind === "text" && (r.style === "heading" || r.style === "subheading");
 const has = (q: string, ...t: string[]) => !q || t.join(" ").toLowerCase().includes(q.toLowerCase());
@@ -25,7 +32,7 @@ const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 const Frame = (p: { title: string; help: string; count?: string; find?: [() => string, (v: string) => void, string]; children: JSX.Element }) => (
   <>
-    <header><b>{p.title}</b>{p.count && <span class="pcount">{p.count}</span>}<Help k={p.help} /><span class="grow" /><button class="x" title="Close (Ctrl+B)" aria-label="Close the pane" onClick={() => togglePane(pane()!)}>×</button></header>
+    <header><h2 class="ptitle">{p.title}</h2>{p.count && <span class="pcount">{p.count}</span>}<Help k={p.help} /><span class="grow" /><button class="x" title="Close (Ctrl+B)" aria-label="Close the pane" onClick={() => togglePane(pane()!)}>×</button></header>
     <Show when={p.find}>{f => <input class="pfind" type="search" placeholder={f()[2]} aria-label={f()[2]} value={f()[0]()} onInput={e => f()[1](e.currentTarget.value)} />}</Show>
     <div class="pbody">{p.children}</div>
   </>
@@ -54,6 +61,7 @@ const Steps = () => {
     return KIND_NAME[r.kind] ? <span class="pval">{KIND_NAME[r.kind]}</span> : "";
   };
   const shown = () => rows().filter(x => (q() ? has(q(), x.r.text) && !isHead(x.r) : !shut().includes(x.head) && !shut().includes(x.sub)) && (x.r.kind !== "text" || isHead(x.r) || q() || x.r.text.trim()));
+  const fold = (id: number) => setShut(shut().includes(id) ? shut().filter(i => i !== id) : [...shut(), id]);
   const move = (d: number) => {
     const s = shown(), i = s.findIndex(x => x.r.id === selId());
     let j = i < 0 ? (d > 0 ? -1 : s.length) : i;
@@ -64,13 +72,18 @@ const Steps = () => {
   createEffect(on(selId, id => queueMicrotask(() => list?.querySelector<HTMLElement>(`[data-step="${id}"]`)?.scrollIntoView({ block: "nearest" }))));
   return (
     <Frame title="Steps" help="steps" count={String(rows().filter(x => x.n).length)} find={[q, setQ, "Find a step or a name"]}>
-      <div class="steps" ref={list} role="listbox" aria-label="Steps of the calculation" tabindex="0"
-        onKeyDown={e => { if ((e.target as HTMLElement).closest("button")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); } else if (e.key === "Enter" && selId()) { e.preventDefault(); setEditId(selId()); } }}>
+      <div class="steps" ref={list} role="tree" aria-label="Steps of the calculation" tabindex="0" aria-activedescendant={shown().some(x => x.r.id === selId()) ? `step-${selId()}` : undefined}
+        onKeyDown={e => {
+          const head = isHead(S().regions.find(r => r.id === selId()) ?? ({} as Region));
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
+          else if (head && (e.key === "Enter" || (e.key === "ArrowRight") === shut().includes(selId()) && (e.key === "ArrowRight" || e.key === "ArrowLeft"))) { e.preventDefault(); fold(selId()); }
+          else if (e.key === "Enter" && selId()) { e.preventDefault(); setEditId(selId()); }
+        }}>
         <Show when={rows().length} fallback={<p class="muted pempty">The calculation's lines appear here in order as you write them: click one to go to it.</p>}>
           <For each={shown()}>{x => isHead(x.r)
-            ? <button class="phead" classList={{ sub: x.r.style === "subheading", on: selId() === x.r.id }} data-step={x.r.id} aria-expanded={!shut().includes(x.r.id)}
-              onClick={() => { setShut(shut().includes(x.r.id) ? shut().filter(i => i !== x.r.id) : [...shut(), x.r.id]); setSelId(x.r.id); }}>{shut().includes(x.r.id) ? "▸" : "▾"} {x.r.text || "Heading"}</button>
-            : <div class="pstep" role="option" aria-selected={selId() === x.r.id} classList={{ on: selId() === x.r.id, inp: x.r.style === "input", txt: x.r.kind === "text", hid: !!x.r.hide }} data-step={x.r.id}
+            ? <div class="phead" role="treeitem" id={`step-${x.r.id}`} aria-level={x.r.style === "subheading" ? 2 : 1} aria-selected={selId() === x.r.id} classList={{ sub: x.r.style === "subheading", on: selId() === x.r.id }} data-step={x.r.id} aria-expanded={!shut().includes(x.r.id)}
+              onClick={() => { fold(x.r.id); setSelId(x.r.id); }}><span aria-hidden="true">{shut().includes(x.r.id) ? "▸" : "▾"}</span> {x.r.text || "Heading"}</div>
+            : <div class="pstep" role="treeitem" id={`step-${x.r.id}`} aria-level={x.sub ? 3 : x.head ? 2 : 1} aria-selected={selId() === x.r.id} classList={{ on: selId() === x.r.id, inp: x.r.style === "input", txt: x.r.kind === "text", hid: !!x.r.hide }} data-step={x.r.id}
               title={x.r.text} onClick={() => setSelId(x.r.id)} onDblClick={() => { setSelId(x.r.id); setEditId(x.r.id); }}>
               <i>{x.n}</i><span>{label(x.r)}</span>{right(x.r)}</div>}</For>
         </Show>
@@ -91,7 +104,7 @@ const Vars = () => {
       <Show when={vars().length} fallback={<p class="muted pempty">Every name the sheet defines appears here with its value and unit.</p>}>
         <table class="vlist"><tbody><For each={vars()}>{x => <tr classList={{ on: pick() === x.name }} onClick={() => { setPick(x.name); setSelId(x.id); }} title="Go to the line that defines it"><td><Tex s={x.tex} /></td><td class="r">{x.value}</td><td>{x.unit}</td><td class="ln">{num(x.id)}</td></tr>}</For></tbody></table>
       </Show>
-      <Show when={v()}>{x => <div class="vwhere"><h4>{x().name}</h4>
+      <Show when={v()}>{x => <div class="vwhere"><h3>{x().name}</h3>
         <p>Defined in step <button class="lnk" onClick={() => setSelId(x().id)}>{num(x().id)}</button>{uses(x().name, x().id).length ? <>, used in step{uses(x().name, x().id).length > 1 ? "s" : ""} <For each={uses(x().name, x().id)}>{(r, i) => <>{i() ? ", " : ""}<button class="lnk" onClick={() => setSelId(r.id)}>{num(r.id)}</button></>}</For></> : ", not used below"}.</p></div>}</Show>
     </Frame>
   );
@@ -107,7 +120,7 @@ const Checks = () => {
       <Show when={cs().length} fallback={<p class="muted pempty">No checks yet. A check compares a result with a limit: check P ≤ P_motor gives PASS or FAIL and the utilisation.</p>}>
         <table class="vchecks"><tbody><For each={cs()}>{r => <tr onClick={() => setSelId(r.id)} title="Go to the check"><td><Tex s={r.latex} /></td><td class="r">{ratio(r.check!.ratio)}</td><td><Badge pass={r.check!.pass} /></td></tr>}</For></tbody></table>
       </Show>
-      <Show when={errs().length}><h4 class="perrh">⚠ {errs().length} line{errs().length > 1 ? "s" : ""} with errors</h4>
+      <Show when={errs().length}><h3 class="perrh">⚠ {errs().length} line{errs().length > 1 ? "s" : ""} with errors</h3>
         <For each={errs()}>{r => <button class="perrl" onClick={() => setSelId(r.id)}>{r.error!.msg}</button>}</For></Show>
     </Frame>
   );
@@ -129,7 +142,7 @@ const Symbols = () => {
   return (
     <Frame title="Symbols" help="symbols" find={[q, setQ, "Find: sqrt, alpha, ≤ …"]}>
       <p class="muted phint">A click types it where the cursor is in the selected line.</p>
-      <For each={groups()}>{([g, ks]) => <section class="psec"><h4>{g}</h4><div class="psym">
+      <For each={groups()}>{([g, ks]) => <section class="psec"><h3>{g}</h3><div class="psym">
         <For each={ks}>{k => <button classList={{ wide: k[0].length > 3 }} title={k[2] ? `${k[2]} (${k[1].replace("|", "").trim()})` : k[1].trim()} onMouseDown={keepFocus} onClick={() => put(k[1])}>{k[0]}</button>}</For></div></section>}</For>
     </Frame>
   );
@@ -175,7 +188,7 @@ const Units = () => {
   const groups = () => { const m = new Map<string, Lists["units"]>(); for (const u of lists()?.units ?? []) if (has(q(), ...u)) m.set(u[2], [...(m.get(u[2]) ?? []), u]); return [...m.entries()]; };
   return (
     <Frame title="Units" help="units" find={[q, setQ, "Find: pressure, psi, flow …"]}>
-      <Show when={!q()}><section class="psec"><h4>Common</h4><div class="psym"><For each={COMMON}>{u => <button classList={{ wide: u.length > 3 }} onMouseDown={keepFocus} onClick={() => typeText(` ${u}`)}>{u}</button>}</For></div></section></Show>
+      <Show when={!q()}><section class="psec"><h3>Common</h3><div class="psym"><For each={COMMON}>{u => <button classList={{ wide: u.length > 3 }} onMouseDown={keepFocus} onClick={() => typeText(` ${u}`)}>{u}</button>}</For></div></section></Show>
       <For each={groups()}>{([g, us]) => { const shownOpen = () => !!q() || open().includes(g); return <section class="psec fn">
         <button class="pgrp" aria-expanded={shownOpen()} onClick={() => setOpen(open().includes(g) ? open().filter(x => x !== g) : [...open(), g])}>{shownOpen() ? "▾" : "▸"} {g} <small>{us.length}</small></button>
         <Show when={shownOpen()}><For each={us}>{u => <button class="pfn unit" title={u[3]} onMouseDown={keepFocus} onClick={() => typeText(` ${u[0]}`)}><code>{u[0]}</code><small>{u[1]}</small></button>}</For></Show>

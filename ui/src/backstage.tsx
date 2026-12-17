@@ -3,7 +3,7 @@ import { For, Show, createSignal, createResource, onMount, JSX } from "solid-js"
 import { PrintPage, PAPERS } from "./print";
 import { RoadmapPage } from "./roadmap";
 import { Options, Out, PackCard } from "./api";
-import { backstage, setBackstage, call, serial, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme } from "./store";
+import { backstage, setBackstage, call, serial, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme, applyTextSize } from "./store";
 import { C, keep } from "./cmds";
 import * as D from "./dialogs";
 import { exportHtml, exportDocx } from "./export";
@@ -131,7 +131,7 @@ const UpdateCard = () => {
         <button class="btn wide" disabled={checking()} onClick={() => checkUpdate(false)}>{checking() ? <><i class="spin" /> Checking…</> : "Check again"}</button>
         <Show when={checkedAt() && !checking()}><span class="muted small">Checked at {checkedAt()}</span></Show>
         <GitHubLinks />
-        <div class="notes"><h4>What's new{u().latest ? ` in ${u().latest}` : ""}</h4><div innerHTML={md(u().notes || "Release notes will appear here.")} /></div>
+        <div class="notes"><h3>What's new{u().latest ? ` in ${u().latest}` : ""}</h3><div innerHTML={md(u().notes || "Release notes will appear here.")} /></div>
       </>}</Show>
     </div>
   );
@@ -153,8 +153,8 @@ const Export = () => (
 );
 
 /** One option: name and a one-line explanation on the left, the control on the right. */
-const Opt = (p: { l: string; hint?: string; children: JSX.Element }) => <div class="opt"><div><b>{p.l}</b>{p.hint && <small>{p.hint}</small>}</div><div class="ctl">{p.children}</div></div>;
-const Sec = (p: { t: string; about: string; children: JSX.Element }) => <section class="osec"><h3>{p.t}</h3><p class="muted">{p.about}</p>{p.children}</section>;
+const Opt = (p: { l: string; hint?: string; children: JSX.Element }) => <div class="opt"><div><b>{p.l}</b>{p.hint && <small>{p.hint}</small>}</div><div class="ctl" ref={el => queueMicrotask(() => el.querySelectorAll("input, select, textarea").forEach(c => c.getAttribute("aria-label") || c.closest("label") || c.setAttribute("aria-label", p.l)))}>{p.children}</div></div>;
+const Sec = (p: { t: string; about: string; children: JSX.Element }) => <section class="osec"><h2>{p.t}</h2><p class="muted">{p.about}</p>{p.children}</section>;
 
 const OptionsPage = () => {
   const [o, setO] = createSignal<Options>({ ...opts() });
@@ -165,6 +165,7 @@ const OptionsPage = () => {
       <p class="muted">Settings for Datum Calc on this computer. Defaults for new sheets apply when a sheet is created; change an open sheet from Home › Sheet.</p>
       <Sec t="General" about="How the window and numbers look.">
         <Opt l="Theme" hint="Auto follows the Windows light or dark setting. Printed sheets are always black on white."><Pick value={o().theme || "auto"} set={v => { put("theme", v); setThemeRaw(v); applyTheme(); }} options={[["auto", "Auto (follow Windows)"], ["light", "Light"], ["dark", "Dark"]]} /></Opt>
+        <Opt l="Text size" hint="Makes the whole window larger: the ribbon, the panes and the sheet. Printing is not changed."><Pick value={String(o().textSize || 100)} set={v => { put("textSize", +v); applyTextSize(+v); }} options={[["100", "100 % (normal)"], ["112", "112 %"], ["125", "125 %"], ["150", "150 %"]]} /></Opt>
         <Opt l="Number format" hint="How results are written. Engineering notation uses powers of ten in steps of three (12.5×10³)."><Pick value={o().number || "auto"} set={v => put("number", v)} options={[["auto", "Plain, engineering for very large or small numbers"], ["eng", "Always engineering notation"]]} /></Opt>
       </Sec>
       <Sec t="Start-up and saving" about="What happens when Datum Calc starts, and how your work is protected.">
@@ -192,9 +193,9 @@ const OptionsPage = () => {
 };
 
 export const Backstage = () => (
-  <div class="bs">
-    <aside>
-      <button class="back" onClick={() => out() && setBackstage(null)} title="Back">←</button>
+  <section class="bs" aria-label="File">
+    <aside aria-label="File pages">
+      <button class="back" onClick={() => out() && setBackstage(null)} title="Back to the sheet (Esc)" aria-label="Back to the sheet">←</button>
       <For each={[["home", "home", "Home"], ["new", "new", "New"], ["open", "open", "Open"], ["import", "import", "Import"], ["save", "save", "Save"], ["saveas", "saveas", "Save As"], ["export", "export", "Export"], ["print", "print", "Print"], ["roadmap", "roadmap", "Roadmap"]]}>{([k, i, l]) =>
         <button classList={{ on: backstage() === k }} onClick={() => {
           if (k === "open") C.open(); else if (k === "import") importTable(); else if (k === "save") C.save(); else if (k === "saveas") C.save(true);
@@ -213,5 +214,5 @@ export const Backstage = () => (
       <Show when={backstage() === "roadmap"}><RoadmapPage /></Show>
       <Show when={backstage() === "about"}><div class="about"><h1>Updates</h1><UpdateCard /><p><button class="btn" onClick={() => D.shortcuts()}>Keyboard shortcuts</button></p></div></Show>
     </section>
-  </div>
+  </section>
 );
