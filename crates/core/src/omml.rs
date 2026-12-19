@@ -1,4 +1,4 @@
-//! Document equations (0.2.10): an expression as OMML (the maths of Office Open XML), the way latex.rs writes it as LaTeX, so an
+//! Document equations (0.2.10): an expression as OMML (the maths of the ISO/IEC 29500 document format), the way latex.rs writes it as LaTeX, so an
 //! exported calc sheet has equations a word processor can edit.
 use crate::eval::canon;
 use crate::parse::{Node, Stmt, E};

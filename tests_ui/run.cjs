@@ -202,6 +202,10 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the Functions pane finds a function by what it does", (await p.textContent(".lpane")).includes("pipe_dp"));
   await p.fill(".pfind", "natural frequencies"); await p.waitForTimeout(100);
   check("the Functions pane has the curves, grids and eigenvalues (0.2.26)", (await p.textContent(".lpane")).includes("Interpolation and eigenvalues") && (await p.textContent(".lpane")).includes("eig(A) or eig(K, M)"));
+  await p.fill(".pfind", "confidence interval"); await p.waitForTimeout(100);
+  check("the Functions pane has the statistics (0.2.27)", (await p.textContent(".lpane")).includes("Statistics") && (await p.textContent(".lpane")).includes("tinv(p, ν)"));
+  await p.fill(".pfind", "parameter study"); await p.waitForTimeout(100);
+  check("the Functions pane lists the study statement", (await p.textContent(".lpane")).includes("study results for x in a .. b"));
   await p.fill(".pfind", "pressure drop"); await p.waitForTimeout(100);
   await (await R(6)).click(); await p.waitForTimeout(80);
   await p.click(".pfn:has-text('pipe_dp')"); await p.waitForTimeout(150);
@@ -366,6 +370,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the Math tab has the Calculus buttons, and an integral draws as ∫ with its result", ["Integral", "Derivative", "Polynomial Roots"].every(t => rib7.includes(t)) && algText.includes("∫") && algText.includes("=9"), algText.slice(-80));
   check("the Math tab has the Algebra buttons", ["Simplify", "Expand", "Factor"].every(t => rib7.includes(t)));
   check("the Math tab has the Curves and Matrices buttons", ["Spline", "Grid Value", "Eigenvalues"].every(t => rib7.includes(t)));
+  check("the Math tab has the Statistics buttons and Parameter Study", ["Median", "Normal", "Parameter Study"].every(t => rib7.includes(t)));
   await p7.click(".tabs > button:text-is('Engineering')"); await p7.waitForTimeout(100);
   const fieldMenu = async l => { await p7.click(`.ribbon .rb:has-text("${l}")`); await p7.waitForTimeout(60); const ks = await p7.$$eval(".menu button", bs => bs.map(b => b.textContent)); await p7.keyboard.press("Escape"); return ks.join(" "); };
   const has = (ks, ns) => ns.every(n => ks.includes(n));

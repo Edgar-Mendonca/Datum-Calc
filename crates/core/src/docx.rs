@@ -1,7 +1,7 @@
-//! Export to a document (0.2.10): the calc sheet as a .docx (Office Open XML), with its title block, headings and
+//! Export to a document (0.2.10): the calc sheet as a .docx (ISO/IEC 29500), with its title block, headings and
 //! text, equations a word processor can edit (OMML), results, checks with PASS or FAIL, tables, plots and pictures. Regions hidden from print are left
 //! out. The package is written stored (not compressed), which every reader of the format accepts.
-use crate::eval::{split_note, SheetOut};
+use crate::eval::{split_note, RegionOut, SheetOut};
 use crate::omml::{self, esc};
 use crate::sheet::{Kind, Region, Sheet};
 use crate::units;
@@ -146,12 +146,7 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
             }
             Kind::Table => {
                 body.push_str(&cap(&r.text));
-                if let Some(tab) = out.table.as_ref().filter(|t| !t.cols.is_empty()) {
-                    let mut rows = vec![tab.cols.iter().map(|c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) }).collect::<Vec<_>>()];
-                    for i in 0..tab.rows { rows.push(tab.cols.iter().map(|c| c.cells.get(i).cloned().unwrap_or_default()).collect()); }
-                    body.push_str(&table(&rows, true));
-                    for c in tab.cols.iter().filter(|c| !c.error.is_empty()) { body.push_str(&para("", &err(&format!("{}: {}", c.name, c.error)))); }
-                }
+                body.push_str(&grid(out));
                 if let Some(e) = &out.error { body.push_str(&para("", &err(&e.msg))); }
             }
             Kind::Material => {
@@ -170,6 +165,9 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
             _ => {
                 body.push_str(&maths(r, out));
                 if let (Some(_), Some(p)) = (&out.plot, pics.get(&r.id)) { body.push_str(&media.add(p, text_w, text_h * 2 / 3)); }
+                // A study's table, and a line's warning (in the warning colour, with its sign).
+                body.push_str(&grid(out));
+                if !out.warn.is_empty() { body.push_str(&para("", &run(&format!("⚠ {}", out.warn), "<w:color w:val=\"8A5A00\"/>"))); }
             }
         }
     }
@@ -191,6 +189,16 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
     ];
     for (i, p) in media.list.iter().enumerate() { files.push((format!("word/media/image{}.{}", i + 1, ext(p)), p.bytes.clone())); }
     zip(&files)
+}
+
+/// A region's table of values (a table region, or a study), with each column's error under it.
+fn grid(out: &RegionOut) -> String {
+    let Some(tab) = out.table.as_ref().filter(|t| !t.cols.is_empty()) else { return String::new() };
+    let mut rows = vec![tab.cols.iter().map(|c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) }).collect::<Vec<_>>()];
+    for i in 0..tab.rows { rows.push(tab.cols.iter().map(|c| c.cells.get(i).cloned().unwrap_or_default()).collect()); }
+    let mut s = table(&rows, true);
+    for c in tab.cols.iter().filter(|c| !c.error.is_empty()) { s.push_str(&para("", &err(&format!("{}: {}", c.name, c.error)))); }
+    s
 }
 
 fn err(msg: &str) -> String { run(&format!("⚠ {msg}"), "<w:color w:val=\"B42318\"/>") }

@@ -8,6 +8,7 @@ pub mod electrical;
 pub mod mechanical;
 pub mod hvac;
 pub mod numeric;
+pub mod stats;
 pub mod calculus;
 pub mod optim;
 pub mod eval;
@@ -30,7 +31,7 @@ pub mod units;
 pub type Func = (&'static str, &'static str);
 /// Every function by field, in the order an engineer looks for them (the Functions pane, 0.2.24).
 pub fn function_groups() -> Vec<(&'static str, &'static [Func])> {
-    vec![("Maths", &eval::FUNCTIONS), ("Interpolation and eigenvalues", &numeric::FUNCTIONS), ("Calculus", &calculus::FUNCTIONS), ("Water, steam and gases", &eval::FLUID_FUNCTIONS), ("Flow", &pipeflow::FUNCTIONS), ("Heat", &heat::FUNCTIONS),
+    vec![("Maths", &eval::FUNCTIONS), ("Interpolation and eigenvalues", &numeric::FUNCTIONS), ("Statistics", &stats::FUNCTIONS), ("Calculus", &calculus::FUNCTIONS), ("Water, steam and gases", &eval::FLUID_FUNCTIONS), ("Flow", &pipeflow::FUNCTIONS), ("Heat", &heat::FUNCTIONS),
         ("Electrical", &electrical::FUNCTIONS), ("Mechanical", &mechanical::FUNCTIONS), ("HVAC", &hvac::FUNCTIONS), ("Signals", &signal::FUNCTIONS), ("Dynamics", &dynsys::FUNCTIONS)]
 }
 

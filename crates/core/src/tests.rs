@@ -2748,3 +2748,76 @@ fn numeric_tools_edge_cases() {
     assert!(error(&["spline(20 delta°C, [0, 50, 100] °C, [1, 2, 3])"]).contains("temperature difference"));
     assert!(error(&["eigvecs([[0, 1, 0], [0, 0, 1], [0, 0, 0]])"]).contains("full set"));
 }
+
+#[test]
+fn statistics_on_the_sheet() {
+    let d = ["x = [12.1, 11.8, 12.4, 12.0, 11.9, 12.6, 12.2] mm"];
+    for (l, want) in [
+        ("median(x)", "12.1 mm"), ("var(x)", "0.07952 mm²"), ("std(x)", "0.282 mm"), ("quantile(x, 0.9)", "12.48 mm"), ("quantile(x, 90 %)", "12.48 mm"),
+        ("sort([3, 1, 2] kN)", "[1, 2, 3] kN"), ("corr(x, 2*x + 1 mm)", "1"),
+        ("normcdf(12.5 mm, mean(x), std(x))", "0.8973"), ("norminv(0.95, 100 MPa, 5 MPa)", "108.2 MPa"), ("normpdf(0 m, 0 m, 2 m)", "0.1995 1/m"),
+        ("tinv(0.975, 6)", "2.447"), ("tcdf(2, 5)", "0.949"), ("gamma(0.5)", "1.772"), ("fact(5)", "120"), ("comb(10, 3)", "120"), ("lgamma(100)", "359.1"),
+        // The upper end of a 95 % confidence interval of the mean.
+        ("mean(x) + tinv(0.975, len(x) - 1)*std(x)/sqrt(len(x))", "12.4 mm"),
+    ] { let mut lines = d.to_vec(); lines.push(l); assert_eq!(result(&lines), *want, "{l}"); }
+    // Temperatures: the spread of °C values is in K², the median stays a temperature.
+    assert_eq!(result(&["T = [20, 22, 24] °C", "median(T)"]), "22 °C");
+    assert_eq!(result(&["T = [20, 22, 24] °C", "var(T)"]), "4 K²");
+    for (l, msg) in [("quantile([1, 2], 1.5)", "from 0 to 1"), ("normcdf(1 m, 0 s, 1 s)", "same units"), ("norminv(1.2, 0, 1)", "between 0 and 1"),
+                     ("fact(2.5)", "whole number"), ("gamma(-2)", "not defined"), ("corr([1, 2], [1, 2, 3])", "same length"), ("var(3)", "at least 2")] {
+        assert!(error(&[l]).contains(msg), "{l}: {}", error(&[l]));
+    }
+}
+
+#[test]
+fn parameter_study() {
+    let s = ["rho = 998 kg/m^3", "H = 30 m", "Q = 120 m^3/h", "eta = 0.75", "P = rho*g*Q*H/eta", "check P <= 20 kW"];
+    let go = |extra: &str| { let mut l = s.to_vec(); l.push(extra); run(&l) };
+    let o = go("study P, P/Q for Q in 60 m^3/h .. 160 m^3/h");
+    let r = o.regions.last().unwrap();
+    assert!(r.error.is_none(), "{:?}", r.error);
+    let t = r.table.as_ref().unwrap();
+    assert_eq!(t.rows, 11);
+    assert_eq!((t.cols[0].name.as_str(), t.cols[0].unit.as_str(), t.cols[0].cells[0].as_str(), t.cols[0].cells[10].as_str()), ("Q", "m³/h", "60", "160"));
+    assert_eq!((t.cols[1].name.as_str(), t.cols[1].unit.as_str(), t.cols[1].cells[0].as_str(), t.cols[1].cells[2].as_str()), ("P", "kW", "6.525", "8.7"));
+    assert_eq!(t.cols[2].name, "P/Q");
+    // The lines above are not changed: P is still its own value, and nothing else is defined.
+    assert_eq!(o.regions[4].result, "13.05 kW");
+    // Given values, by a step, with the shown unit of the input.
+    let t2 = go("study P for Q in [50, 100] m^3/h").regions.last().unwrap().table.clone().unwrap();
+    assert_eq!((t2.rows, t2.cols[1].cells.clone()), (2, vec!["5.437".to_string(), "10.87".to_string()]));
+    assert_eq!(go("study P for Q in 50 m^3/h, 75 m^3/h .. 150 m^3/h").regions.last().unwrap().table.as_ref().unwrap().rows, 5);
+    // A value that fails on one row shows a dash and says why.
+    let o = run(&["a = 2 m", "b = 1/(a - 1 m)", "study b for a in [3, 1, 4] m"]);
+    let r = o.regions.last().unwrap();
+    assert_eq!(r.table.as_ref().unwrap().cols[1].cells[1], "—");
+    assert!(r.warn.starts_with("At a = 1 m"), "{}", r.warn);
+    // Errors: not defined above, not an input line, wrong units, a study within a study's lines.
+    for (lines, msg) in [
+        (vec!["study P for Q in [1, 2] m"], "not defined above"),
+        (vec!["x = 1, 2 .. 3", "y = 2*x", "study y for x in [1, 2]"], "a list or a condition"),
+        (vec!["Q = 1 m", "study Q for Q in [1, 2] s"], "is in"),
+    ] { assert!(error(&lines).contains(msg), "{lines:?}: {}", error(&lines)); }
+    // A study below another: the first is passed over when the second works the lines out.
+    let o = run(&["Q = 1 m", "A = 2*Q", "study A for Q in [1, 2] m", "B = A + 1 m", "study B for Q in [3] m"]);
+    assert_eq!(o.regions.last().unwrap().table.as_ref().unwrap().cols[1].cells, vec!["7".to_string()]);
+    assert!(o.regions[2].latex.contains("study"));
+    // A temperature keeps its scale in the warning; a line that fails gives its own reason, not a name left undefined.
+    let o = run(&["T = 20 °C", "r = 1/(T - 30 °C)", "q = 2*r", "study q for T in [20, 30] °C"]);
+    let w = &o.regions.last().unwrap().warn;
+    assert!(w.starts_with("At T = 30 °C") && !w.contains("not defined"), "{w}");
+    // A condition shows true or false; a result that changes its unit is left out of the column and said.
+    let t = run(&["Q = 1 m", "study Q < 2 m for Q in [1, 3] m"]).regions.last().unwrap().table.clone().unwrap();
+    assert_eq!(t.cols[1].cells, ["true", "false"]);
+    let o = run(&["n = 1", "y = (2 m)^n", "study y for n in [1, 2]"]);
+    let r = o.regions.last().unwrap();
+    assert_eq!((r.table.as_ref().unwrap().cols[1].cells[1].as_str(), r.warn.contains("is in")), ("—", true), "{}", r.warn);
+    // study stays a name where it is one: a variable or a function.
+    assert_eq!(result(&["study = 5", "y = 2*study"]), "10");
+    assert_eq!(result(&["study(x) = 3*x", "z = study(2)"]), "6");
+    // An export carries the study's table and warning.
+    let s = sheet(&["a = 2 m", "b = 1/(a - 1 m)", "study b for a in [3, 1] m"]);
+    let z = crate::docx::document(&s, &eval::run(&s), &Default::default());
+    let doc = String::from_utf8_lossy(&z);
+    assert!(doc.contains(">b (1/m)<") && doc.contains(">0.5<") && doc.contains("At a = 1 m"), "the study's table and warning in the export");
+}

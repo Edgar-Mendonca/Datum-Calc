@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.27 — 2026-12-19
+
+Statistics, parameter studies, and a faster window for long sheets.
+
+**Statistics with units**
+- median(x), var(x) (in the units squared), quantile(x, 0.95) (or 95 %), sort(x) and corr(x, y), beside the mean, std, min and max already there. A spread of temperatures in °C is in K².
+- The normal distribution: normcdf(x, μ, σ), the probability below x; norminv(p, μ, σ), the value with p below it; normpdf.
+- The Student t distribution: tcdf(t, ν) and tinv(p, ν), for confidence intervals: mean(x) + tinv(0.975, len(x) − 1)*std(x)/sqrt(len(x)).
+- gamma(x), lgamma(x), fact(n) and comb(n, k).
+
+**Parameter studies**
+- study P, P/Q for Q in 60 m^3/h .. 160 m^3/h works the lines above out again for each value of Q and shows the results in a table, each in its own unit: 11 values across a range, values by a step (for Q in 50, 75 .. 150 m^3/h), or given values (for Q in [60, 90, 120] m^3/h). The input is one written as Q = … above; the lines above keep their own values.
+- A value that fails on one row shows a dash, and the line says where and why (the line above that failed, with its own reason). A condition shows true or false.
+- A name study (study = 5, or a function study(x)) still works as before.
+- Math › Statistics: Median, Normal and Parameter Study; the Functions pane lists the functions and the statement, with a help card.
+
+**Faster with long sheets**
+- Typing in a line of a long sheet is about five times faster, and a sheet of a thousand lines opens in about half the time: lines off the screen are not laid out until they come near it, plots are drawn together once the page is built, and a line being edited grows without measuring the whole page.
+
+**Checks**
+- Statistics against reference values to 13 figures and more; studies in their own tests and in the grammar fuzz.
+- A repository test fails on the name of a commercial product in any file.
+- The .docx export is described by its standard (ISO/IEC 29500), and now carries a study's table and each line's warning.
+- Dependencies updated past releases withdrawn by their authors.
+
 ## 0.2.26 — 2026-12-17
 
 Curves, grids and eigenvalues, with units.
@@ -351,7 +376,7 @@ Dynamic systems: transfer functions with units, their responses and their stabil
 Export to a .docx document and to a web page; hide and fold regions.
 
 **Export**
-- File › Export › Document writes the calc sheet as a .docx file (the open Office Open XML format that word processors read): the title block with the client and logo, the summary of checks when the sheet prints one, headings, notes, every equation as an equation you can edit there, with its result, checks with PASS or FAIL and the utilisation, tables, material datasheets, plots and pictures, and the references at the end. The page size and margins are the sheet's own; units of the sheet's own show as written.
+- File › Export › Document writes the calc sheet as a .docx file (the open ISO/IEC 29500 format that word processors read): the title block with the client and logo, the summary of checks when the sheet prints one, headings, notes, every equation as an equation you can edit there, with its result, checks with PASS or FAIL and the utilisation, tables, material datasheets, plots and pictures, and the references at the end. The page size and margins are the sheet's own; units of the sheet's own show as written.
 - File › Export › Web page writes one .html file that any browser shows, maths included, without the internet: to share or to put on an intranet.
 
 **Hide and fold**

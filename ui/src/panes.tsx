@@ -57,7 +57,7 @@ const Steps = () => {
     if (o?.error) return <span class="perr" title={o.error.msg}>⚠ error</span>;
     if (o?.check) return <span class="pchk"><Badge pass={o.check.pass} /> {ratio(o.check.ratio)}</span>;
     if (o?.value && r.kind === "math") return <span class="pval">{o.value} {o.unit}</span>;
-    if (r.kind === "table" && o?.table) return <span class="pval">{o.table.rows} rows</span>;
+    if (o?.table) return <span class="pval">{o.table.rows} rows</span>;
     return KIND_NAME[r.kind] ? <span class="pval">{KIND_NAME[r.kind]}</span> : "";
   };
   const shown = () => rows().filter(x => (q() ? has(q(), x.r.text) && !isHead(x.r) : !shut().includes(x.head) && !shut().includes(x.sub)) && (x.r.kind !== "text" || isHead(x.r) || q() || x.r.text.trim()));
@@ -163,6 +163,7 @@ const STATEMENTS: [string, string, string][] = [
   ["ode x' = f for t in a .. b from x = x0", "ode x' = | for t in 0 s .. 10 s from x = ", "a differential equation in time; x(t) can then be used and plotted"],
   ["fit f(x) = model to xs, ys", "fit f(x) = a*x + b to |, ", "a model fitted to data by least squares, with units"],
   ["plot f for x in a .. b", "plot | for x in 0 .. 10", "a plot of one or more expressions"],
+  ["study results for x in a .. b", "study | for x in 0 .. 10", "a parameter study: the lines above worked out again for each value of an input, the results in a table"],
   ["G(s) = transfer function", "G(s) = |1/(s + 1)", "a transfer function of s, for poles, step responses and margins (Dynamics)"],
 ];
 const Functions = () => {

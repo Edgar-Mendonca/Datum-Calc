@@ -98,7 +98,7 @@ pub const FLUID_FUNCTIONS: [(&str, &str); 27] = [
 pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 /// A built-in function's name (not one of the sheet's own).
-pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
+pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).chain(crate::stats::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
 pub const FUNCTIONS: [(&str, &str); 48] = [
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
@@ -163,6 +163,13 @@ pub struct Env {
     /// Names that are defined further down the sheet, or whose own line has an error.
     later: HashMap<String, bool>,
     pub(crate) depth: u32,
+    /// A study (0.2.27): the sheet (when it has a study), the index of the line being worked out, and while the lines
+    /// above a study are worked out again, the input it holds at one value (and whether a line set it).
+    sheet: Option<std::sync::Arc<Sheet>>,
+    at: usize,
+    held: Option<(String, Val)>,
+    held_used: bool,
+    bad: Vec<usize>,
 }
 
 impl Env {
@@ -176,7 +183,7 @@ impl Env {
     pub(crate) fn tick(&mut self) -> u64 { self.steps += 1; self.steps }
     pub(crate) fn steps(&self) -> u64 { self.steps }
 
-    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), depth: 0 } }
+    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), depth: 0, sheet: None, at: 0, held: None, held_used: false, bad: vec![] } }
 
     /// What a name is for exact maths: a plain number (as a fraction), a kept expression, or a symbol.
     fn look(&self, v: &str) -> crate::sym::Look {
@@ -372,7 +379,7 @@ impl Env {
         if !builtin_name(f) && !["log10", "points", "if"].contains(&f) && !crate::sym::OPS.contains(&f) {
             if self.later.get(&k) == Some(&false) { return fail(format!("{f} is defined further down: move its line above this one."), at); }
             let mine: Vec<&str> = self.funcs.keys().chain(self.progs.keys()).chain(self.odes.keys()).map(|x| x.as_str()).collect();
-            let all = FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).filter_map(|x| x.0.split('(').next());
+            let all = FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).chain(crate::stats::FUNCTIONS.iter()).filter_map(|x| x.0.split('(').next());
             return match near(f, mine.into_iter().chain(all)) {
                 Some(s) => fail(format!("{f} is not a function: did you mean {s}?"), at),
                 None => fail(format!("{f} is not a function. Define it first, such as {f}(x) = 2*x."), at),
@@ -411,6 +418,8 @@ impl Env {
         if crate::hvac::is_fn(f) { return crate::hvac::call(f, vals, at); }
         // Numeric tools (0.2.26): splines, 2-D interpolation, eigenvalues and eigenvectors.
         if crate::numeric::is_fn(f) { return crate::numeric::call(f, vals, at); }
+        // Statistics and special functions (0.2.27): median, variance, quantiles, correlation, distributions, gamma.
+        if crate::stats::is_fn(f) { return crate::stats::call(f, vals, at); }
         builtin(f, vals, at)
     }
 }
@@ -1183,7 +1192,7 @@ pub fn run_env(s: &Sheet, f: &Fmt) -> (SheetOut, Env) { run_limited(s, f, LINE_T
 
 /// The sheet worked out with time limits for each line and for the whole sheet.
 pub fn run_limited(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::time::Duration) -> (SheetOut, Env) {
-    let (s2, f2) = (s.clone(), Fmt { digits: f.digits, eng: f.eng, us: f.us, polar: f.polar, exact: f.exact });
+    let (s2, f2) = (std::sync::Arc::new(s.clone()), Fmt { digits: f.digits, eng: f.eng, us: f.us, polar: f.polar, exact: f.exact });
     std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
         // A line that panics (a bug) is skipped and the sheet worked out again, so nothing it left half done (a
         // function's parameter, a plot's variable) reaches the lines below. Each pass skips one more line.
@@ -1194,7 +1203,7 @@ pub fn run_limited(s: &Sheet, f: &Fmt, line: std::time::Duration, sheet: std::ti
         .unwrap_or_else(|| (SheetOut { errors: 1, ..Default::default() }, Env::new()))
 }
 
-fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, end: std::time::Instant, bad: &mut std::collections::HashSet<usize>) -> Option<(SheetOut, Env)> {
+fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: std::time::Instant, bad: &mut std::collections::HashSet<usize>) -> Option<(SheetOut, Env)> {
     let mut env = Env::new();
     env.sheet_end = Some(end);
     units::custom_clear();
@@ -1213,7 +1222,10 @@ fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, end: std::time::Insta
     }
     let mut out = SheetOut::default();
     let mut known: Vec<String> = vec![];
+    // A study works the lines above it out again: it shares the sheet, and passes over the lines that broke (bad).
+    if s.regions.iter().any(|r| is_study(&r.text)) { env.sheet = Some(s.clone()); env.bad = bad.iter().copied().collect(); }
     for (ri, r) in s.regions.iter().enumerate() {
+        env.at = ri;
         env.line_end = Some(std::time::Instant::now() + line);
         if env.late == 1 { env.late = 0; }
         let mut o = if env.late == 2 && !matches!(r.kind, Kind::Text | Kind::Image) { RegionOut { id: r.id, error: Some(ErrOut { msg: SHEET_TIME_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
@@ -1247,6 +1259,32 @@ fn run_here(s: &Sheet, f: &Fmt, line: std::time::Duration, end: std::time::Insta
     }
     out.units = units::custom_list();
     Some((out, env))
+}
+
+/// The first word of a line (`study`, `plot`, `check`).
+fn first_word(t: &str) -> &str { t.trim_start().split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("") }
+
+/// A study line (not `study = 5`, a name).
+fn is_study(t: &str) -> bool {
+    first_word(t) == "study" && parse::lex(split_note(t).0).is_ok_and(|t| t.len() > 1 && t[1].0 != parse::Tok::Op("=") && !parse::is_def(&t))
+}
+
+/// The lines above a study worked out again with its input held at one value: each result, whether time ran out (1
+/// for the line, 2 for the sheet), whether a line set the input, and the first line that failed (its error says
+/// more than a result left undefined by it). Plots, checks, text, other studies and lines that broke define nothing,
+/// so they are passed over.
+fn rework(s: &Sheet, upto: usize, f: &Fmt, held: (String, Val), from: &Env, outs: &[Node]) -> (Vec<R<Val>>, u8, bool, Option<String>) {
+    let mut env = Env::new();
+    (env.line_end, env.sheet_end, env.held) = (from.line_end, from.sheet_end, Some(held));
+    let (mut known, mut failed) = (vec![], None);
+    for (i, r) in s.regions[..upto].iter().enumerate() {
+        if matches!(r.kind, Kind::Text | Kind::Image | Kind::Check | Kind::Plot) || ["plot", "check"].contains(&first_word(&r.text)) || is_study(&r.text) || from.bad.contains(&i) { continue; }
+        let o = region(&mut env, r, f, &mut known, false);
+        if env.late != 0 { return (vec![], env.late, true, None); }
+        if let (None, Some(e)) = (&failed, o.error) { failed = Some(e.msg); }
+    }
+    let res = outs.iter().map(|e| env.eval(e)).collect();
+    (res, env.late, env.held_used, failed)
 }
 
 /// Every name a region of text defines: a program's function or the names it sets, else its line's.
@@ -1321,6 +1359,7 @@ fn stmt_nodes(st: &Stmt) -> Vec<&Node> {
         Stmt::Fit { model, xs, ys, params, .. } => [model, xs, ys].into_iter().chain(params.iter().filter_map(|p| p.1.as_ref())).collect(),
         Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Study { outs, lo, next, hi, .. } => outs.iter().chain([Some(lo), next.as_ref(), hi.as_ref()].into_iter().flatten()).collect(),
         Stmt::Empty => vec![],
     }
 }
@@ -1509,7 +1548,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
     // A name of the sheet's that is also a unit's symbol stops a unit after a number (998 kg/m^3 divides by the m above):
     // say so, and how to write the unit.
     // The line's own names (a function's parameters, the unknown of solve or plot) are meant as names.
-    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.clone()).chain(range.iter().map(|r| r.0.clone())).collect(), _ => vec![] };
+    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.clone()).chain(range.iter().map(|r| r.0.clone())).collect(), _ => vec![] };
     let sheet_names: Vec<String> = known.iter().filter(|k| !own.contains(k)).cloned().collect();
     let full = |name: &str| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1).unwrap_or("the unit");
     if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, &sheet_names, code)) {
@@ -1523,7 +1562,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
         return o;
     }
     // j and i, when they are the imaginary unit rather than a name of the sheet, are drawn upright like a unit.
-    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.as_str()).chain(range.iter().map(|r| r.0.as_str())).collect(), _ => vec![] };
+    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.as_str()).chain(range.iter().map(|r| r.0.as_str())).collect(), _ => vec![] };
     o.latex = latex::stmt_with(&st, &|v| imag_unit(env, v).filter(|_| !bound.contains(&v)));
     // simplify, expand and factor give an exact expression, not a value.
     let sym_call = |e: &Node| match &e.e { E::Call(fname, args) if crate::sym::OPS.contains(&fname.as_str()) && args.len() == 1 => Some((fname.clone(), args[0].clone())), _ => None };
@@ -1562,7 +1601,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::UnitDef { name, at, e } => {
                 if units::find(name).is_some() { return fail(format!("{name} is a unit already: choose another symbol."), *at); }
                 // Words the sheet reads as keywords or functions cannot be units.
-                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
+                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with", "study"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
                     return fail(format!("{name} is a word the sheet reads itself: choose another symbol for the unit."), *at);
                 }
                 // A name anywhere on the sheet (above, or further down) would be read two ways.
@@ -1937,7 +1976,13 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             }
             Stmt::Assign { name, e, .. } => {
                 o.name = canon(name);
-                let v = env.eval(e)?;
+                let mut v = env.eval(e)?;
+                // A study holds this input at one of its values.
+                if let Some((k, h)) = env.held.clone().filter(|h| h.0 == canon(name) && !env.held_used) {
+                    if !units::same(&v.dim, &h.dim) || v.abs != h.abs { return fail(format!("The study gives {} in {}, but this line makes it {}.", show(&k), dim_name(&h.dim), dim_name(&v.dim)), e.at); }
+                    v = h;
+                    env.held_used = true;
+                }
                 o.input = matches!(e.e, E::Num(..)) || matches!(&e.e, E::Neg(x) if matches!(x.e, E::Num(..))) || complex_literal(e);
                 if subst && !o.input { o.subst_tex = substituted(env, e, f); }
                 // An input keeps the unit it was typed in (8356 cm⁴ stays cm⁴), unless it belongs to the other unit system.
@@ -2291,6 +2336,64 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         o.warn = format!("The {} value is at the end of the range ({} = {}): it may go on {} beyond it, so widen the range if {} may go further.", if *max { "greatest" } else { "least" }, canon(names[0]), show_val(&Val { v: vec![x[0]], ..a.clone() }, "", f).0, if *max { "growing" } else { "falling" }, canon(names[0]));
                     }
                 }
+            }
+            Stmt::Study { outs, var, lo, next, hi } => {
+                let k = canon(var);
+                let Some(sheet) = env.sheet.clone() else { return fail("A study is not worked out inside another study's lines.", (0, code.chars().count())) };
+                let Some(cur) = env.vars.get(&k).cloned() else { return fail(format!("{} is not defined above: a study varies an input set on a line above it, such as {var} = 120 m^3/h.", show(&k)), lo.at) };
+                if cur.many() || cur.logic { return fail(format!("{} is a list or a condition: a study varies a single input, such as {var} = 120 m^3/h.", show(&k)), lo.at); }
+                let span = (lo.at.0, hi.as_ref().or(next.as_ref()).unwrap_or(lo).at.1);
+                let vals = match (next, hi) {
+                    (Some(_), Some(h)) => range_vals(env, lo, next.as_ref(), h)?,
+                    (None, Some(h)) => {
+                        let (a, b) = (env.eval(lo)?, env.eval(h)?);
+                        real(&a, "A study's range", lo.at)?;
+                        real(&b, "A study's range", h.at)?;
+                        if a.many() || b.many() { return fail("A study's range goes between single values.", span); }
+                        same_or(&a, &b, "use", h.at)?;
+                        Val { abs: a.abs, ..Val::vector((0..11).map(|i| a.x() + (b.x() - a.x()) * i as f64 / 10.0).collect(), a.dim) }
+                    }
+                    _ => env.eval(lo)?,
+                };
+                real(&vals, "A study's values", span)?;
+                if vals.mat() { return fail("A study's values are a list, such as [50, 100, 150] m^3/h.", span); }
+                if vals.v.len() > 101 { return fail("A study takes at most 101 values.", span); }
+                if !units::same(&vals.dim, &cur.dim) || vals.abs != cur.abs { return fail(format!("{} is in {}; these values are {}.", show(&k), dim_name(&cur.dim), dim_name(&vals.dim)), span); }
+                let held = |x: f64| Val { v: vec![x], dim: vals.dim, abs: vals.abs, w: cur.w, ..Default::default() };
+                let mut rows: Vec<(Vec<R<Val>>, Option<String>)> = vec![];
+                for x in &vals.v {
+                    let (res, late, used, failed) = rework(&sheet, env.at, f, (k.clone(), held(*x)), env, outs);
+                    if late != 0 { env.late = late; return fail("Time up.", span); }
+                    if !used { return fail(format!("{} is not set by a line {var} = … above (it comes from a table, a program or a solve): a study varies an input written that way.", show(&k)), lo.at); }
+                    rows.push((res, failed));
+                }
+                // A column per value: the input in the unit it is shown in, each result in its own (from its first value).
+                let text = |e: &Node| code.chars().skip(e.at.0).take(e.at.1 - e.at.0).collect::<String>().trim().to_string();
+                // A condition shows as true or false; a number in the column's unit.
+                let column = |name: String, tex: String, want: String, cells: Vec<Option<Val>>| {
+                    let unit = cells.iter().flatten().next().map(|v| show_val(v, &want, f).3).unwrap_or_default();
+                    ColOut { name, tex, unit: unit.clone(), cells: cells.iter().map(|c| c.as_ref().map(|v| if v.logic { show_val(v, "", f).0 } else { show_val(v, &unit, f).2 }).unwrap_or_else(|| "—".into())).collect(), ..Default::default() }
+                };
+                let mut cols = vec![column(var.clone(), latex::name(var), env.shown.get(&k).cloned().unwrap_or_default(), vals.v.iter().map(|x| Some(held(*x))).collect())];
+                let mut first_err: Option<String> = None;
+                for (j, e) in outs.iter().enumerate() {
+                    let want = match &e.e { E::Var(n) => env.shown.get(&canon(n)).cloned().unwrap_or_default(), _ => String::new() };
+                    let at = |i: usize| show_val(&held(vals.v[i]), &cols[0].unit, f).0;
+                    let mut first: Option<(Dim, bool, bool)> = None;
+                    let cells = rows.iter().enumerate().map(|(i, (r, failed))| match &r[j] {
+                        Ok(v) if !v.many() && !v.mat() => {
+                            // One column, one kind of quantity: a value in other units (a result that changes its unit with
+                            // the input) is left out and said.
+                            let kind = (v.dim, v.abs, v.logic);
+                            if *first.get_or_insert(kind) == kind { Some(v.clone().one()) } else { first_err.get_or_insert_with(|| format!("At {} = {}: {} is in {}, not {} as above.", show(&k), at(i), text(e), dim_name(&v.dim), dim_name(&first.unwrap().0))); None }
+                        }
+                        Ok(_) => { first_err.get_or_insert_with(|| format!("{} is not a single value.", text(e))); None }
+                        Err(er) => { first_err.get_or_insert_with(|| format!("At {} = {}: {}", show(&k), at(i), failed.as_ref().filter(|_| er.msg.contains("not defined")).unwrap_or(&er.msg))); None }
+                    }).collect();
+                    cols.push(column(text(e), latex::node(e), want, cells));
+                }
+                if let Some(m) = first_err { o.warn = m; }
+                o.table = Some(TableOut { rows: vals.v.len(), cols });
             }
             Stmt::Plot { ys, var, lo, hi, log } => {
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);

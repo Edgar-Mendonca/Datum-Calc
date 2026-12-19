@@ -14,10 +14,13 @@ const MM = 96 / 25.4;
 const PH: Record<string, string> = { math: "Q = 120 m^3/h", check: "check sigma <= sigma_allow", solve: "solve x^2 = 2 for x in 0 .. 10", plot: "plot f(x) for x in 0 .. 10", image: "Caption, such as Free-body diagram of the bracket", program: "f(x) =\n  if x < 0\n    return 0\n  end\n  return x" };
 const KIND: Record<string, string> = { math: "Math", text: "Text", check: "Check", solve: "Solve", plot: "Plot", table: "Table", image: "Picture", material: "Material", program: "Program" };
 
+const AUTO = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 /** The region editor: a textarea that grows with its text and saves when it loses focus. */
 const Editor = (p: { r: Region }) => {
   let el!: HTMLTextAreaElement;
-  const fit = () => { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; };
+  // The box grows with its text: by CSS (field-sizing) where the webview has it, which needs no layout of the whole
+  // page on each key; else by measuring its height.
+  const fit = () => { if (AUTO) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; };
   let sent = p.r.text;
   const commit = () => { if (el.value !== sent) { sent = el.value; act({ Set: { id: p.r.id, field: "text", value: el.value } }); } };
   onMount(() => { el.value = p.r.text; fit(); setField(el); el.focus(); el.selectionStart = el.selectionEnd = el.value.length; });

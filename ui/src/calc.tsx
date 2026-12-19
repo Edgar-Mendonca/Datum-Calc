@@ -3,7 +3,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Chart, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
+import { Chart, type ChartConfiguration, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
 import { MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
 import { out, act, call, openMenu, openDialog, toast } from "./store";
 import { Dialog, Icon } from "./ui";
@@ -83,11 +83,17 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
 
 const COLORS = ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#F0E442", "#000000"];
 /** A plot in the family chart style: white plot area, thin axes, Okabe-Ito colours, crosshair tooltip, PNG button. */
+/** Plots are drawn together in the next frame, once the page is built: each chart reads its box's style, and
+ *  doing that while the page is still being built made the browser restyle the whole page once per plot. */
+const queue: (() => void)[] = [];
+const later = (f: () => void) => { if (!queue.length) requestAnimationFrame(() => { for (const g of queue.splice(0)) try { g(); } catch (e) { console.error(e); } }); queue.push(f); };
 export const PlotView = (p: { p: PlotOut; id: number; paper?: boolean }) => {
   let cv!: HTMLCanvasElement;
-  let chart: Chart | undefined;
+  let chart: Chart<"line"> | undefined;
+  let gone = false;
   onMount(() => {
-    chart = new Chart(cv, {
+    // The settings are made now (bad data fails here, inside the region's error boundary); the chart in the batch.
+    const cfg: ChartConfiguration<"line"> = {
       type: "line",
       // Measured points (points(xs, ys)) are markers with their own x values; curves are lines.
       data: { datasets: p.p.series.map((s, k) => s.points
@@ -107,9 +113,10 @@ export const PlotView = (p: { p: PlotOut; id: number; paper?: boolean }) => {
         },
       },
       plugins: [{ id: "cross", afterDraw: c => { const a = (c.tooltip as any)?._active?.[0]; if (!a || p.paper) return; const { ctx, chartArea: { top, bottom } } = c; ctx.save(); ctx.strokeStyle = "#8D99A8"; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(a.element.x, top); ctx.lineTo(a.element.x, bottom); ctx.stroke(); ctx.restore(); } }],
-    });
+    };
+    later(() => { if (!gone) chart = new Chart(cv, cfg); });
   });
-  onCleanup(() => chart?.destroy());
+  onCleanup(() => { gone = true; chart?.destroy(); });
   const png = async () => { const d = cv.toDataURL("image/png"); const path = await call<string | null>("save_file", { name: "plot.png", data: d }); if (path) toast(`Saved ${path}`, true); };
   return (
     <div class="plotbox" classList={{ paper: p.paper }}>

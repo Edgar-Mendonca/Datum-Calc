@@ -201,6 +201,8 @@ pub fn stmt_with(s: &Stmt, sub: &Sub) -> String {
         }
         Stmt::Solve { lhs, rhs, var, lo, hi } => format!("{} = {} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]", node(lhs), node(rhs), name(var), node(lo), node(hi)),
         Stmt::Plot { ys, var, lo, hi, log } => format!("{} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]{}", ys.iter().map(&node).collect::<Vec<_>>().join(",\\; "), name(var), node(lo), node(hi), if *log { "\\;\\text{(log scale)}" } else { "" }),
+        Stmt::Study { outs, var, lo, next, hi } => format!("\\text{{study }} {} \\quad \\text{{for }} {} \\in {}", outs.iter().map(&node).collect::<Vec<_>>().join(",\\; "), name(var),
+            match (next, hi) { (Some(n), Some(h)) => format!("\\left\\{{{}, {}, \\ldots, {}\\right\\}}", node(lo), node(n), node(h)), (None, Some(h)) => format!("\\left[{}, {}\\right]", node(lo), node(h)), _ => node(lo) }),
         Stmt::UnitDef { name: n, e, .. } => format!("\\text{{unit }} 1\\,{} = {}", unit(n), node(e)),
         Stmt::Ode { eqs, var, lo, hi, inits } => {
             let e: Vec<String> = eqs.iter().map(|(n, x)| format!("{} = {}", name(n), node(x))).collect();

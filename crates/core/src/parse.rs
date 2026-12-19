@@ -121,6 +121,10 @@ pub enum Stmt {
     UnitDef { name: String, at: Span, e: Node },
     /// `log` after the range: a logarithmic x axis (a frequency sweep for a Bode plot).
     Plot { ys: Vec<Node>, var: String, lo: Node, hi: Node, log: bool },
+    /// A parameter study (0.2.27): `study P, eta for Q in 50 m^3/h .. 150 m^3/h` works the lines above out again for
+    /// each value of an input defined there, and tabulates the results. The values: `lo .. hi` (11 of them),
+    /// `lo, next .. hi` (by that step) or a vector `lo` alone.
+    Study { outs: Vec<Node>, var: String, lo: Node, next: Option<Node>, hi: Option<Node> },
     Show { e: Node },
     Empty,
 }
@@ -603,6 +607,21 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
             }
             Stmt::Fit { name, var, model, xs, ys, params }
         }
+        // `study = 5` and `study(x) = …` stay names, as on sheets before studies.
+        (Tok::Id(w), Some(n)) if w == "study" && *n != Tok::Op("=") && !is_def(&p.t) => {
+            p.i = 1;
+            let mut outs = vec![p.expr(1)?];
+            while p.is(",") { p.i += 1; outs.push(p.expr(1)?); }
+            if !p.word("for") { return err("Write “for Q in …” after the results, to say which input to vary: study P for Q in 50 m^3/h .. 150 m^3/h.", p.at()); }
+            p.i += 1;
+            let (var, _) = p.name()?;
+            if !p.word("in") { return err("Write “in” before the values, as in “for Q in 50 m^3/h .. 150 m^3/h” or “for Q in [50, 100, 150] m^3/h”.", p.at()); }
+            p.i += 1;
+            let lo = p.expr(1)?;
+            let next = if p.is(",") { p.i += 1; Some(p.expr(1)?) } else { None };
+            let hi = if p.is("..") { p.i += 1; Some(p.expr(1)?) } else if next.is_some() { return err("After the second value, write “..” and the last: for Q in 50, 75 .. 150 m^3/h.", p.at()); } else { None };
+            Stmt::Study { outs, var, lo, next, hi }
+        }
         (Tok::Id(w), Some(_)) if w == "plot" => {
             p.i = 1;
             let mut ys = vec![p.expr(1)?];
@@ -645,6 +664,7 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
         Stmt::Solve { lhs, rhs, lo, hi, .. } => vec![lhs, rhs, lo, hi],
         Stmt::SolveSys { eqs, vars } => eqs.iter().flat_map(|(a, b)| [a, b]).chain(vars.iter().map(|v| &v.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Study { outs, lo, next, hi, .. } => outs.iter().chain([Some(lo), next.as_ref(), hi.as_ref()].into_iter().flatten()).collect(),
         Stmt::Optimize { f, vars, range, cons, .. } => std::iter::once(f).chain(vars.iter().map(|v| &v.1)).chain(range.iter().flat_map(|r| [&r.1, &r.2])).chain(cons.iter().flat_map(|c| [&c.0, &c.2])).collect(),
         Stmt::UnitDef { e, .. } => vec![e],
         Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
@@ -656,7 +676,7 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
 }
 
 /// `f(x, y) = …` defines a function when the brackets hold plain names.
-fn is_def(t: &[(Tok, Span)]) -> bool {
+pub fn is_def(t: &[(Tok, Span)]) -> bool {
     let mut i = 2;
     loop {
         match t.get(i).map(|x| &x.0) { Some(Tok::Id(_)) => i += 1, Some(Tok::Op(")")) => break, _ => return false }

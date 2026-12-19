@@ -584,6 +584,7 @@ tr.behind td { background: var(--err-bg); }
 .rtxt { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; }
 .k-math .rtxt, .k-check .rtxt, .k-program .rtxt, .redit { font: 13px/1.5 var(--mono); }
 .k-text .redit { font: 13px/1.5 var(--sans); }
+@supports (field-sizing: content) { .redit { field-sizing: content; min-height: 1lh; } }
 .redit { width: 100%; border: 0 !important; outline: none !important; resize: none; background: transparent !important; padding: 0 !important; color: #1B2733; overflow: hidden; display: block; }
 .s-input { background: #FFF6DD; }
 .s-input.sel { background: #FBEBC4; }
@@ -861,3 +862,6 @@ h3.packf { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: 
   --ok-bg: #DDF2E5; --ok-fg: #1F7A4D; --warn-bg: #FBEFD5; --warn-fg: #8A5A00; --warn-line: #E8C77A; --err-bg: #FBE3E0; --err-fg: #9B2C2C;
   --ic-b: #FCE3B4; --ic-g: #CFEBD8; --ic-o: #FBE0C4; --ic-r: #F3B9B4; --ic-y: #FFF3D1; --ic-p: #E4D9F7;
 }
+/* Regions off the screen are not laid out or painted until they come near it (their last size is kept), so a long
+   sheet opens and takes keys as fast as a short one. Print measures its own copy, so it is not affected. */
+.cpage .region { content-visibility: auto; contain-intrinsic-size: auto 44px; overflow-clip-margin: 96px; }
