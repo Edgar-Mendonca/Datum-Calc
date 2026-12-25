@@ -163,6 +163,7 @@ const STATEMENTS: [string, string, string][] = [
   ["ode x' = f for t in a .. b from x = x0", "ode x' = | for t in 0 s .. 10 s from x = ", "a differential equation in time; x(t) can then be used and plotted"],
   ["fit f(x) = model to xs, ys", "fit f(x) = a*x + b to |, ", "a model fitted to data by least squares, with units"],
   ["plot f for x in a .. b", "plot | for x in 0 .. 10", "a plot of one or more expressions"],
+  ["contour z for x in a .. b, y in c .. d", "contour | for x in 0 .. 1, y in 0 .. 1", "a contour plot: a value over two inputs, coloured, with lines at round levels"],
   ["study results for x in a .. b", "study | for x in 0 .. 10", "a parameter study: the lines above worked out again for each value of an input, the results in a table"],
   ["G(s) = transfer function", "G(s) = |1/(s + 1)", "a transfer function of s, for poles, step responses and margins (Dynamics)"],
 ];

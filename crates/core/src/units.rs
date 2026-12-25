@@ -134,6 +134,8 @@ pub static UNITS: &[Unit] = units![
     "Hz", 1.0, FREQ, "hertz", "Frequency"; "kHz", 1e3, FREQ, "kilohertz", "Frequency"; "MHz", 1e6, FREQ, "megahertz", "Frequency";
     "rpm", 2.0 * PI / 60.0, ANGVEL, "revolution per minute", "Rotation"; "rps", 2.0 * PI, ANGVEL, "revolution per second", "Rotation";
     "GHz", 1e9, FREQ, "gigahertz", "Frequency";
+    // Acceleration: standard gravity as a unit, so an acceleration can be given and shown as so many g (3 gn).
+    "gn", GN, d(1, 0, -2, 0, 0, 0, 0, 0), "standard gravity", "Acceleration";
     // Speed
     "mph", 1609.344 / 3600.0, SPEED, "mile per hour", "Speed"; "kn", 1852.0 / 3600.0, SPEED, "knot", "Speed"; "knot", 1852.0 / 3600.0, SPEED, "knot", "Speed";
     "kph", 1000.0 / 3600.0, SPEED, "kilometre per hour", "Speed"; "fpm", FT / 60.0, SPEED, "foot per minute", "Speed"; "fps", FT, SPEED, "foot per second", "Speed";

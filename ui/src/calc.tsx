@@ -4,7 +4,7 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-j
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { Chart, type ChartConfiguration, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
-import { MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
+import { ContourOut, MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
 import { out, act, call, openMenu, openDialog, toast } from "./store";
 import { Dialog, Icon } from "./ui";
 
@@ -72,7 +72,9 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
         <Show when={o().note}><span class="note">{o().note}</span></Show>
       </div>
       <Show when={o().check}>{c => <div class="checkvals">{c().lhs} {({ "<=": "≤", ">=": "≥", "!=": "≠", "==": "=" } as Record<string, string>)[c().op] ?? c().op} {c().rhs}</div>}</Show>
-      <Show when={o().plot}>{pl => <PlotView p={pl()} id={p.r.id} paper={p.paper} />}</Show>
+      {/* Keyed: a recalculation that changes a plot's data (a new object; unchanged ones keep theirs) draws it again. */}
+      <Show when={o().plot} keyed>{pl => <PlotView p={pl} id={p.r.id} paper={p.paper} />}</Show>
+      <Show when={o().contour} keyed>{c => <ContourView c={c} paper={p.paper} />}</Show>
       <Show when={o().table}>{t => <TableView t={t()} />}</Show>
       <Show when={o().material}>{m => <MaterialView m={m()} />}</Show>
       <Show when={o().error}>{e => <div class="rerr" role="alert"><span class="ico">⚠</span><span>{e().msg}</span><Show when={!p.paper && e().to > e().from}><Marked text={p.r.text} from={e().from} to={e().to} /></Show></div>}</Show>
@@ -124,6 +126,100 @@ export const PlotView = (p: { p: PlotOut; id: number; paper?: boolean }) => {
       <canvas ref={cv} />
     </div>
   );
+};
+
+/** A contour plot (0.2.28): the engine's grid coloured from light (least) to dark (greatest) blue, its lines at the
+ *  round levels it chose, a colour bar with those levels, and the value under the pointer. Everything drawn is the
+ *  engine's: the window only places it. */
+const RAMP = ["#F7FBFF", "#DEEBF7", "#C6DBEF", "#9ECAE1", "#6BAED6", "#3182BD", "#08519C"].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+const ramp = (t: number) => { const u = Math.min(1, Math.max(0, t)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(u)), f = u - i; return RAMP[i].map((a, k) => Math.round(a + (RAMP[i + 1][k] - a) * f)); };
+/** Round tick values for an axis (1, 2 or 5 times a power of ten), at most about n of them. */
+const ticks = (a: number, b: number, n: number) => {
+  const lo = Math.min(a, b), hi = Math.max(a, b), raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw || 1));
+  const step = [1, 2, 5, 10].map(m => m * p).find(s => s >= raw) ?? 10 * p, out: number[] = [];
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k++) out.push(+(k * step).toPrecision(12));
+  return out;
+};
+const num = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : (+v.toPrecision(4)).toString()).replace("-", "−");
+export const ContourView = (p: { c: ContourOut; paper?: boolean }) => {
+  let box!: HTMLDivElement, cv!: HTMLCanvasElement;
+  const [tip, setTip] = createSignal<{ x: number; y: number; t: string } | null>(null);
+  const c = p.c, nx = c.xs.length, ny = c.ys.length;
+  const fin = c.z.filter(v => Number.isFinite(v)), zlo = Math.min(...fin), zhi = Math.max(...fin);
+  const M = { l: 54, r: 78, t: p.paper ? 10 : 30, b: 38 }; // room above for the PNG button on the screen
+  const area = () => ({ w: Math.max(40, box.clientWidth - M.l - M.r), h: Math.max(40, box.clientHeight - M.t - M.b) });
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+    const g = cv.getContext("2d")!, { w, h } = area();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    const [x0, x1, y0, y1] = [c.xs[0], c.xs[nx - 1], c.ys[0], c.ys[ny - 1]];
+    const X = (x: number) => M.l + (x - x0) / (x1 - x0) * w, Y = (y: number) => M.t + h - (y - y0) / (y1 - y0) * h;
+    // The grid as a small picture, one pixel per point, scaled up smoothly; half a cell beyond each edge is clipped.
+    const img = document.createElement("canvas"); img.width = nx; img.height = ny;
+    const ig = img.getContext("2d")!, d = ig.createImageData(nx, ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const v = c.z[j * nx + i], o = ((ny - 1 - j) * nx + i) * 4;
+      if (!Number.isFinite(v)) continue;
+      const [r, gg, b] = ramp(zhi > zlo ? (v - zlo) / (zhi - zlo) : 0.5);
+      d.data[o] = r; d.data[o + 1] = gg; d.data[o + 2] = b; d.data[o + 3] = 255;
+    }
+    ig.putImageData(d, 0, 0);
+    g.save(); g.beginPath(); g.rect(M.l, M.t, w, h); g.clip();
+    g.imageSmoothingEnabled = true;
+    const cw = w / (nx - 1), ch = h / (ny - 1);
+    g.drawImage(img, M.l - cw / 2, M.t - ch / 2, w + cw, h + ch);
+    // The lines: dark over the light half of the colours, white over the dark half.
+    c.lines.forEach((seg, k) => {
+      const t = zhi > zlo ? (c.levels[k] - zlo) / (zhi - zlo) : 0.5;
+      g.strokeStyle = t > 0.62 ? "rgba(255,255,255,0.85)" : "rgba(27,39,51,0.7)"; g.lineWidth = 1;
+      g.beginPath();
+      for (let q = 0; q + 3 < seg.length; q += 4) { g.moveTo(X(seg[q]), Y(seg[q + 1])); g.lineTo(X(seg[q + 2]), Y(seg[q + 3])); }
+      g.stroke();
+    });
+    g.restore();
+    // Axes, ticks and titles in the family chart style.
+    g.strokeStyle = "#5B6878"; g.lineWidth = 1; g.strokeRect(M.l + 0.5, M.t + 0.5, w - 1, h - 1);
+    g.fillStyle = "#3B4859"; g.font = "10px 'IBM Plex Sans', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "top";
+    for (const t of ticks(x0, x1, Math.max(2, Math.floor(w / 70)))) { const x = X(t); g.fillRect(x, M.t + h, 1, 4); g.fillText(num(t), x, M.t + h + 6); }
+    g.textAlign = "right"; g.textBaseline = "middle";
+    for (const t of ticks(y0, y1, Math.max(2, Math.floor(h / 40)))) { const y = Y(t); g.fillRect(M.l - 4, y, 4, 1); g.fillText(num(t), M.l - 6, y); }
+    g.fillStyle = "#1B2733"; g.font = "11px 'IBM Plex Sans', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "bottom";
+    g.fillText(`${c.xlabel}${c.xunit ? ` (${c.xunit})` : ""}`, M.l + w / 2, H - 2);
+    g.save(); g.translate(12, M.t + h / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle"; g.fillText(`${c.ylabel}${c.yunit ? ` (${c.yunit})` : ""}`, 0, 0); g.restore();
+    // The colour bar, with the levels.
+    const bx = M.l + w + 14, bw = 12;
+    for (let k = 0; k < h; k++) { const [r, gg, b] = ramp(1 - k / h); g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(bx, M.t + k, bw, 1.5); }
+    g.strokeStyle = "#5B6878"; g.strokeRect(bx + 0.5, M.t + 0.5, bw - 1, h - 1);
+    g.fillStyle = "#3B4859"; g.font = "10px 'IBM Plex Sans', sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
+    const every = Math.max(1, Math.ceil(c.levels.length / Math.max(2, Math.floor(h / 22))));
+    c.levels.forEach((l, k) => { if (k % every) return; const y = M.t + h - (l - zlo) / (zhi - zlo) * h; g.fillRect(bx + bw, y, 3, 1); g.fillText(num(l), bx + bw + 5, y); });
+    if (c.zunit) { g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(c.zunit, bx, M.t + h + 26); }
+  };
+  const move = (e: MouseEvent) => {
+    if (p.paper) return;
+    const r = cv.getBoundingClientRect(), { w, h } = area(), fx = (e.clientX - r.left - M.l) / w, fy = 1 - (e.clientY - r.top - M.t) / h;
+    if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return setTip(null);
+    const i = Math.round(fx * (nx - 1)), j = Math.round(fy * (ny - 1)), v = c.z[j * nx + i];
+    const u = (s: string) => (s ? ` ${s}` : "");
+    setTip({ x: e.clientX - r.left, y: e.clientY - r.top, t: `${c.xlabel} = ${num(c.xs[i])}${u(c.xunit)}, ${c.ylabel} = ${num(c.ys[j])}${u(c.yunit)}: ${c.zlabel} = ${Number.isFinite(v) ? num(v) + u(c.zunit) : "—"}` });
+  };
+  let ro: ResizeObserver | undefined, gone = false;
+  onMount(() => later(() => { if (gone) return; draw(); ro = new ResizeObserver(() => draw()); ro.observe(box); }));
+  onCleanup(() => { gone = true; ro?.disconnect(); });
+  const png = async () => { const path = await call<string | null>("save_file", { name: "contour.png", data: cv.toDataURL("image/png") }); if (path) toast(`Saved ${path}`, true); };
+  return (<>
+    <div ref={box} class="plotbox contour" classList={{ paper: p.paper }} onMouseMove={move} onMouseLeave={() => setTip(null)}>
+      <Show when={!p.paper}><button class="btn sm pngbtn" onMouseDown={e => e.stopPropagation()} onClick={png} title="Save the plot as a PNG picture"><Icon n="image" />PNG</button></Show>
+      <canvas ref={cv} role="img" aria-label={`Contour plot of ${c.zlabel} over ${c.xlabel} and ${c.ylabel}. ${c.caption}`} />
+      <Show when={tip()}>{t => <div class="ctip" style={{ left: `${Math.min(t().x + 12, box.clientWidth - 260)}px`, top: `${t().y + 12}px` }}>{t().t}</div>}</Show>
+    </div>
+    <div class="ccap muted">{c.caption}</div>
+  </>);
 };
 
 /** A material region: a small datasheet with each property's name, value, range and source. */

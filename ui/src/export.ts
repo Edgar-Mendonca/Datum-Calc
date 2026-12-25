@@ -77,7 +77,8 @@ const region = (r: Region, pics: Map<number, { src: string }>): string => {
   const t = o.table;
   if (t) h += `<table><thead><tr>${t.cols.map(c => `<th>${esc(c.name)}${c.unit ? `<br><small>(${esc(c.unit)})</small>` : ""}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: t.rows }, (_, i) => `<tr>${t.cols.map(c => `<td>${esc(c.cells[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const p = pics.get(r.id);
-  if (o.plot && p) h += `<figure><img src="${p.src}" alt="Plot"></figure>`;
+  if ((o.plot || o.contour) && p) h += `<figure><img src="${p.src}" alt="Plot"></figure>`;
+  if (o.contour) h += `<p class="muted">${esc(o.contour.caption)}</p>`;
   const m = o.material;
   if (m) h += `<h3>${esc(m.title)}</h3>${m.des ? `<p class="muted">${esc(m.des)}</p>` : ""}<table><thead><tr><th>Property</th><th>Value</th><th>Range</th><th>Source</th></tr></thead><tbody>${m.rows.map(x => `<tr><td>${esc(x.what)}</td><td>${esc(`${x.value} ${x.unit}`.trim())}</td><td>${esc(x.range)}</td><td>${esc(x.source)}</td></tr>`).join("")}</tbody></table>${m.sources.map(x => `<p class="ref">${esc(x)}</p>`).join("")}`;
   if (o.error) h += `<div class="err">⚠ ${esc(o.error.msg)}</div>`;

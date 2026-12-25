@@ -125,6 +125,8 @@ pub enum Stmt {
     /// each value of an input defined there, and tabulates the results. The values: `lo .. hi` (11 of them),
     /// `lo, next .. hi` (by that step) or a vector `lo` alone.
     Study { outs: Vec<Node>, var: String, lo: Node, next: Option<Node>, hi: Option<Node> },
+    /// A contour plot (0.2.28): `contour z for x in a .. b, y in c .. d`, a value over a grid of two inputs.
+    Contour { z: Node, x: (String, Node, Node), y: (String, Node, Node) },
     Show { e: Node },
     Empty,
 }
@@ -622,6 +624,21 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
             let hi = if p.is("..") { p.i += 1; Some(p.expr(1)?) } else if next.is_some() { return err("After the second value, write “..” and the last: for Q in 50, 75 .. 150 m^3/h.", p.at()); } else { None };
             Stmt::Study { outs, var, lo, next, hi }
         }
+        // `contour = 5` and `contour(x) = …` stay names.
+        (Tok::Id(w), Some(n)) if w == "contour" && *n != Tok::Op("=") && !is_def(&p.t) => {
+            p.i = 1;
+            let z = p.expr(1)?;
+            let x = p.for_in()?;
+            if !p.is(",") { return err("Give the second input after a comma: contour z for x in 0 .. 1, y in 0 .. 2.", p.at()); }
+            p.i += 1;
+            let (yv, _) = p.name()?;
+            if !p.word("in") { return err("Write “in” before the second range, as in “, y in 0 .. 2”.", p.at()); }
+            p.i += 1;
+            let ylo = p.expr(1)?;
+            p.eat("..")?;
+            let yhi = p.expr(1)?;
+            Stmt::Contour { z, x, y: (yv, ylo, yhi) }
+        }
         (Tok::Id(w), Some(_)) if w == "plot" => {
             p.i = 1;
             let mut ys = vec![p.expr(1)?];
@@ -664,6 +681,7 @@ pub fn statement(s: &str, known: &[String]) -> Result<Stmt, Error> {
         Stmt::Solve { lhs, rhs, lo, hi, .. } => vec![lhs, rhs, lo, hi],
         Stmt::SolveSys { eqs, vars } => eqs.iter().flat_map(|(a, b)| [a, b]).chain(vars.iter().map(|v| &v.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Contour { z, x, y } => vec![z, &x.1, &x.2, &y.1, &y.2],
         Stmt::Study { outs, lo, next, hi, .. } => outs.iter().chain([Some(lo), next.as_ref(), hi.as_ref()].into_iter().flatten()).collect(),
         Stmt::Optimize { f, vars, range, cons, .. } => std::iter::once(f).chain(vars.iter().map(|v| &v.1)).chain(range.iter().flat_map(|r| [&r.1, &r.2])).chain(cons.iter().flat_map(|c| [&c.0, &c.2])).collect(),
         Stmt::UnitDef { e, .. } => vec![e],

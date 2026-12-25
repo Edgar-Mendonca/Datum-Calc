@@ -18,10 +18,11 @@ export interface Out { sheet: Sheet; calc: SheetOut; path: string | null; dirty:
 export interface Options { autosave: number; beta: boolean; theme: string; openLast: boolean; units: string; digits: number; paper: string; company: string; by: string; logo: string; client: string; checked: string; number: string; textSize?: number }
 
 export interface CheckOut { pass: boolean; ratio: number | null; lhs: string; rhs: string; op: string }
+export interface ContourOut { xs: number[]; ys: number[]; z: number[]; xlabel: string; xunit: string; ylabel: string; yunit: string; zlabel: string; zunit: string; levels: number[]; lines: number[][]; caption: string }
 export interface PlotOut { xs: number[]; xlabel: string; xunit: string; series: { label: string; ys: number[]; xs?: number[]; points?: boolean }[]; yunit: string; logx?: boolean }
 export interface RegionOut {
   id: number; latex: string; result_tex: string; result: string; value: string; unit: string; name: string; input: boolean;
-  error: { msg: string; from: number; to: number } | null; warn: string; check: CheckOut | null; plot: PlotOut | null; units: string[]; note: string; subst_tex: string;
+  error: { msg: string; from: number; to: number } | null; warn: string; check: CheckOut | null; plot: PlotOut | null; contour?: ContourOut | null; units: string[]; note: string; subst_tex: string;
   table: TableOut | null; defs: VarOut[]; material?: MatOut | null;
 }
 export interface MatOut { title: string; family: string; des: string; notes: string; pick: string; draft: boolean; rows: { tex: string; what: string; value: string; unit: string; range: string; source: string }[]; sources: string[] }

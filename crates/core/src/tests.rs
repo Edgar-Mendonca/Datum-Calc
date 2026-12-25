@@ -35,7 +35,7 @@ fn unit_factors_match_nist() {
         ("sg", 1000.0), ("%", 0.01), ("ppm", 1e-6), ("ppb", 1e-9),
         ("dm", 0.1), ("Mg", 1e3), ("µg", 1e-9), ("ns", 1e-9), ("gon", 1.570796e-2), ("cc", 1e-6), ("qt", 9.463529e-4), ("pt", 4.731765e-4), ("fl_oz", 2.957353e-5),
         ("tf", 9.80665e3), ("ozf", 2.780139e-1), ("at", 9.80665e4), ("psia", 6.894757e3), ("MMBTU", 1.055056e9), ("TJ", 1e12), ("GHz", 1e9), ("gph", 1.051503e-6),
-        ("µA", 1e-6), ("uA", 1e-6), ("GΩ", 1e9), ("µH", 1e-6), ("G", 1e-4), ("µT", 1e-6), ("lm", 1.0), ("lx", 1.0), ("pcf", 1.601846e1),
+        ("gn", 9.80665), ("µA", 1e-6), ("uA", 1e-6), ("GΩ", 1e9), ("µH", 1e-6), ("G", 1e-4), ("µT", 1e-6), ("lm", 1.0), ("lx", 1.0), ("pcf", 1.601846e1),
     ];
     // NIST gives 7 significant figures for inexact factors.
     for (sym, want) in table {
@@ -2820,4 +2820,63 @@ fn parameter_study() {
     let z = crate::docx::document(&s, &eval::run(&s), &Default::default());
     let doc = String::from_utf8_lossy(&z);
     assert!(doc.contains(">b (1/m)<") && doc.contains(">0.5<") && doc.contains("At a = 1 m"), "the study's table and warning in the export");
+}
+
+#[test]
+fn contour_plots() {
+    // A value over two inputs, each axis in the unit of its range, the value in its own; round levels and lines.
+    let o = run(&["rho = 998 kg/m^3", "contour rho*g*Q*H/0.75 for Q in 50 m^3/h .. 150 m^3/h, H in 10 m .. 40 m"]);
+    let r = o.regions.last().unwrap();
+    assert!(r.error.is_none(), "{:?}", r.error);
+    let c = r.contour.as_ref().unwrap();
+    assert_eq!((c.xs.len(), c.ys.len(), c.z.len()), (41, 41, 41 * 41));
+    assert_eq!((c.xunit.as_str(), c.yunit.as_str(), c.zunit.as_str(), c.xlabel.as_str(), c.ylabel.as_str()), ("m³/h", "m", "kW", "Q", "H"));
+    assert!(close(c.xs[0], 50.0, 1e-12) && close(c.ys[40], 40.0, 1e-12));
+    // ρgQH/η at 150 m³/h and 40 m: 21.75 kW.
+    assert!(close(c.z[41 * 41 - 1], 998.0 * 9.80665 * 150.0 / 3600.0 * 40.0 / 0.75 / 1000.0, 1e-12));
+    assert_eq!(c.levels, [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0]);
+    assert_eq!(c.lines.len(), c.levels.len());
+    assert!(c.lines.iter().all(|l| !l.is_empty() && l.len() % 4 == 0));
+    assert_eq!(c.caption, "Least 1.812 kW at Q = 50 m³/h, H = 10 m; greatest 21.75 kW at Q = 150 m³/h, H = 40 m.");
+    // The inputs are only names for the line: a value of the same name above keeps its value.
+    let o = run(&["x = 5", "contour x*y for x in 0 .. 1, y in 0 .. 1", "z = x"]);
+    assert_eq!(o.regions[2].result, "5");
+    // Points where the value fails are left blank and said.
+    let r = run(&["contour 1/x for x in -1 .. 1, y in 0 .. 1"]).regions.last().unwrap().clone();
+    assert!(r.error.is_none() && r.warn.contains("41 of the 1681 points") && r.contour.unwrap().z.iter().filter(|v| v.is_nan()).count() == 41, "{}", r.warn);
+    // Errors.
+    for (lines, msg) in [
+        (vec!["contour x for x in 0 .. 1, x in 0 .. 1"], "two different inputs"),
+        (vec!["contour x for x in 0 .. 1 m, y in 0 .. 1"], "units do not match"),
+        (vec!["contour x for x in 0 .. 1"], "second input after a comma"),
+        (vec!["contour x for x in 1 .. 1, y in 0 .. 1"], "two different finite values"),
+        (vec!["contour x*j for x in 0 .. 1, y in 0 .. 1"], "real values"),
+        (vec!["contour [x, y] for x in 0 .. 1, y in 0 .. 1"], "single value"),
+        (vec!["contour q for x in 0 .. 1, y in 0 .. 1"], "not defined"),
+    ] { assert!(error(&lines).contains(msg), "{lines:?}: {}", error(&lines)); }
+    // contour stays a name where it is one.
+    assert_eq!(result(&["contour = 5", "y = 2*contour"]), "10");
+    assert_eq!(result(&["contour(x) = 3*x", "z = contour(2)"]), "6");
+}
+
+#[test]
+fn gravity_unit_and_cycles() {
+    // gn is standard gravity as a unit; g after a number stays the gram.
+    assert!(close(val(&["a = 3 gn"]), 3.0 * 9.80665, 1e-12));
+    assert_eq!(result(&["a = 3 gn", "b = 2*a"]), "58.84 m/s²");
+    assert!(run(&["a = 3 gn"]).regions[0].units.contains(&"gn".to_string()));
+    assert_eq!(result(&["m = 3 g"]), "3 g");
+    // An angular speed over 2π is cycles a second; 2π times a frequency is back in rad/s.
+    assert_eq!(result(&["w = 3 rad/s", "f = w/(2*pi)"]), "0.4775 Hz");
+    assert_eq!(result(&["n = 1500 rpm", "f = n/(2*pi)"]), "25 Hz");
+    assert_eq!(result(&["w = 3 rad/s", "f = w*(1/(2*pi))"]), "0.4775 Hz");
+    assert_eq!(result(&["f = 50 Hz", "w = 2*pi*f"]), "314.2 rad/s");
+    assert_eq!(result(&["w = 3 rad/s", "x = w/2"]), "1.5 rad/s");
+    // Only one turn (2π) makes cycles: ω/π or n/(4π) stay angular speeds.
+    assert_eq!(result(&["w = 3 rad/s", "x = w/pi"]), "0.9549 rad/s");
+    assert!(!result(&["n = 1500 rpm", "x = n/(4*pi)"]).ends_with("Hz"));
+    // A value with round-off only, or too small to divide, has no levels, and the engine returns.
+    let c = run(&["contour sin(x)^2 + cos(x)^2 for x in 0 .. 3, y in 0 .. 1"]).regions[0].contour.clone().unwrap();
+    assert!(c.levels.is_empty() && c.lines.is_empty());
+    assert!(run(&["contour x*5e-324 for x in 0 .. 1, y in 0 .. 1"]).regions[0].contour.as_ref().unwrap().levels.is_empty());
 }

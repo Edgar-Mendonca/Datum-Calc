@@ -164,7 +164,7 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
             }
             _ => {
                 body.push_str(&maths(r, out));
-                if let (Some(_), Some(p)) = (&out.plot, pics.get(&r.id)) { body.push_str(&media.add(p, text_w, text_h * 2 / 3)); }
+                if let (true, Some(p)) = (out.plot.is_some() || out.contour.is_some(), pics.get(&r.id)) { body.push_str(&media.add(p, text_w, text_h * 2 / 3)); }
                 // A study's table, and a line's warning (in the warning colour, with its sign).
                 body.push_str(&grid(out));
                 if !out.warn.is_empty() { body.push_str(&para("", &run(&format!("⚠ {}", out.warn), "<w:color w:val=\"8A5A00\"/>"))); }

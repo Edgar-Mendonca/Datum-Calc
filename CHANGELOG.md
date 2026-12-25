@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.28 — 2026-12-25
+
+Contour plots, and two small things from a user's question about accelerations.
+
+**Contour plots**
+- contour eta(Q, H) for Q in 50 m^3/h .. 150 m^3/h, H in 10 m .. 40 m colours a value over two inputs, from light (least) to dark (greatest), with lines at round levels and a colour bar, each axis in the unit of its range and the value in its own.
+- Under the plot: the least and greatest values and where they are. Point at the plot to read the value there; PNG saves it.
+- Points where the value cannot be worked out are left blank, and the line says how many and why.
+- Insert › Contour, the Functions pane and the help list it; the .docx and web page exports carry the plot.
+
+**Units**
+- gn, standard gravity, as a unit: a = 3 gn, and any acceleration can be shown in gn from its unit menu. g alone is still standard gravity (2*g), and g after a number still the gram.
+- An angular speed in rad/s or rpm divided by 2π now reads in Hz: w = 3 rad/s, f = w/(2*pi) gives 0.4775 Hz.
+
+**Fixed**
+- A plot drew its old curve after a value above it changed, until the sheet was opened again: plots now draw again whenever their values change.
+
 ## 0.2.27 — 2026-12-19
 
 Statistics, parameter studies, and a faster window for long sheets.

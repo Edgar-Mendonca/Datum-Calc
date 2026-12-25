@@ -201,6 +201,7 @@ pub fn stmt_with(s: &Stmt, sub: &Sub) -> String {
         }
         Stmt::Solve { lhs, rhs, var, lo, hi } => format!("{} = {} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]", node(lhs), node(rhs), name(var), node(lo), node(hi)),
         Stmt::Plot { ys, var, lo, hi, log } => format!("{} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right]{}", ys.iter().map(&node).collect::<Vec<_>>().join(",\\; "), name(var), node(lo), node(hi), if *log { "\\;\\text{(log scale)}" } else { "" }),
+        Stmt::Contour { z, x, y } => format!("\\text{{contour }} {} \\quad \\text{{for }} {} \\in \\left[{}, {}\\right],\\; {} \\in \\left[{}, {}\\right]", node(z), name(&x.0), node(&x.1), node(&x.2), name(&y.0), node(&y.1), node(&y.2)),
         Stmt::Study { outs, var, lo, next, hi } => format!("\\text{{study }} {} \\quad \\text{{for }} {} \\in {}", outs.iter().map(&node).collect::<Vec<_>>().join(",\\; "), name(var),
             match (next, hi) { (Some(n), Some(h)) => format!("\\left\\{{{}, {}, \\ldots, {}\\right\\}}", node(lo), node(n), node(h)), (None, Some(h)) => format!("\\left[{}, {}\\right]", node(lo), node(h)), _ => node(lo) }),
         Stmt::UnitDef { name: n, e, .. } => format!("\\text{{unit }} 1\\,{} = {}", unit(n), node(e)),

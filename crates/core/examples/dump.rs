@@ -74,6 +74,8 @@ fn main() {
     alg.regions.push(datum_core::Region { id: 22, kind: Kind::Math, text: "T_d = psy_dew(psy_w(32 °C, 50 %))".into(), ..Default::default() });
     // Calculus (0.2.18): an integral drawn as ∫.
     alg.regions.push(datum_core::Region { id: 23, kind: Kind::Math, text: "I_x = integral(x^2, x, 0, 3)".into(), ..Default::default() });
+    // A contour plot (0.2.28).
+    alg.regions.push(datum_core::Region { id: 24, kind: Kind::Plot, text: "contour x^2 + y^2 for x in -2 .. 2, y in -2 .. 2".into(), ..Default::default() });
     alg.next_id = 24;
     alg.exact = true;
     let alg = serde_json::json!({ "sheet": alg, "calc": eval::run(&alg), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
@@ -108,5 +110,14 @@ fn main() {
     let ex = serde_json::json!({ "sheet": ex, "calc": eval::run(&ex), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     let mut tabin = tab.clone();
     tabin["caption"] = "pump".into();
-    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
+    // A value above a plot and a contour, before and after an edit (0.2.28): both draw again.
+    let stale = |k: &str| {
+        let mut s = Sheet::new("Redraw");
+        for (id, kind, t) in [(1, Kind::Math, format!("k = {k}")), (2, Kind::Plot, "plot k*x for x in 0 .. 1".into()), (3, Kind::Plot, "contour k*x*y for x in 0 .. 1, y in 0 .. 1".into())] {
+            s.regions.push(datum_core::Region { id, kind, text: t, ..Default::default() });
+        }
+        serde_json::json!({ "sheet": s, "calc": eval::run(&s), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 })
+    };
+    let redraw = serde_json::json!([stale("1"), stale("-1")]);
+    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
 }

@@ -382,6 +382,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the Engineering tab has the Flow menu, and a pipe's pressure drop shows", has(await fieldMenu("Flow"), ["pipe_dp", "fdarcy", "orifice_m", "wavespeed"]) && algText.includes("=35.42kPa"), algText.slice(-120));
   check("the Engineering tab has the Signals menu, and a sampled signal's dominant frequency shows", has(await fieldMenu("Signals"), ["spectrum", "rms", "thd", "filter"]) && algText.includes("fpeak") && algText.includes("=50Hz"), algText.slice(-120));
   check("the Engineering tab has the Dynamics menu; poles show in pairs and the step response draws", has(await fieldMenu("Dynamics"), ["step", "poles", "overshoot", "pm"]) && algText.includes("1.732j") && (await p7.$$(".cpage .region canvas")).length >= 1, algText.slice(-160));
+  {
+    // A contour plot draws its grid with the levels' colours, and says where the least and greatest values are.
+    const cr = await p7.$(".cpage .region[data-id='24']");
+    const px = cr && await cr.$eval("canvas", c => { const g = c.getContext("2d"), d = g.getImageData(Math.round(c.width * 0.3), Math.round(c.height * 0.5), 1, 1).data; return [c.width, d[0], d[1], d[2]]; });
+    const cap = cr ? await cr.textContent() : "";
+    check("a contour plot draws its colours and gives the least and greatest values", !!px && px[0] > 200 && px[3] > px[0 + 1] - 1 && px[1] < 250 && cap.includes("Least 0 at x = 0, y = 0") && cap.includes("greatest 8"), JSON.stringify(px) + cap.slice(-120));
+  }
   await p7.click(".tabs > button:text-is('View')"); await p7.waitForTimeout(100);
   await p7.click(".ribbon button:has-text('Fractions')"); await p7.waitForTimeout(120);
   const fr = await p7.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop() ?? null));
@@ -631,6 +638,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   }
 
   check("no script errors", errors.length === 0, errors.join(" | "));
+  {
+    // An edit above a plot and a contour draws both again with the new values (they kept the old picture).
+    const pr = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await pr.addInitScript(([a, z]) => { window.__S = a; window.__next = z; window.__TAURI__ = { core: { invoke: async c => c === "state" || c === "apply" ? JSON.parse(JSON.stringify(window.__S)) : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null }, event: { listen: async () => () => {} } }; }, fix.redraw);
+    await pr.goto(url); await pr.waitForTimeout(700);
+    if (await pr.$(".bs aside .back")) { await pr.click(".bs aside .back"); await pr.waitForTimeout(300); }
+    const snap = () => pr.$$eval(".cpage .region canvas", cs => cs.map(c => c.toDataURL()));
+    const before = await snap();
+    await pr.evaluate(() => { window.__S = window.__next; });
+    await pr.click(".ribbon button:has-text('US units')"); await pr.waitForTimeout(500);
+    const after = await snap(), cap = await pr.textContent(".ccap");
+    check("an edit above a plot and a contour draws both again", before.length === 2 && after.length === 2 && before[0] !== after[0] && before[1] !== after[1] && cap.startsWith("Least -1"), cap);
+    await pr.close();
+  }
   await b.close(); srv.close();
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);

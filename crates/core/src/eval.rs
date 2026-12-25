@@ -651,6 +651,9 @@ fn bin_complex(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
 fn angular(op: &str, a: &Val, b: &Val, mut r: Val) -> Val {
     let plain = |v: &Val| units::is_none(&v.dim) && v.dim[7] == 0;
     let freq = |v: &Val| units::same(&v.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && v.dim[7] == 0;
+    let angvel = |v: &Val| units::same(&v.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && v.dim[7] == 1;
+    // Exactly 2π (or 1/(2π)): one turn in radians. ω/π is not a frequency in cycles.
+    let tau = |p: &Val, inv: bool| plain(p) && !p.many() && p.pi == if inv { -1 } else { 1 } && { let t = if inv { 1.0 / std::f64::consts::TAU } else { std::f64::consts::TAU }; (p.x() - t).abs() < 1e-12 * t };
     // A factor 2π (π to the power +1) turns cycles into radians; 1/(2π) (power −1) turns them back.
     let up = |p: &Val| plain(p) && p.pi > 0;
     let down = |p: &Val| plain(p) && p.pi < 0;
@@ -661,6 +664,9 @@ fn angular(op: &str, a: &Val, b: &Val, mut r: Val) -> Val {
         "/" if up(a) && units::same(&b.dim, &[0, 0, 1, 0, 0, 0, 0, 0]) && b.dim[7] == 0 => r.w = true,
         "/" if up(b) && freq(a) && a.w => r.w = false,
         "/" if down(b) && freq(a) && !a.w => r.w = true,
+        // An angular speed typed in rad/s or rpm over 2π is cycles per second too (0.2.28).
+        "/" if tau(b, false) && angvel(a) => { r.dim[7] = 0; r.w = false; }
+        "*" if (tau(a, true) && angvel(b)) || (tau(b, true) && angvel(a)) => { r.dim[7] = 0; r.w = false; }
         "*" | "/" => r.w = freq(&r) && ((a.w && plain(b)) || (op == "*" && b.w && plain(a))),
         "+" | "-" => r.w = freq(&r) && (a.w || b.w),
         _ => {}
@@ -939,6 +945,12 @@ pub struct Series {
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct PlotOut { pub xs: Vec<f64>, pub xlabel: String, pub xunit: String, pub series: Vec<Series>, pub yunit: String, pub logx: bool }
 
+/// A contour plot as shown (0.2.28): the grid in the units shown (`z` row by row, a row per y value, NaN where the
+/// value cannot be worked out), its round levels, the line segments at each level (x1, y1, x2, y2 …), and a caption
+/// with the least and greatest values.
+#[derive(Debug, Clone, Serialize, PartialEq, Default)]
+pub struct ContourOut { pub xs: Vec<f64>, pub ys: Vec<f64>, pub z: Vec<f64>, pub xlabel: String, pub xunit: String, pub ylabel: String, pub yunit: String, pub zlabel: String, pub zunit: String, pub levels: Vec<f64>, pub lines: Vec<Vec<f64>>, pub caption: String }
+
 /// A table region worked out: each column's heading (LaTeX), unit and cells as shown.
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct TableOut { pub cols: Vec<ColOut>, pub rows: usize }
@@ -978,6 +990,7 @@ pub struct RegionOut {
     pub warn: String,
     pub check: Option<CheckOut>,
     pub plot: Option<PlotOut>,
+    pub contour: Option<ContourOut>,
     pub table: Option<TableOut>,
     /// A material region worked out: its datasheet.
     pub material: Option<MatOut>,
@@ -1278,7 +1291,7 @@ fn rework(s: &Sheet, upto: usize, f: &Fmt, held: (String, Val), from: &Env, outs
     (env.line_end, env.sheet_end, env.held) = (from.line_end, from.sheet_end, Some(held));
     let (mut known, mut failed) = (vec![], None);
     for (i, r) in s.regions[..upto].iter().enumerate() {
-        if matches!(r.kind, Kind::Text | Kind::Image | Kind::Check | Kind::Plot) || ["plot", "check"].contains(&first_word(&r.text)) || is_study(&r.text) || from.bad.contains(&i) { continue; }
+        if matches!(r.kind, Kind::Text | Kind::Image | Kind::Check | Kind::Plot) || ["plot", "check", "contour"].contains(&first_word(&r.text)) || is_study(&r.text) || from.bad.contains(&i) { continue; }
         let o = region(&mut env, r, f, &mut known, false);
         if env.late != 0 { return (vec![], env.late, true, None); }
         if let (None, Some(e)) = (&failed, o.error) { failed = Some(e.msg); }
@@ -1359,6 +1372,7 @@ fn stmt_nodes(st: &Stmt) -> Vec<&Node> {
         Stmt::Fit { model, xs, ys, params, .. } => [model, xs, ys].into_iter().chain(params.iter().filter_map(|p| p.1.as_ref())).collect(),
         Stmt::Ode { eqs, lo, hi, inits, .. } => eqs.iter().map(|e| &e.1).chain([lo, hi]).chain(inits.iter().map(|i| &i.1)).collect(),
         Stmt::Plot { ys, lo, hi, .. } => ys.iter().chain([lo, hi]).collect(),
+        Stmt::Contour { z, x, y } => vec![z, &x.1, &x.2, &y.1, &y.2],
         Stmt::Study { outs, lo, next, hi, .. } => outs.iter().chain([Some(lo), next.as_ref(), hi.as_ref()].into_iter().flatten()).collect(),
         Stmt::Empty => vec![],
     }
@@ -1548,7 +1562,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
     // A name of the sheet's that is also a unit's symbol stops a unit after a number (998 kg/m^3 divides by the m above):
     // say so, and how to write the unit.
     // The line's own names (a function's parameters, the unknown of solve or plot) are meant as names.
-    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.clone()).chain(range.iter().map(|r| r.0.clone())).collect(), _ => vec![] };
+    let own: Vec<String> = match &st { Stmt::Func { params, .. } => params.clone(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } | Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.clone()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.clone()).collect(), Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.clone()).chain(range.iter().map(|r| r.0.clone())).collect(), Stmt::Contour { x, y, .. } => vec![x.0.clone(), y.0.clone()], _ => vec![] };
     let sheet_names: Vec<String> = known.iter().filter(|k| !own.contains(k)).cloned().collect();
     let full = |name: &str| units::list().into_iter().find(|u| u.0 == name).map(|u| u.1).unwrap_or("the unit");
     if let Some((unit, name)) = stmt_nodes(&st).into_iter().find_map(|n| clash(n, &sheet_names, code)) {
@@ -1562,7 +1576,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
         return o;
     }
     // j and i, when they are the imaginary unit rather than a name of the sheet, are drawn upright like a unit.
-    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.as_str()).chain(range.iter().map(|r| r.0.as_str())).collect(), _ => vec![] };
+    let bound: Vec<&str> = match &st { Stmt::Func { params, .. } => params.iter().map(|p| p.as_str()).collect(), Stmt::Solve { var, .. } | Stmt::Plot { var, .. } | Stmt::Study { var, .. } => vec![var.as_str()], Stmt::SolveSys { vars, .. } => vars.iter().map(|v| v.0.as_str()).collect(), Stmt::Fit { var, .. } | Stmt::Ode { var, .. } => vec![var.as_str()], Stmt::Optimize { vars, range, .. } => vars.iter().map(|v| v.0.as_str()).chain(range.iter().map(|r| r.0.as_str())).collect(), Stmt::Contour { x, y, .. } => vec![x.0.as_str(), y.0.as_str()], _ => vec![] };
     o.latex = latex::stmt_with(&st, &|v| imag_unit(env, v).filter(|_| !bound.contains(&v)));
     // simplify, expand and factor give an exact expression, not a value.
     let sym_call = |e: &Node| match &e.e { E::Call(fname, args) if crate::sym::OPS.contains(&fname.as_str()) && args.len() == 1 => Some((fname.clone(), args[0].clone())), _ => None };
@@ -1601,7 +1615,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::UnitDef { name, at, e } => {
                 if units::find(name).is_some() { return fail(format!("{name} is a unit already: choose another symbol."), *at); }
                 // Words the sheet reads as keywords or functions cannot be units.
-                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with", "study"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
+                if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with", "study", "contour"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
                     return fail(format!("{name} is a word the sheet reads itself: choose another symbol for the unit."), *at);
                 }
                 // A name anywhere on the sheet (above, or further down) would be read two ways.
@@ -2394,6 +2408,66 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 }
                 if let Some(m) = first_err { o.warn = m; }
                 o.table = Some(TableOut { rows: vals.v.len(), cols });
+            }
+            Stmt::Contour { z, x, y } => {
+                // A grid of 41 × 41 points: fine enough for smooth lines, quick enough to redraw on every edit.
+                let n = 41;
+                let mut axes = vec![];
+                for (v, lo, hi) in [x, y] {
+                    let (a, b) = (env.eval(lo)?, env.eval(hi)?);
+                    real(&a, "A contour range", lo.at)?;
+                    real(&b, "A contour range", hi.at)?;
+                    if a.many() || b.many() { return fail("A contour range goes between single values.", (lo.at.0, hi.at.1)); }
+                    same_or(&a, &b, "use", hi.at)?;
+                    if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("Each contour range must be two different finite values.", (lo.at.0, hi.at.1)); }
+                    axes.push((canon(v), a, b));
+                }
+                if axes[0].0 == axes[1].0 { return fail(format!("A contour varies two different inputs: {} is both.", show(&axes[0].0)), y.1.at); }
+                let grid = |a: &Val, b: &Val| (0..n).map(|i| a.x() + (b.x() - a.x()) * i as f64 / (n - 1) as f64).collect::<Vec<f64>>();
+                let (gx, gy) = (grid(&axes[0].1, &axes[0].2), grid(&axes[1].1, &axes[1].2));
+                let saved: Vec<Option<Val>> = axes.iter().map(|a| env.vars.get(&a.0).cloned()).collect();
+                let (mut zs, mut zdim, mut res, mut first_err) = (Vec::with_capacity(n * n), None::<(Dim, bool)>, Ok(()), None);
+                'grid: for yv in &gy {
+                    for xv in &gx {
+                        env.vars.insert(axes[0].0.clone(), Val { v: vec![*xv], ..axes[0].1.clone() });
+                        env.vars.insert(axes[1].0.clone(), Val { v: vec![*yv], ..axes[1].1.clone() });
+                        match env.eval(z) {
+                            Ok(v) if v.cx() => { res = fail("A contour shows real values: contour abs(z) or arg(z).", z.at); break 'grid; }
+                            Ok(v) if v.many() || v.mat() => { res = fail("A contour shows a single value at each point.", z.at); break 'grid; }
+                            Ok(v) => {
+                                if let Some((d, _)) = &zdim { if !units::same(d, &v.dim) { res = fail("The value changes its units across the grid.", z.at); break 'grid; } } else { zdim = Some((shown_dim(&v), v.abs)); }
+                                zs.push(v.x());
+                            }
+                            Err(e) => { first_err.get_or_insert(e); zs.push(f64::NAN); }
+                        }
+                        if env.late != 0 { break 'grid; }
+                    }
+                }
+                for (a, v) in axes.iter().zip(saved) { match v { Some(v) => { env.vars.insert(a.0.clone(), v); } None => { env.vars.remove(&a.0); } } }
+                res?;
+                if env.late != 0 { return fail("Time up.", z.at); }
+                let Some((d, abs)) = zdim else { return match first_err { Some(e) => Err(e), None => fail("The value has no points in the ranges.", z.at) } };
+                // Each axis in the unit its range was given in; the value in its own unit.
+                let mut c = ContourOut { zlabel: latex::plain(z), ..Default::default() };
+                let shown = |a: &Val, g: &[f64]| { let (_, _, _, u) = show_val(a, "", f); let (k, off, _) = units::display(a.x(), &shown_dim(a), a.abs, &u, f.us); (g.iter().map(|x| (x - off) / k).collect::<Vec<f64>>(), u) };
+                (c.xs, c.xunit) = shown(&axes[0].1, &gx);
+                (c.ys, c.yunit) = shown(&axes[1].1, &gy);
+                (c.xlabel, c.ylabel) = (show(&x.0), show(&y.0));
+                let big = zs.iter().copied().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
+                let (zk, zo, zl) = units::display(big, &d, abs, &r.unit, f.us);
+                c.z = zs.iter().map(|v| (v - zo) / zk).collect();
+                c.zunit = zl;
+                // The least and greatest values, where they are.
+                let fin = || c.z.iter().enumerate().filter(|(_, v)| v.is_finite());
+                let (lo, hi) = (fin().min_by(|a, b| a.1.total_cmp(b.1)).unwrap(), fin().max_by(|a, b| a.1.total_cmp(b.1)).unwrap());
+                let vu = |v: f64, u: &str| { let t = fmt_val(v, f).0; if u.is_empty() { t } else { format!("{t} {u}") } };
+                let at = |(i, v): (usize, &f64)| format!("{} at {} = {}, {} = {}", vu(*v, &c.zunit), c.xlabel, vu(c.xs[i % n], &c.xunit), c.ylabel, vu(c.ys[i / n], &c.yunit));
+                c.caption = format!("Least {}; greatest {}.", at(lo), at(hi));
+                c.levels = crate::contour::levels(*lo.1, *hi.1, 10);
+                c.lines = c.levels.iter().map(|l| crate::contour::lines(&c.xs, &c.ys, &c.z, *l)).collect();
+                let gaps = c.z.iter().filter(|v| !v.is_finite()).count();
+                if gaps > 0 { o.warn = format!("The value cannot be worked out at {gaps} of the {} points{}; those are left blank.", n * n, first_err.map(|e| format!(" ({})", e.msg.trim_end_matches('.'))).unwrap_or_default()); }
+                o.contour = Some(c);
             }
             Stmt::Plot { ys, var, lo, hi, log } => {
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);

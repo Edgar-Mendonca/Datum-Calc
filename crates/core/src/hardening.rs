@@ -341,6 +341,8 @@ fn random_expressions_never_panic() {
                 2 if r.below(3) == 0 => format!("{} {e} for x in {} .. {}", ["minimize", "maximize"][r.below(2)], random_expr(&mut r, 1), random_expr(&mut r, 1)),
                 2 if r.below(2) == 0 => format!("{} {e} + x^2 for x = {}, y = {}{}", ["minimize", "maximize"][r.below(2)], random_expr(&mut r, 1), random_expr(&mut r, 1),
                     [" with x + y <= 1", " with x >= y, x*y = 2", " with x > 1e300", ""][r.below(4)]),
+                // A contour plot (0.2.28): any value over two ranges, which may clash, be empty or not finite.
+                2 if r.below(3) == 0 => format!("contour {e} for x in {} .. {}, {} in {} .. {}", ["0", "1 m", "a", "-1e308"][r.below(4)], random_expr(&mut r, 1), ["y", "x", "b"][r.below(3)], ["0", "1 s", "b"][r.below(3)], random_expr(&mut r, 1)),
                 2 => format!("plot {e} for x in {} .. {}{}", ["0", "1 Hz", "a"][r.below(3)], random_expr(&mut r, 1), [" log", ""][r.below(2)]),
                 3 if r.below(3) == 0 => format!("w{} = {}((x + {e})^{} / (x - 1))", r.below(5), ["simplify", "expand", "factor"][r.below(3)], r.below(5)),
                 3 => format!("w{} = {e}  # note", r.below(5)),
@@ -361,6 +363,7 @@ fn random_expressions_never_panic() {
                 if let Some(e) = &g.error { assert!(!e.msg.is_empty() && e.from <= e.to); }
                 if let Some(p) = &g.plot { assert!(p.series.iter().all(|s| s.ys.len() == p.xs.len())); }
                 if let Some(t) = &g.table { assert!(t.cols.iter().all(|c| c.cells.len() == t.rows), "{:?}", t); }
+                if let Some(c) = &g.contour { assert!(c.z.len() == c.xs.len() * c.ys.len() && c.lines.len() == c.levels.len() && c.lines.iter().all(|l| l.len() % 4 == 0 && l.iter().all(|v| v.is_finite()))); }
             }
         }
     }

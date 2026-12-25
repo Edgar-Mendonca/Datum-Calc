@@ -643,6 +643,11 @@ tr.behind td { background: var(--err-bg); }
 .rwarn { color: #8A5A00; background: #FBEFD5; border-left: 3px solid #E8C77A; padding: 3px 8px; margin-top: 4px; font-size: 12px; }
 .plotbox { position: relative; height: 260px; margin: 6px 0 2px; background: #fff; }
 .plotbox.paper { height: 230px; }
+.plotbox.contour { height: 320px; }
+.plotbox.contour.paper { height: 260px; }
+.plotbox.contour canvas { display: block; }
+.ctip { position: absolute; pointer-events: none; background: #fff; color: #1B2733; border: 1px solid #CFC6B8; padding: 3px 7px; font-size: 11px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.ccap { font-size: 11.5px; margin: 0 0 4px; }
 .pngbtn { position: absolute; right: 0; top: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; }
 /* The plot is drawn on white in both themes, so its button keeps light colours too. */
 .btn.pngbtn, :root[data-theme="dark"] .btn.pngbtn { background: #fff; color: #3A2A10; border: 1px solid #CFC6B8; --ic-b: #FCE3B4; }
