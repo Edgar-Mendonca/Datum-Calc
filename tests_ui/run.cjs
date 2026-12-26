@@ -687,8 +687,10 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     if (await pl.$(".bs aside .back")) { await pl.click(".bs aside .back"); await pl.waitForTimeout(300); }
     const r1 = ".cpage .region[data-id='1']";
     const marked = !!(await pl.$(`${r1}.locked .lockmark`)) && await pl.$eval(`${r1} input[type=range]`, el => el.disabled);
-    await pl.dblclick(`${r1} .mline`); await pl.waitForTimeout(150);
-    const editing = !!(await pl.$(`${r1}.editing`)), said = await pl.textContent("body");
+    await pl.dblclick(`${r1} .mline`);
+    // The message may take a moment on a slow machine: wait for it rather than for a fixed time.
+    const said = await pl.waitForFunction(() => document.body.textContent.includes("is locked"), null, { timeout: 3000 }).then(() => "is locked", () => "");
+    const editing = !!(await pl.$(`${r1}.editing`));
     await pl.click(`${r1} .mline`, { button: "right" }); await pl.waitForTimeout(80);
     const menu = await pl.$$eval(".menu button", bs => bs.map(b => b.textContent));
     await pl.keyboard.press("Escape");
