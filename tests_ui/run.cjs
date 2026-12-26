@@ -687,18 +687,19 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     if (await pl.$(".bs aside .back")) { await pl.click(".bs aside .back"); await pl.waitForTimeout(300); }
     const r1 = ".cpage .region[data-id='1']";
     const marked = !!(await pl.$(`${r1}.locked .lockmark`)) && await pl.$eval(`${r1} input[type=range]`, el => el.disabled);
-    await pl.dblclick(`${r1} .mline`);
+    // On the region itself: where the middle of a line falls (the result, the unit button) depends on the fonts.
+    await pl.$eval(r1, el => el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
     // The message may take a moment on a slow machine: wait for it rather than for a fixed time.
     const said = await pl.waitForFunction(() => document.body.textContent.includes("is locked"), null, { timeout: 3000 }).then(() => "is locked", () => "");
     const editing = !!(await pl.$(`${r1}.editing`));
-    await pl.click(`${r1} .mline`, { button: "right" }); await pl.waitForTimeout(80);
+    await pl.$eval(r1, el => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }))); await pl.waitForTimeout(80);
     const menu = await pl.$$eval(".menu button", bs => bs.map(b => b.textContent));
     await pl.keyboard.press("Escape");
     await pl.click(".tabs > button:text-is('Check')"); await pl.waitForTimeout(100);
     await pl.evaluate(() => { window.__calls = []; });
     await pl.click(".ribbon button:has-text('Lock All')"); await pl.waitForTimeout(150);
     const batch = await pl.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop()?.[1]?.op ?? null));
-    check("a locked region is marked, not opened for editing, offers Unlock; Lock All locks the rest", marked && !editing && said.includes("is locked") && menu.some(m => m.includes("Unlock")) && batch === JSON.stringify({ Set: { id: 2, field: "lock", value: true } }), JSON.stringify([marked, editing, menu, batch]));
+    check("a locked region is marked, not opened for editing, offers Unlock; Lock All locks the rest", marked && !editing && said.includes("is locked") && menu.some(m => m.includes("Unlock")) && batch === JSON.stringify({ Set: { id: 2, field: "lock", value: true } }), JSON.stringify([marked, editing, said, menu, batch]));
     await pl.close();
   }
   await b.close(); srv.close();
