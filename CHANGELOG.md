@@ -17,6 +17,9 @@ Contour plots, and two small things from a user's question about accelerations.
 **Fixed**
 - A plot drew its old curve after a value above it changed, until the sheet was opened again: plots now draw again whenever their values change.
 
+**Checks**
+- The automatic checks build and test on Windows and Linux; macOS was taken out of them.
+
 ## 0.2.27 — 2026-12-19
 
 Statistics, parameter studies, and a faster window for long sheets.

@@ -78,7 +78,7 @@ ui/src/help.tsx                the ? cards (HELP table)
 ui/src/roadmap.tsx             File › Roadmap from docs/site.json
 ui/src/cmds.ts                 commands for the ribbon, keys and Tell Me
 tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked bridge; an axe-core accessibility run (section 17)
-.github/workflows/ci.yml       clippy, tests, UI checks and tests, cargo deny, Windows + macOS
+.github/workflows/ci.yml       clippy, tests, UI checks and tests, cargo deny, Windows (macOS dropped in 0.2.28)
 .github/workflows/release.yml  Windows installer + SHA256SUMS.txt, release notes from CHANGELOG
 ```
 
@@ -548,7 +548,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 
 ### 2026-12-25: Session 1, continued (0.2.28)
 - A GitHub issue asked for m/s² and g "and all the kinematic units". Probing showed they already work (m/s^2, 2*g, km/h, mph, kn, rad/s, rpm, rad/s^2, rpm/s); the user answered the issue with how Calc writes them and closed it. Writing a power as a bare digit (m/s2) is not read: s2 can be a name on the sheet (s2 = 4 made 9.81 m/s2 a length), so ^ stays.
-- 0.2.28: contour plots (`contour.rs`, `Stmt::Contour`, `ContourView`), the gn unit so an acceleration shows as so many g, and rad/s ÷ 2π in Hz. Review fixes: `levels` looped without end on a range too small to divide (x*5e-324) and drew noise for round-off-only values; only exactly 2π turns rad/s into Hz (ω/π stays rad/s); levels rounded to 12 figures. Found while checking the review: `<Show when={o().plot}>` without `keyed` kept the first chart after a recalculation (a plot drew its old curve until the sheet was reopened); plots and contours are now keyed, and a UI test edits a value above both. Tests: levels and a circle's contour, the statement with units, blanks, errors and names; the grammar fuzz writes contours and checks the grid and lines.
+- 0.2.28: contour plots (`contour.rs`, `Stmt::Contour`, `ContourView`), the gn unit so an acceleration shows as so many g, and rad/s ÷ 2π in Hz. Review fixes: `levels` looped without end on a range too small to divide (x*5e-324) and drew noise for round-off-only values; only exactly 2π turns rad/s into Hz (ω/π stays rad/s); levels rounded to 12 figures. Found while checking the review: `<Show when={o().plot}>` without `keyed` kept the first chart after a recalculation (a plot drew its old curve until the sheet was reopened); plots and contours are now keyed, and a UI test edits a value above both.
+- CI: the macOS job went unassigned twice (GitHub capacity) and never ran; the user chose to drop macOS from CI. The platforms job now runs on Windows only (Linux is the check job). Tests: levels and a circle's contour, the statement with units, blanks, errors and names; the grammar fuzz writes contours and checks the grid and lines.
 
 ## 5. Known limits and next steps
 

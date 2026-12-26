@@ -38,12 +38,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
 
-  # The engine and the app build and pass their tests on Windows and macOS too.
+  # The engine and the app build and pass their tests on Windows too. macOS was dropped (0.2.28): hosted macOS
+  # runners went unassigned for hours at a time, which held up releases of a Windows-first app.
   platforms:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
