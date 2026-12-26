@@ -59,7 +59,7 @@ const SliderView = (p: { r: Region; s: SliderOut }) => {
   return (
     <div class="slider" onMouseDown={e => e.stopPropagation()} onDblClick={e => e.stopPropagation()}>
       <span class="sl muted">{num(p.s.lo)}</span>
-      <input type="range" min={p.s.lo} max={p.s.hi} step={p.s.step} value={p.s.value} aria-label={`${name()}${p.s.unit ? ` in ${p.s.unit}` : ""}`} aria-valuetext={`${num(p.s.value)} ${p.s.unit}`.trim()}
+      <input type="range" disabled={!!p.r.lock} title={p.r.lock ? "Locked: unlock the line to move its slider" : undefined} min={p.s.lo} max={p.s.hi} step={p.s.step} value={p.s.value} aria-label={`${name()}${p.s.unit ? ` in ${p.s.unit}` : ""}`} aria-valuetext={`${num(p.s.value)} ${p.s.unit}`.trim()}
         onInput={e => { next = +e.currentTarget.value; send(); }}
         onChange={e => { next = null; act({ Slide: { id: p.r.id, value: +e.currentTarget.value } }); }} />
       <span class="sl muted">{num(p.s.hi)}{p.s.unit ? ` ${p.s.unit}` : ""}</span>

@@ -1,6 +1,6 @@
 // Title bar, quick access toolbar, Tell Me and the ribbon.
 import { For, Show, JSX, createSignal, createMemo, onMount, onCleanup } from "solid-js";
-import { out, tab, setTab, setBackstage, openMenu, openDialog, closeDialog, theme, setTheme, selId, zoom, setZoom, act, pane, togglePane, toast, kept } from "./store";
+import { out, tab, setTab, setBackstage, openMenu, openDialog, closeDialog, theme, setTheme, selId, zoom, setZoom, act, pane, togglePane, toast, kept, lockRegions } from "./store";
 import { C, ALL_CMDS, typeText } from "./cmds";
 import * as D from "./dialogs";
 import { Icon } from "./ui";
@@ -126,6 +126,11 @@ const fitRibbon = (el: HTMLElement) => {
 const STYLES: [string, string][] = [["", "Normal"], ["input", "Input (highlighted)"], ["heading", "Heading"], ["ref", "Reference"], ["note", "Note"]];
 const SICON: Record<string, string> = { "": "normal", input: "input", heading: "heading", ref: "ref", note: "note" };
 const sel = () => out()?.sheet.regions.find(r => r.id === selId());
+/** Lock or unlock every region in one step (0.2.31). */
+const lockAll = async (on: boolean) => {
+  const ids = (out()?.sheet.regions ?? []).filter(r => !!r.lock !== on).map(r => r.id), n = ids.length;
+  if (n && await lockRegions(ids, on)) toast(`${on ? "Locked" : "Unlocked"} ${n} region${n > 1 ? "s" : ""}.`, true);
+};
 const setStyle = (s: string) => { const r = sel(); if (r) act({ Set: { id: r.id, field: "style", value: s } }); };
 
 const TAB_NAMES: Record<string, string> = { home: "Home", insert: "Insert", math: "Math", eng: "Engineering", units: "Units", check: "Check", view: "View", help: "Help", format: "Format" };
@@ -160,7 +165,7 @@ export const Ribbon = () => (
       <G l="Insert Unit" h="units"><B big i="ruler" l="Unit" dd={e => openMenu(e, unitMenu())} /><B big i="list" l="All Units" title="Units by kind, with a search, in the pane at the left" on={pane() === "units"} run={() => togglePane("units", true)} /></G>
     </Show>
     <Show when={tab() === "check"}>
-      <G l="Checks" h="checks"><B big i="check" l="New Check" run={() => C.insert("check")} /><B big i="report" l="All Checks" title="Every check with its utilisation, failures first, in the pane at the left" on={pane() === "checks"} run={() => togglePane("checks", true)} /></G>
+      <G l="Checks" h="checks"><B big i="check" l="New Check" run={() => C.insert("check")} /><B big i="report" l="All Checks" title="Every check with its utilisation, failures first, in the pane at the left" on={pane() === "checks"} run={() => togglePane("checks", true)} /></G><G l="Lock" h="lock"><S_><B i="lock" l="Lock All" title="Lock every region against changes, once the calculation is checked" run={() => lockAll(true)} /><B i="lock" l="Unlock All" run={() => lockAll(false)} /></S_></G>
     </Show>
     <Show when={tab() === "view"}>
       <G l="Zoom" h="zoom"><B big i="zin" l="Zoom In" run={C.zoomIn} /><B big i="zout" l="Zoom Out" run={C.zoomOut} /><S_><B i="fit" l="100 %" run={() => setZoom(100)} /><span class="muted zoomv">{zoom()} %</span></S_></G>
@@ -170,7 +175,7 @@ export const Ribbon = () => (
     </Show>
     <Show when={tab() === "format" && sel()}>
       <G l="Region Style" h="regions"><S_><For each={STYLES.slice(0, 3)}>{([k, l]) => <B i={SICON[k] ?? "style"} l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_><S_><For each={STYLES.slice(3)}>{([k, l]) => <B i={SICON[k] ?? "style"} l={l} on={(sel()?.style ?? "") === k} run={() => setStyle(k)} />}</For></S_>
-        <S_><B i="hideprint" l="Hide in Print" on={!!sel()?.hide} title="Keep the selected region out of print and exports; it is still worked out" run={() => { const r = sel(); if (r) act({ Set: { id: r.id, field: "hide", value: !r.hide } }); }} />
+        <S_><B i="hideprint" l="Hide in Print" on={!!sel()?.hide} title="Keep the selected region out of print and exports; it is still worked out" run={() => { const r = sel(); if (r) act({ Set: { id: r.id, field: "hide", value: !r.hide } }); }} /><B i="lock" l="Lock" on={!!sel()?.lock} title="Lock the selected region against changes: it cannot be edited, moved or deleted until it is unlocked" run={() => { const r = sel(); if (r) lockRegions([r.id], !r.lock); }} />
         <B i="fold" l="Fold Section" on={!!sel()?.fold} title="Fold away the regions under the selected heading on the screen (they still print)" run={() => { const r = sel(); if (!r) return; if (r.kind === "text" && (r.style === "heading" || r.style === "subheading")) act({ Set: { id: r.id, field: "fold", value: !r.fold } }); else toast("Only a heading or subheading folds its section: select one, or make this region a heading first."); }} /></S_></G>
       <Show when={sel()?.kind === "image"}><G l="Picture" h="regions"><B big i="image" l="Change" run={() => pickPicture(selId())} /><S_><For each={[25, 50, 75, 100]}>{w => <B i="pct" l={`${w} %`} on={(sel()?.data?.width ?? 60) === w} run={() => act({ Set: { id: selId(), field: "data", value: { ...(sel()?.data ?? {}), width: w } } })} />}</For></S_></G></Show>
       <G l="Kind" h="regions"><S_><For each={[["math", "Math"], ["text", "Text"], ["check", "Check"], ["solve", "Solve"], ["plot", "Plot"]] as const}>{([k, l]) => <B i={k} l={l} on={sel()?.kind === k} run={() => act({ Set: { id: selId(), field: "kind", value: k } })} />}</For></S_></G>

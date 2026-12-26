@@ -2,13 +2,14 @@
 // Click selects a region; double-click or Enter edits it; Esc or a click outside finishes.
 import { ErrorBoundary, For, Index, Show, createEffect, createMemo, createResource, createSignal, onMount, onCleanup, on, untrack } from "solid-js";
 import { MatLibrary, Material, Region, TableData } from "./api";
-import { act, call, out, S, selId, setSelId, editId, setEditId, zoom, openMenu, toast, shown, foldedOver } from "./store";
+import { act, call, out, S, selId, setSelId, editId, setEditId, zoom, openMenu, toast, shown, foldedOver, lockRegions } from "./store";
 export { shown };
 import { C, setField, savePos } from "./cmds";
 import * as D from "./dialogs";
 import { Help } from "./help";
 import { PAPERS } from "./print";
 import { MathView, ImageView, outs } from "./calc";
+import { Icon } from "./ui";
 
 const MM = 96 / 25.4;
 const PH: Record<string, string> = { math: "Q = 120 m^3/h", check: "check sigma <= sigma_allow", solve: "solve x^2 = 2 for x in 0 .. 10", plot: "plot f(x) for x in 0 .. 10", image: "Caption, such as Free-body diagram of the bracket", program: "f(x) =\n  if x < 0\n    return 0\n  end\n  return x" };
@@ -181,19 +182,21 @@ const RegionView = (p: { r: Region }) => {
   const editing = () => editId() === p.r.id;
   const empty = () => <div class="rtxt"><span class="muted">Empty {KIND[p.r.kind].toLowerCase()} region: double-click to type.</span></div>;
   return (
-    <div class={`region k-${p.r.kind}`} classList={{ sel: selId() === p.r.id, editing: editing(), [`s-${p.r.style}`]: !!p.r.style, hiddenp: !!p.r.hide, folded: !!p.r.fold }} data-id={p.r.id}
+    <div class={`region k-${p.r.kind}`} classList={{ sel: selId() === p.r.id, editing: editing(), [`s-${p.r.style}`]: !!p.r.style, hiddenp: !!p.r.hide, folded: !!p.r.fold, locked: !!p.r.lock }} data-id={p.r.id}
       onMouseDown={e => { if (!editing()) { e.preventDefault(); setSelId(p.r.id); (document.querySelector(".cpage") as HTMLElement | null)?.focus(); } }}
       onDblClick={() => { setSelId(p.r.id); setEditId(p.r.id); }}
       onContextMenu={e => { if (editing()) return; setSelId(p.r.id); openMenu(e, [
-        { label: "Edit", keys: "Enter", run: () => setEditId(p.r.id) }, "-",
+        { label: "Edit", keys: "Enter", off: !!p.r.lock, run: () => setEditId(p.r.id) }, "-",
         { label: "Copy Result", run: C.copyResult, off: !outs().get(p.r.id)?.value && !outs().get(p.r.id)?.check }, { label: "Copy as LaTeX", run: C.copyLatex, off: !outs().get(p.r.id)?.latex }, { label: "Copy Text", keys: "Ctrl+C", run: C.copy }, "-",
         { label: "Insert Math Below", run: () => C.insert("math") }, { label: "Insert Text Below", run: () => C.insert("text") }, "-",
-        { label: "Mark as Input", on: p.r.style === "input", run: () => act({ Set: { id: p.r.id, field: "style", value: p.r.style === "input" ? "" : "input" } }) },
+        { label: "Mark as Input", on: p.r.style === "input", off: !!p.r.lock, run: () => act({ Set: { id: p.r.id, field: "style", value: p.r.style === "input" ? "" : "input" } }) },
         { label: "Hide in Print", on: !!p.r.hide, run: () => act({ Set: { id: p.r.id, field: "hide", value: !p.r.hide } }) },
-        { label: "Slider", on: !!p.r.data?.slider, off: !p.r.data?.slider && !outs().get(p.r.id)?.input, run: () => act({ Slider: { id: p.r.id, on: !p.r.data?.slider } }) },
-        { label: "Move Up", keys: "Alt+↑", run: () => C.move(true) }, { label: "Move Down", keys: "Alt+↓", run: () => C.move(false) }, { label: "Delete", keys: "Delete", icon: "del", run: C.del },
+        { label: p.r.lock ? "Unlock" : "Lock", icon: "lock", on: !!p.r.lock, run: () => lockRegions([p.r.id], !p.r.lock) },
+        { label: "Slider", on: !!p.r.data?.slider, off: !!p.r.lock || (!p.r.data?.slider && !outs().get(p.r.id)?.input), run: () => act({ Slider: { id: p.r.id, on: !p.r.data?.slider } }) },
+        { label: "Move Up", keys: "Alt+↑", off: !!p.r.lock, run: () => C.move(true) }, { label: "Move Down", keys: "Alt+↓", off: !!p.r.lock, run: () => C.move(false) }, { label: "Delete", keys: "Delete", icon: "del", off: !!p.r.lock, run: C.del },
       ]); }}>
-      <span class="rtag">{KIND[p.r.kind]}{p.r.hide ? " · hidden in print" : ""}</span>
+      <span class="rtag">{KIND[p.r.kind]}{p.r.hide ? " · hidden in print" : ""}{p.r.lock ? " · locked" : ""}</span>
+      <Show when={p.r.lock}><span class="lockmark" title="Locked: right-click › Unlock to change it" aria-label="locked"><Icon n="lock" /></span></Show>
       <Show when={p.r.kind === "text" && (p.r.style === "heading" || p.r.style === "subheading")}>
         <button class="foldbtn" title={p.r.fold ? "Show this section" : "Fold this section away (it still prints)"} onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); if (!p.r.fold) setSelId(p.r.id); act({ Set: { id: p.r.id, field: "fold", value: !p.r.fold } }); }}>{p.r.fold ? "▸" : "▾"}</button>
       </Show>

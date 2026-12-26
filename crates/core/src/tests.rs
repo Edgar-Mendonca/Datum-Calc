@@ -2948,3 +2948,40 @@ fn spreadsheet_files() {
     assert!(c.starts_with("\u{feff}T (°C),D (mm),A (mm²),big\r\n20,10,78.539816339744"), "{c}");
     assert!(c.contains("\r\n,20,314.159265358979") && c.ends_with(",1\r\n"), "{c}");
 }
+
+#[test]
+fn locked_regions() {
+    use crate::{Doc, Op};
+    use serde_json::json;
+    let mut d = Doc::new(sheet(&["Q = 120 m^3/h", "P = 1000 kg/m^3*g*Q*30 m", "check P <= 20 kW"]));
+    let ids: Vec<u32> = d.s.regions.iter().map(|r| r.id).collect();
+    let set = |id: u32, field: &str, value: serde_json::Value| Op::Set { id, field: field.into(), value };
+    d.apply(set(ids[1], "lock", json!(true))).unwrap();
+    // Nothing that changes the line goes through, and the sheet is as it was.
+    let before = d.s.clone();
+    for op in [set(ids[1], "text", json!("P = 1 W")), set(ids[1], "unit", json!("hp")), set(ids[1], "kind", json!("text")), set(ids[1], "style", json!("input")), set(ids[1], "data", json!({ "x": 1 })),
+        Op::Delete { ids: vec![ids[1]] }, Op::Delete { ids: vec![ids[0], ids[1]] }, Op::Move { ids: vec![ids[1]], up: true }, Op::Slider { id: ids[1], on: true },
+        Op::Batch(vec![set(ids[0], "text", json!("Q = 1 m^3/h")), set(ids[1], "text", json!("P = 2 W"))])] {
+        let e = d.apply(op).unwrap_err();
+        assert!(e.contains("locked"), "{e}");
+        assert_eq!(d.s, before, "a refused edit changes nothing, a batch included");
+    }
+    // Several ids, one of them locked (a folded section): the message says so.
+    assert!(d.apply(Op::Move { ids: vec![ids[0], ids[1]], up: false }).unwrap_err().contains("in the selection"));
+    // What does not change the line still works: hiding in print, the lines around it, a slider above it.
+    d.apply(set(ids[1], "hide", json!(true))).unwrap();
+    d.apply(set(ids[0], "text", json!("Q = 100 m^3/h"))).unwrap();
+    d.apply(Op::Slider { id: ids[0], on: true }).unwrap();
+    d.apply(Op::Move { ids: vec![ids[2]], up: true }).unwrap();
+    assert_eq!(eval::run(&d.s).regions[2].result, "8.172 kW");
+    // A file keeps the lock, and an older file (no lock) opens unlocked; unlocking (or undoing) lets edits through.
+    let j = serde_json::to_value(&d.s).unwrap();
+    assert_eq!(j["regions"][2]["lock"], json!(true));
+    assert!(j["regions"][0].get("lock").is_none());
+    let old: Sheet = serde_json::from_value(json!({ "regions": [{ "id": 1, "kind": "math", "text": "x = 1" }] })).unwrap();
+    assert!(!old.regions[0].lock);
+    d.apply(set(ids[1], "lock", json!(false))).unwrap();
+    d.apply(set(ids[1], "text", json!("P = 1 W"))).unwrap();
+    d.undo(); d.undo();
+    assert!(d.s.regions.iter().find(|r| r.id == ids[1]).unwrap().lock);
+}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.31 — 2026-12-26
+
+Locked regions.
+
+- Lock a region (right-click › Lock, or Format › Lock) and it cannot be changed by accident: its text, unit, kind and style stay as they are, and it cannot be moved or deleted. It is still worked out, so its results follow the lines above it. A lock shows at its right.
+- Check › Lock All locks every region once a calculation is checked; Unlock All opens them again.
+- Double-clicking a locked region, or typing into it, says it is locked; a slider on a locked line is greyed out.
+- The lock is kept in the file (a version before 0.2.31 opens the file unlocked). It guards against slips, not against changes on purpose: anyone can unlock a region. A sheet started from a template starts unlocked.
+
 ## 0.2.30 — 2026-12-26
 
 Spreadsheet files.

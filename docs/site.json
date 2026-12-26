@@ -47,6 +47,7 @@
     "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
     "Curves, grids and eigenvalues with units: smooth curves through measured points, values from a map over two quantities, and the eigenvalues and mode shapes of a stiffness and a mass matrix as natural frequencies in rad/s.",
     "Statistics and parameter studies with units: median, spread and quantiles of measured values, normal and Student t distributions for tolerances and confidence intervals, and a study that works the sheet out again for a range of an input and tabulates the results.",
+    "Locked regions: lock a checked line, or the whole sheet, so it cannot be changed, moved or deleted by accident; it is still worked out.",
     "Spreadsheet files: a table read from a workbook (.xlsx) or a CSV file with its names and units, and a table or a study's results saved as a workbook or a CSV file at full precision.",
     "Sliders on inputs: drag one and the whole sheet is worked out again as it moves, results and checks with it; letting go writes the number on the line.",
     "Contour plots: a value over two inputs with their units, coloured from least to greatest with lines at round levels, the least and greatest values and where they are, and the value under the pointer.",
@@ -67,11 +68,11 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.31 →",
-      "title": "Locked regions",
+      "v": "0.2.32 →",
+      "title": "Next",
       "when": "Next",
       "items": [
-        "Lock checked lines so they cannot be changed by accident"
+        "Chosen with users from their feedback"
       ]
     },
     {

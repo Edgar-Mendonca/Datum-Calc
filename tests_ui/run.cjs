@@ -677,6 +677,28 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     check("a slider shows its range in the line's unit; dragging previews, letting go makes one edit", JSON.stringify(attrs) === JSON.stringify(["50", "150", "5", "120", "Q in m³/h"]) && txt.includes("150 m³/h") && previews.length >= 1 && previews.length <= 3 && applies.length === 1 && applies[0][1] === 135, JSON.stringify([attrs, txt, calls]));
     await ps2.close();
   }
+  {
+    // A locked region (0.2.31): marked, not opened for editing, its slider disabled; the menu offers Unlock; Lock All
+    // locks the rest in one step.
+    const st = JSON.parse(JSON.stringify(fix.slider)); st.sheet.regions[0].lock = true;
+    const pl = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await pl.addInitScript(st => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, st);
+    await pl.goto(url); await pl.waitForTimeout(700);
+    if (await pl.$(".bs aside .back")) { await pl.click(".bs aside .back"); await pl.waitForTimeout(300); }
+    const r1 = ".cpage .region[data-id='1']";
+    const marked = !!(await pl.$(`${r1}.locked .lockmark`)) && await pl.$eval(`${r1} input[type=range]`, el => el.disabled);
+    await pl.dblclick(`${r1} .mline`); await pl.waitForTimeout(150);
+    const editing = !!(await pl.$(`${r1}.editing`)), said = await pl.textContent("body");
+    await pl.click(`${r1} .mline`, { button: "right" }); await pl.waitForTimeout(80);
+    const menu = await pl.$$eval(".menu button", bs => bs.map(b => b.textContent));
+    await pl.keyboard.press("Escape");
+    await pl.click(".tabs > button:text-is('Check')"); await pl.waitForTimeout(100);
+    await pl.evaluate(() => { window.__calls = []; });
+    await pl.click(".ribbon button:has-text('Lock All')"); await pl.waitForTimeout(150);
+    const batch = await pl.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop()?.[1]?.op ?? null));
+    check("a locked region is marked, not opened for editing, offers Unlock; Lock All locks the rest", marked && !editing && said.includes("is locked") && menu.some(m => m.includes("Unlock")) && batch === JSON.stringify({ Set: { id: 2, field: "lock", value: true } }), JSON.stringify([marked, editing, menu, batch]));
+    await pl.close();
+  }
   await b.close(); srv.close();
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);

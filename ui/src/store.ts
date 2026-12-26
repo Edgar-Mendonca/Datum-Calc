@@ -74,7 +74,19 @@ export const [backstage, setBackstage] = createSignal<string | null>("home");
 export const [tab, setTab] = createSignal("home");
 /** The selected region (its id), and the one being edited. */
 export const [selId, setSelId] = createSignal(0);
-export const [editId, setEditId] = createSignal(0);
+const [editId, setEditIdRaw] = createSignal(0);
+export { editId };
+/** Lock or unlock regions in one step (0.2.31). A region open for editing is finished first (Esc or Done), so
+ *  nothing typed in it after the lock is lost. */
+export const lockRegions = async (ids: number[], on: boolean) => {
+  if (on && ids.includes(editId())) { toast("Finish editing this region first (Esc or Done), then lock it."); return false; }
+  return ids.length ? act(ids.length === 1 ? { Set: { id: ids[0], field: "lock", value: on } } : { Batch: ids.map(id => ({ Set: { id, field: "lock", value: on } })) }) : false;
+};
+/** Edit a region (0 for none); a locked one says so instead (0.2.31). */
+export const setEditId = (id: number) => {
+  if (id && out()?.sheet.regions.find(r => r.id === id)?.lock) { toast("This region is locked: unlock it to change it (right-click › Unlock)."); return; }
+  setEditIdRaw(id);
+};
 export const [zoom, setZoom] = createSignal(100);
 /** A value kept on this computer between sessions (window conveniences only, never the sheet). */
 export const kept = <T,>(key: string, first: T) => {

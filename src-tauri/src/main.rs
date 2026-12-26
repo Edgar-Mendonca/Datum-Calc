@@ -242,6 +242,8 @@ fn new_from_template(app: AppHandle, st: State<St>, id: String) -> R<Out> {
     let mut a = st.lock();
     let mut s = title_defaults(&a, s);
     s.name = "Calc1".into();
+    // A new sheet starts open for editing, whatever the template had locked.
+    s.regions.iter_mut().for_each(|r| r.lock = false);
     a.doc = Doc::new(s);
     Ok(out(&a))
 }

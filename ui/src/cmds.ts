@@ -37,7 +37,8 @@ const typeNow = async (t: string, back: number, line: boolean) => {
   let f: HTMLInputElement | HTMLTextAreaElement | null = cell ?? (live() ? field : null);
   if (!f && out()) {
     const r = S().regions.find(x => x.id === selId());
-    const resume = r && TYPED.includes(r.kind) && !line && (lastPos?.id === r.id || !r.text.trim());
+    // A locked line is not typed into: the symbol goes on a new line below it.
+    const resume = r && !r.lock && TYPED.includes(r.kind) && !line && (lastPos?.id === r.id || !r.text.trim());
     if (resume) { setEditId(r.id); await frame(); if (live() && lastPos?.id === r.id) field!.selectionStart = field!.selectionEnd = Math.min(lastPos.b, field!.value.length); }
     else { await C.insert("math"); await frame(); }
     f = live() ? field : null;

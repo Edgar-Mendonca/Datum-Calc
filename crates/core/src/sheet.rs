@@ -64,7 +64,15 @@ pub struct Region {
     /// A heading whose section is folded away on the screen; it still prints (0.2.10).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fold: bool,
+    /// Locked against changes (0.2.31): its text, unit, kind, style and data cannot be changed, and it cannot be
+    /// deleted or moved, until it is unlocked. A guard against accidents in a checked calculation, not a protection:
+    /// anyone can unlock it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lock: bool,
 }
+
+/// What a locked region says when an edit would change it.
+pub const LOCKED: &str = "This region is locked: unlock it to change it (right-click › Unlock).";
 
 /// The block printed at the top of every calc sheet.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -223,7 +231,9 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
             let i = s.idx(id).ok_or("That region no longer exists.")?;
             let r = &mut s.regions[i];
             let text = || value.as_str().map(String::from).ok_or_else(|| format!("{field} must be text."));
+            if r.lock && matches!(field.as_str(), "text" | "unit" | "style" | "kind" | "data") { return Err(LOCKED.into()); }
             match field.as_str() {
+                "lock" => r.lock = value.as_bool().ok_or("lock is true or false.")?,
                 "text" => { let t = text()?; if t.len() > MAX_TEXT { return Err("A region holds at most 20,000 characters.".into()); } r.text = t; }
                 "unit" => r.unit = text()?,
                 "style" => { r.style = text()?; r.fold &= r.heading(); }
@@ -249,10 +259,12 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
         }
         Op::Delete { ids } => {
             if ids.iter().all(|id| s.idx(*id).is_none()) { return Err("Select a region first.".into()); }
+            if s.regions.iter().any(|r| r.lock && ids.contains(&r.id)) { return Err(if ids.len() > 1 { "A selected region is locked: unlock it to delete it (right-click › Unlock).".into() } else { LOCKED.into() }); }
             s.regions.retain(|r| !ids.contains(&r.id));
         }
         Op::Move { ids, up } => {
             let mut pos: Vec<usize> = ids.iter().filter_map(|id| s.idx(*id)).collect();
+            if pos.iter().any(|&i| s.regions[i].lock) { return Err(if pos.len() > 1 { "A region in the selection (or the section) is locked: unlock it to move it (right-click › Unlock).".into() } else { LOCKED.into() }); }
             pos.sort_unstable();
             if pos.is_empty() { return Err("Select a region first.".into()); }
             if up {
@@ -291,6 +303,7 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
         Op::Slider { id, on } => {
             let i = s.idx(id).ok_or("That region no longer exists.")?;
             let r = &mut s.regions[i];
+            if r.lock { return Err(LOCKED.into()); }
             if !r.data.is_object() { r.data = serde_json::json!({}); }
             let d = r.data.as_object_mut().unwrap();
             if on {
@@ -302,6 +315,7 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
         Op::Slide { id, value } => {
             let i = s.idx(id).ok_or("That region no longer exists.")?;
             let r = &mut s.regions[i];
+            if r.lock { return Err(LOCKED.into()); }
             if !value.is_finite() { return Err("A slider takes a finite value.".into()); }
             r.text = crate::slider::set(&r.text, &r.data, value).ok_or("This line no longer sets a number with a slider, such as Q = 120 m^3/h.")?;
         }
