@@ -991,6 +991,8 @@ pub struct RegionOut {
     pub check: Option<CheckOut>,
     pub plot: Option<PlotOut>,
     pub contour: Option<ContourOut>,
+    /// A slider on an input line (0.2.29).
+    pub slider: Option<crate::slider::SliderOut>,
     pub table: Option<TableOut>,
     /// A material region worked out: its datasheet.
     pub material: Option<MatOut>,
@@ -1250,6 +1252,13 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
                 }
             }
         };
+        // A slider on a line that still sets a number; a line that no longer does says so.
+        if r.data.get("slider").is_some() && o.error.is_none() && r.kind == Kind::Math {
+            match crate::slider::out(&r.text, &r.data) {
+                Some(sl) => o.slider = Some(sl),
+                None => o.warn = "The slider sets a number typed on this line, such as Q = 120 m^3/h: type a number again, or take the slider away (right-click › Slider).".into(),
+            }
+        }
         // Time up: say so, whatever the line made of its stopped work (a solve with no root, a plot with gaps).
         if env.late != 0 && !matches!(r.kind, Kind::Text | Kind::Image) { o.error = Some(ErrOut { msg: if env.late == 2 { SHEET_TIME_MSG } else { LINE_TIME_MSG }.into(), from: 0, to: r.text.chars().count() }); }
         if o.error.is_none() && env.steps() > crate::prog::MAX_LINE { o.error = Some(ErrOut { msg: crate::prog::LINE_MSG.into(), from: 0, to: r.text.chars().count() }); }

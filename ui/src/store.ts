@@ -116,6 +116,8 @@ export const act = async (op: object, quiet = false): Promise<boolean> => {
   try { setOut(await serial(() => invoke<Out>("apply", { op }))); return true; }
   catch (e) { if (!quiet) toast(String(e)); return false; }
 };
+/** A slider being dragged: the sheet worked out with the change, which is made only on letting go. */
+export const preview = async (op: object) => { try { setOut(await serial(() => invoke<Out>("preview", { op }))); } catch { /* letting go makes the edit, which says what is wrong */ } };
 export const call = async <T = any>(cmd: string, args?: object): Promise<T | undefined> => {
   try { return await invoke<T>(cmd, args); } catch (e) { toast(String(e)); return undefined; }
 };

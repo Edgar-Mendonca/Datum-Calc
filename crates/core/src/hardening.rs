@@ -15,8 +15,11 @@ const KINDS: [Kind; 7] = [Kind::Math, Kind::Text, Kind::Check, Kind::Solve, Kind
 
 fn random_op(r: &mut Rng, s: &Sheet) -> Op {
     let id = if s.regions.is_empty() || r.below(8) == 0 { r.next() as u32 } else { s.regions[r.below(s.regions.len())].id };
-    match r.below(9) {
+    match r.below(11) {
         0 | 1 => Op::Insert { at: r.below(s.regions.len() + 3), kind: KINDS[r.below(7)], text: r.text(b"x=12 m*+-/^()abc", 12), data: Default::default() },
+        // Sliders (0.2.29): on or off anywhere, moved to any value, ranges good and bad.
+        9 => if r.below(2) == 0 { Op::Slider { id, on: r.below(3) > 0 } } else { Op::Slide { id, value: [0.0, -1e308, 1e308, f64::NAN, 3.7, -0.5][r.below(6)] } },
+        10 => Op::Set { id, field: "data".into(), value: [json!({ "slider": { "lo": 0, "hi": 1 } }), json!({ "slider": { "lo": 1, "hi": 0 } }), json!({ "slider": { "lo": -1e308, "hi": 1e308, "step": 1e-300 } }), json!({ "slider": "x" })][r.below(4)].clone() },
         2 => Op::Set { id, field: ["text", "unit", "style", "kind", "data", "nope"][r.below(6)].into(), value: [json!("kN"), json!(3), json!("math"), json!(null), json!({"a": 1})][r.below(5)].clone() },
         3 => Op::Delete { ids: vec![id] },
         4 => Op::Move { ids: vec![id], up: r.below(2) == 0 },

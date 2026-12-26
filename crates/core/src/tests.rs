@@ -2880,3 +2880,48 @@ fn gravity_unit_and_cycles() {
     assert!(c.levels.is_empty() && c.lines.is_empty());
     assert!(run(&["contour x*5e-324 for x in 0 .. 1, y in 0 .. 1"]).regions[0].contour.as_ref().unwrap().levels.is_empty());
 }
+
+#[test]
+fn sliders_on_inputs() {
+    use crate::{Doc, Op};
+    let mut d = Doc::new(sheet(&["Q = 120 m^3/h  # design flow", "P = 1000 kg/m^3*g*Q*30 m"]));
+    let (q, p) = (d.s.regions[0].id, d.s.regions[1].id);
+    // On: a range from zero to twice the value; only on a line that sets a number.
+    d.apply(Op::Slider { id: q, on: true }).unwrap();
+    assert_eq!(d.s.regions[0].data["slider"], serde_json::json!({ "lo": 0.0, "hi": 240.0, "step": 2.5 }));
+    assert!(d.apply(Op::Slider { id: p, on: true }).unwrap_err().contains("sets a number"));
+    // Only a math line: a text region that reads like one takes no slider.
+    let mut t = Doc::new(sheet(&["x = 5 m"]));
+    let tid = t.s.regions[0].id;
+    t.apply(Op::Set { id: tid, field: "kind".into(), value: "text".into() }).unwrap();
+    assert!(t.apply(Op::Slider { id: tid, on: true }).is_err());
+    let o = eval::run(&d.s);
+    let sl = o.regions[0].slider.clone().unwrap();
+    assert_eq!((sl.lo, sl.hi, sl.value, sl.unit.as_str()), (0.0, 240.0, 120.0, "m³/h"));
+    // A preview works the sheet out with the value without making the edit; moving it is one step to undo.
+    let pv = d.preview(Op::Slide { id: q, value: 150.4 }).unwrap();
+    assert_eq!(pv.regions[0].text, "Q = 150 m^3/h  # design flow");
+    assert_eq!(eval::run(&pv).regions[1].result, "12.26 kW");
+    assert_eq!(d.s.regions[0].text, "Q = 120 m^3/h  # design flow");
+    let steps = d.can_undo();
+    d.apply(Op::Slide { id: q, value: 150.4 }).unwrap();
+    assert_eq!(d.s.regions[0].text, "Q = 150 m^3/h  # design flow");
+    d.undo();
+    assert_eq!((d.s.regions[0].text.as_str(), d.can_undo()), ("Q = 120 m^3/h  # design flow", steps));
+    // The range and step as set; a bad range is refused.
+    d.apply(Op::Set { id: q, field: "data".into(), value: serde_json::json!({ "slider": { "lo": 50, "hi": 150, "step": 10 } }) }).unwrap();
+    d.apply(Op::Slide { id: q, value: 97.0 }).unwrap();
+    assert_eq!(d.s.regions[0].text, "Q = 100 m^3/h  # design flow");
+    assert!(d.apply(Op::Set { id: q, field: "data".into(), value: serde_json::json!({ "slider": { "lo": 5, "hi": 1 } }) }).unwrap_err().contains("below its greatest"));
+    assert!(d.apply(Op::Set { id: q, field: "data".into(), value: serde_json::json!({ "slider": { "lo": 0, "hi": 1, "step": 0 } }) }).unwrap_err().contains("above zero"));
+    // A line that no longer sets a number keeps its slider data but says so, and cannot be slid.
+    d.apply(Op::Set { id: q, field: "text".into(), value: "Q = 2*60 m^3/h".into() }).unwrap();
+    let o = eval::run(&d.s);
+    assert!(o.regions[0].slider.is_none() && o.regions[0].warn.contains("type a number again"));
+    assert!(d.apply(Op::Slide { id: q, value: 1.0 }).is_err());
+    // Off: the line keeps its number.
+    d.apply(Op::Set { id: q, field: "text".into(), value: "Q = 80 m^3/h".into() }).unwrap();
+    d.apply(Op::Slider { id: q, on: false }).unwrap();
+    assert!(d.s.regions[0].data.get("slider").is_none() && eval::run(&d.s).regions[0].slider.is_none());
+    assert_eq!(d.s.regions[0].text, "Q = 80 m^3/h");
+}

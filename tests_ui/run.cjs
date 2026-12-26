@@ -652,6 +652,23 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     check("an edit above a plot and a contour draws both again", before.length === 2 && after.length === 2 && before[0] !== after[0] && before[1] !== after[1] && cap.startsWith("Least -1"), cap);
     await pr.close();
   }
+  {
+    // A slider: its range and unit from the engine; dragging asks for previews, letting go makes one edit.
+    const ps2 = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await ps2.addInitScript(st => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" || c === "preview" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, fix.slider);
+    await ps2.goto(url); await ps2.waitForTimeout(700);
+    if (await ps2.$(".bs aside .back")) { await ps2.click(".bs aside .back"); await ps2.waitForTimeout(300); }
+    const rg = await ps2.$(".cpage .region[data-id='1'] .slider input[type=range]");
+    const attrs = rg && await rg.evaluate(el => [el.min, el.max, el.step, el.value, el.getAttribute("aria-label")]);
+    const txt = await ps2.textContent(".cpage .region[data-id='1'] .slider");
+    await ps2.evaluate(() => { window.__calls = []; });
+    await rg.evaluate(el => { for (const v of [125, 130, 135]) { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); } el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await ps2.waitForTimeout(300);
+    const calls = await ps2.evaluate(() => window.__calls.filter(c => c[0] === "preview" || c[0] === "apply").map(c => [c[0], c[1].op.Slide?.value]));
+    const previews = calls.filter(c => c[0] === "preview"), applies = calls.filter(c => c[0] === "apply");
+    check("a slider shows its range in the line's unit; dragging previews, letting go makes one edit", JSON.stringify(attrs) === JSON.stringify(["50", "150", "5", "120", "Q in m³/h"]) && txt.includes("150 m³/h") && previews.length >= 1 && previews.length <= 3 && applies.length === 1 && applies[0][1] === 135, JSON.stringify([attrs, txt, calls]));
+    await ps2.close();
+  }
   await b.close(); srv.close();
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);

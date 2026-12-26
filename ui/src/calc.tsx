@@ -4,8 +4,8 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-j
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { Chart, type ChartConfiguration, LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend } from "chart.js";
-import { ContourOut, MatOut, PlotOut, Region, RegionOut, TableOut } from "./api";
-import { out, act, call, openMenu, openDialog, toast } from "./store";
+import { ContourOut, MatOut, PlotOut, Region, RegionOut, SliderOut, TableOut } from "./api";
+import { out, act, call, openMenu, openDialog, toast, preview } from "./store";
 import { Dialog, Icon } from "./ui";
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, LogarithmicScale, Tooltip, Legend);
@@ -43,6 +43,44 @@ const otherUnit = (r: Region, o: RegionOut) => openDialog(() => {
   );
 });
 
+/** A slider on an input line (0.2.29): dragging works the sheet out with each value (nothing is changed until it is
+ *  let go, which is one step to undo); the engine snaps the value to the step and writes it on the line. One value is
+ *  worked out at a time, the latest. */
+const SliderView = (p: { r: Region; s: SliderOut }) => {
+  let next: number | null = null, going = false;
+  const send = async () => {
+    if (going || next === null) return;
+    going = true; const v = next; next = null;
+    await preview({ Slide: { id: p.r.id, value: v } });
+    going = false; send();
+  };
+  const name = () => p.r.text.split("=")[0].trim();
+  const num = (v: number) => (+v.toPrecision(6)).toString().replace("-", "−");
+  return (
+    <div class="slider" onMouseDown={e => e.stopPropagation()} onDblClick={e => e.stopPropagation()}>
+      <span class="sl muted">{num(p.s.lo)}</span>
+      <input type="range" min={p.s.lo} max={p.s.hi} step={p.s.step} value={p.s.value} aria-label={`${name()}${p.s.unit ? ` in ${p.s.unit}` : ""}`} aria-valuetext={`${num(p.s.value)} ${p.s.unit}`.trim()}
+        onInput={e => { next = +e.currentTarget.value; send(); }}
+        onChange={e => { next = null; act({ Slide: { id: p.r.id, value: +e.currentTarget.value } }); }} />
+      <span class="sl muted">{num(p.s.hi)}{p.s.unit ? ` ${p.s.unit}` : ""}</span>
+      <button class="sbtn" title="The slider's range and step" onClick={() => sliderRange(p.r, p.s)}><Icon n="ruler" /></button>
+    </div>
+  );
+};
+
+/** The slider's least and greatest values and its step, in the unit typed on the line. */
+export const sliderRange = (r: Region, s: SliderOut) => openDialog(() => {
+  const [v, setV] = createSignal({ lo: String(s.lo), hi: String(s.hi), step: String(s.step) });
+  const f = (k: "lo" | "hi" | "step", l: string) => <><label>{l}{s.unit ? ` (${s.unit})` : ""}</label><input value={v()[k]} inputmode="decimal" onInput={e => setV({ ...v(), [k]: e.currentTarget.value })} /></>;
+  return (
+    <Dialog title="Slider" help="slider" ok={() => act({ Set: { id: r.id, field: "data", value: { ...(r.data ?? {}), slider: { lo: +v().lo, hi: +v().hi, step: +v().step } } } })}
+      extra={<button class="btn" onClick={() => { act({ Slider: { id: r.id, on: false } }); }}>Take Away</button>}>
+      <p class="muted">The range the slider moves over and its step, in the unit typed on the line.</p>
+      <div class="form">{f("lo", "Least")}{f("hi", "Greatest")}{f("step", "Step")}</div>
+    </Dialog>
+  );
+});
+
 /** The text the user typed, with the part in error underlined. */
 const Marked = (p: { text: string; from: number; to: number }) => {
   const c = () => [...p.text];
@@ -71,6 +109,7 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
         <Show when={o().check}>{c => <span class="checkout"><Badge pass={c().pass} /><Show when={ratio(c().ratio)}><span class="ratio">utilisation <b>{ratio(c().ratio)}</b></span></Show></span>}</Show>
         <Show when={o().note}><span class="note">{o().note}</span></Show>
       </div>
+      <Show when={!p.paper && o().slider}>{s => <SliderView r={p.r} s={s()} />}</Show>
       <Show when={o().check}>{c => <div class="checkvals">{c().lhs} {({ "<=": "≤", ">=": "≥", "!=": "≠", "==": "=" } as Record<string, string>)[c().op] ?? c().op} {c().rhs}</div>}</Show>
       {/* Keyed: a recalculation that changes a plot's data (a new object; unchanged ones keep theirs) draws it again. */}
       <Show when={o().plot} keyed>{pl => <PlotView p={pl} id={p.r.id} paper={p.paper} />}</Show>

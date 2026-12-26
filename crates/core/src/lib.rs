@@ -10,6 +10,7 @@ pub mod hvac;
 pub mod numeric;
 pub mod stats;
 pub mod contour;
+pub mod slider;
 pub mod calculus;
 pub mod optim;
 pub mod eval;

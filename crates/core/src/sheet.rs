@@ -204,6 +204,10 @@ pub enum Op {
     /// Stores window settings under a key.
     Ui { key: String, value: serde_json::Value },
     Batch(Vec<Op>),
+    /// A slider on an input line, or none (0.2.29): its range is chosen from the line's number.
+    Slider { id: u32, on: bool },
+    /// Moves a slider: the line's number set to this value, snapped to the slider's step.
+    Slide { id: u32, value: f64 },
 }
 
 fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
@@ -233,6 +237,11 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
                     if value.get("src").and_then(|v| v.as_str()).is_some_and(|v| v.len() > MAX_PICTURE) { return Err("Choose a picture smaller than 6 MB.".into()); }
                     if value.get("rows").and_then(|v| v.as_array()).is_some_and(|v| v.len() > MAX_ROWS) { return Err("A table holds at most 2,000 rows.".into()); }
                     if value.get("cols").and_then(|v| v.as_array()).is_some_and(|v| v.len() > MAX_COLS) { return Err("A table holds at most 50 columns.".into()); }
+                    if let Some(sl) = value.get("slider") {
+                        let f = |k: &str| sl.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite());
+                        match (f("lo"), f("hi")) { (Some(a), Some(b)) if a < b => {}, _ => return Err("A slider's least value must be a number below its greatest.".into()) }
+                        if sl.get("step").is_some_and(|s| !s.as_f64().is_some_and(|s| s > 0.0 && s.is_finite())) { return Err("A slider's step must be a number above zero.".into()); }
+                    }
                     r.data = value;
                 }
                 f => return Err(format!("Regions have no field {f}.")),
@@ -279,6 +288,23 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
             s.ui[key] = value;
         }
         Op::Batch(ops) => for o in ops { exec(s, o)? },
+        Op::Slider { id, on } => {
+            let i = s.idx(id).ok_or("That region no longer exists.")?;
+            let r = &mut s.regions[i];
+            if !r.data.is_object() { r.data = serde_json::json!({}); }
+            let d = r.data.as_object_mut().unwrap();
+            if on {
+                let v = crate::slider::number(&r.text).filter(|_| r.kind == Kind::Math).ok_or("A slider goes on a math line that sets a number, such as Q = 120 m^3/h.")?.0;
+                let (lo, hi, step) = crate::slider::defaults(v).ok_or("This number is too large for a slider.")?;
+                d.insert("slider".into(), serde_json::json!({ "lo": lo, "hi": hi, "step": step }));
+            } else { d.remove("slider"); }
+        }
+        Op::Slide { id, value } => {
+            let i = s.idx(id).ok_or("That region no longer exists.")?;
+            let r = &mut s.regions[i];
+            if !value.is_finite() { return Err("A slider takes a finite value.".into()); }
+            r.text = crate::slider::set(&r.text, &r.data, value).ok_or("This line no longer sets a number with a slider, such as Q = 120 m^3/h.")?;
+        }
     }
     Ok(())
 }
@@ -312,6 +338,15 @@ impl Doc {
         self.redo.clear();
         self.dirty = true;
         Ok(())
+    }
+
+    /// The sheet as it would be after an edit, without making it (a slider being dragged: the sheet follows it, and
+    /// only letting go is one step to undo).
+    pub fn preview(&self, op: Op) -> Result<Sheet, String> {
+        let mut q = self.s.clone();
+        exec(&mut q, op)?;
+        q.normalize();
+        Ok(q)
     }
 
     pub fn undo(&mut self) {

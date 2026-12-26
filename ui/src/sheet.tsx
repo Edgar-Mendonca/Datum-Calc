@@ -190,6 +190,7 @@ const RegionView = (p: { r: Region }) => {
         { label: "Insert Math Below", run: () => C.insert("math") }, { label: "Insert Text Below", run: () => C.insert("text") }, "-",
         { label: "Mark as Input", on: p.r.style === "input", run: () => act({ Set: { id: p.r.id, field: "style", value: p.r.style === "input" ? "" : "input" } }) },
         { label: "Hide in Print", on: !!p.r.hide, run: () => act({ Set: { id: p.r.id, field: "hide", value: !p.r.hide } }) },
+        { label: "Slider", on: !!p.r.data?.slider, off: !p.r.data?.slider && !outs().get(p.r.id)?.input, run: () => act({ Slider: { id: p.r.id, on: !p.r.data?.slider } }) },
         { label: "Move Up", keys: "Alt+↑", run: () => C.move(true) }, { label: "Move Down", keys: "Alt+↓", run: () => C.move(false) }, { label: "Delete", keys: "Delete", icon: "del", run: C.del },
       ]); }}>
       <span class="rtag">{KIND[p.r.kind]}{p.r.hide ? " · hidden in print" : ""}</span>

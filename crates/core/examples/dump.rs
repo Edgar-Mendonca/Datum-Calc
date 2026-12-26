@@ -119,5 +119,11 @@ fn main() {
         serde_json::json!({ "sheet": s, "calc": eval::run(&s), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 })
     };
     let redraw = serde_json::json!([stale("1"), stale("-1")]);
-    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
+    // A slider on an input (0.2.29).
+    let mut sl = Sheet::new("Slider");
+    for (id, t, data) in [(1, "Q = 120 m^3/h", serde_json::json!({ "slider": { "lo": 50, "hi": 150, "step": 5 } })), (2, "P = 1000 kg/m^3*g*Q*30 m", serde_json::Value::Null)] {
+        sl.regions.push(datum_core::Region { id, kind: Kind::Math, text: t.into(), data, ..Default::default() });
+    }
+    let slider = serde_json::json!({ "sheet": sl, "calc": eval::run(&sl), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
+    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "slider": slider, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
 }

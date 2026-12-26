@@ -125,6 +125,14 @@ fn apply(st: State<'_, St>, op: Op) -> R<Out> {
     Ok(worked_out(u))
 }
 
+/// A slider being dragged (0.2.29): the sheet worked out with the edit, which is not made (no undo step, nothing to save).
+#[tauri::command(async)]
+fn preview(st: State<'_, St>, op: Op) -> R<Out> {
+    let ((mut u, f), q) = { let a = st.lock(); (unworked(&a), a.doc.preview(op)) };
+    u.sheet = q?;
+    Ok(worked_out((u, f)))
+}
+
 #[tauri::command(async)]
 fn history(st: State<'_, St>, redo: bool) -> Out {
     let u = { let mut a = st.lock(); if redo { a.doc.redo() } else { a.doc.undo() } unworked(&a) };
@@ -619,7 +627,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            state, apply, history, new_sheet, packs, new_from_pack, open, save, save_file, export_docx, pick_image, table_text, import_table, templates, save_template, new_from_template, delete_template,
+            state, apply, preview, history, new_sheet, packs, new_from_pack, open, save, save_file, export_docx, pick_image, table_text, import_table, templates, save_template, new_from_template, delete_template,
             lists, materials, options, set_options, text_size, autosave, recovery, recover, recent, startup_file, version, open_url, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())

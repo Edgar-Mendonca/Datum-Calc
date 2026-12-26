@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.29 — 2026-12-26
+
+Sliders on inputs.
+
+- A slider on an input line, such as Q = 120 m^3/h: drag it and the whole sheet is worked out again as it moves, results, checks and plots with it. Letting go writes the number on the line, as if typed, and is one step to undo.
+- Insert › Slider or right-click › Slider on a line that sets a number. It starts from zero to twice the value, with a round step the value is on; the ruler button beside it sets the least and greatest values and the step, in the line's unit. Arrow keys move it too.
+- Temperatures in °C and °F slide across zero; very large and very small values are written in e notation (1.5e-15 m).
+- A slider shows on the screen only: print and exports show the line with its number. A line changed so it no longer sets a number keeps the slider's settings and says so.
+
 ## 0.2.28 — 2026-12-25
 
 Contour plots, and two small things from a user's question about accelerations.

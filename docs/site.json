@@ -47,6 +47,7 @@
     "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
     "Curves, grids and eigenvalues with units: smooth curves through measured points, values from a map over two quantities, and the eigenvalues and mode shapes of a stiffness and a mass matrix as natural frequencies in rad/s.",
     "Statistics and parameter studies with units: median, spread and quantiles of measured values, normal and Student t distributions for tolerances and confidence intervals, and a study that works the sheet out again for a range of an input and tabulates the results.",
+    "Sliders on inputs: drag one and the whole sheet is worked out again as it moves, results and checks with it; letting go writes the number on the line.",
     "Contour plots: a value over two inputs with their units, coloured from least to greatest with lines at round levels, the least and greatest values and where they are, and the value under the pointer.",
     "Thirty-nine ready calc packs, each with its reference and a test against a worked example.",
     "Complex numbers for AC circuits in the frequency domain: impedances such as (8 + 9.42j) Ω, phasors as 230 V∠-30°, impedances in parallel, complex power, and Bode plots on a log frequency axis.",
@@ -65,11 +66,10 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.29 →",
+      "v": "0.2.30 →",
       "title": "More numeric tools",
       "when": "Next",
       "items": [
-        "Sliders for inputs",
         "Spreadsheet files and locked regions"
       ]
     },

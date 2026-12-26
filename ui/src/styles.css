@@ -648,6 +648,11 @@ tr.behind td { background: var(--err-bg); }
 .plotbox.contour canvas { display: block; }
 .ctip { position: absolute; pointer-events: none; background: #fff; color: #1B2733; border: 1px solid #CFC6B8; padding: 3px 7px; font-size: 11px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .ccap { font-size: 11.5px; margin: 0 0 4px; }
+.slider { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; max-width: 520px; }
+.slider input[type=range] { flex: 1; accent-color: var(--blue); min-width: 120px; }
+.slider .sl { font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slider .sbtn { border: 0; background: none; padding: 2px; cursor: pointer; color: inherit; opacity: .75; }
+.slider .sbtn:hover, .slider .sbtn:focus-visible { opacity: 1; }
 .pngbtn { position: absolute; right: 0; top: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; }
 /* The plot is drawn on white in both themes, so its button keeps light colours too. */
 .btn.pngbtn, :root[data-theme="dark"] .btn.pngbtn { background: #fff; color: #3A2A10; border: 1px solid #CFC6B8; --ic-b: #FCE3B4; }
