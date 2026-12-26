@@ -2866,6 +2866,20 @@ fn gravity_unit_and_cycles() {
     assert_eq!(result(&["a = 3 gn", "b = 2*a"]), "58.84 m/s²");
     assert!(run(&["a = 3 gn"]).regions[0].units.contains(&"gn".to_string()));
     assert_eq!(result(&["m = 3 g"]), "3 g");
+    // Shown as g (0.2.32): an acceleration typed or chosen in gn reads "g"; a study or plot in g stays in g.
+    assert_eq!(result(&["a = 3 gn"]), "3 g");
+    assert!(run(&["a = 3 gn"]).regions[0].latex.contains("\\mathrm{g}") && !run(&["a = 3 gn"]).regions[0].latex.contains("gn"));
+    assert_eq!(units::pretty("gn"), "g");
+    assert_eq!(units::pretty("m/s^2"), "m/s²");
+    assert_eq!(units::pretty("kgn*gn"), "kgn·g");
+    let t = run(&["k = 2", "a = k*9.80665 m/s^2", "study a for k in [1, 2]"]).regions[2].table.clone().unwrap();
+    assert_eq!(t.cols[1].cells, ["9.807", "19.61"]);
+    let mut s = sheet(&["k = 2", "a = k*9.80665 m/s^2", "study a for k in [1, 2]"]);
+    s.regions[1].unit = "gn".into();
+    let o = eval::run(&s);
+    assert_eq!(o.regions[1].result, "2 g");
+    let t = o.regions[2].table.clone().unwrap();
+    assert_eq!((t.cols[1].unit.as_str(), t.cols[1].cells.clone()), ("g", vec!["1".to_string(), "2".to_string()]));
     // An angular speed over 2π is cycles a second; 2π times a frequency is back in rad/s.
     assert_eq!(result(&["w = 3 rad/s", "f = w/(2*pi)"]), "0.4775 Hz");
     assert_eq!(result(&["n = 1500 rpm", "f = n/(2*pi)"]), "25 Hz");

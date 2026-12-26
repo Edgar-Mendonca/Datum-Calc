@@ -28,7 +28,8 @@ export const outs = createMemo(() => new Map((out()?.calc.regions ?? []).map(r =
 
 const unitMenu = (e: MouseEvent, r: Region, o: RegionOut) => openMenu(e, [
   { label: "Automatic", on: !r.unit, run: () => act({ Set: { id: r.id, field: "unit", value: "" } }) }, "-",
-  ...o.units.map(u => ({ label: u, on: r.unit === u, run: () => act({ Set: { id: r.id, field: "unit", value: u } }) })), "-",
+  // Standard gravity is the unit gn, read and shown as g (g typed after a number is the gram).
+  ...o.units.map(u => ({ label: u === "gn" ? "g (standard gravity)" : u, on: r.unit === u, run: () => act({ Set: { id: r.id, field: "unit", value: u } }) })), "-",
   { label: "Other unit…", on: !!r.unit && !o.units.includes(r.unit), run: () => otherUnit(r, o) },
 ]);
 

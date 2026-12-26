@@ -283,6 +283,8 @@ fn ladder(dim: &Dim, us: bool) -> Option<&'static [&'static str]> {
 /// The unit to show a value in: the user's choice if it fits, else the ladder for the unit system,
 /// else named SI units (W/m, K·m/W, J·s), else SI base units. Returns (factor, offset, label).
 pub fn display(si: f64, dim: &Dim, abs: bool, want: &str, us: bool) -> (f64, f64, String) {
+    // Standard gravity is shown as g (0.2.32): an acceleration "in g" is in gn (g alone is the gram).
+    let want = if want.trim() == "g" && same(dim, &d(1, 0, -2, 0, 0, 0, 0, 0)) { "gn" } else { want };
     if !want.trim().is_empty() {
         if let Ok(u) = parse(want) {
             if same(&u.dim, dim) {
@@ -373,6 +375,8 @@ fn sup(n: i32) -> String {
 
 /// `m^3/h` → `m³/h`, `kN*m` → `kN·m`.
 pub fn pretty(s: &str) -> String {
+    // gn (standard gravity) reads as g, as engineers write an acceleration: 3 g.
+    let s = &s.split_inclusive(|c: char| !c.is_alphanumeric()).map(|w| { let (a, b) = w.split_at(w.trim_end_matches(|c: char| !c.is_alphanumeric()).len()); if a == "gn" { format!("g{b}") } else { w.to_string() } }).collect::<String>();
     let mut out = String::new();
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
