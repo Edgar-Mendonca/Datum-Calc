@@ -648,6 +648,7 @@ tr.behind td { background: var(--err-bg); }
 .plotbox.contour canvas { display: block; }
 .ctip { position: absolute; pointer-events: none; background: #fff; color: #1B2733; border: 1px solid #CFC6B8; padding: 3px 7px; font-size: 11px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .ccap { font-size: 11.5px; margin: 0 0 4px; }
+.form.prefer { max-height: 52vh; overflow: auto; padding-right: 6px; }
 .lockmark { position: absolute; right: -26px; top: 6px; width: 16px; height: 16px; color: var(--muted); }
 .lockmark svg { width: 16px; height: 16px; }
 .texport { display: flex; justify-content: flex-end; margin: 2px 0 4px; }

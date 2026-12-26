@@ -192,6 +192,33 @@ pub fn suggest(w: &str) -> Option<String> {
 // sheet is worked out. Each run has its own thread, so one sheet's units never reach another's.
 thread_local! { static CUSTOM: std::cell::RefCell<Vec<(String, f64, Dim)>> = const { std::cell::RefCell::new(Vec::new()) }; }
 
+thread_local! { static PREFER: std::cell::RefCell<Vec<UnitExpr>> = const { std::cell::RefCell::new(Vec::new()) }; }
+
+/// Other spellings of units that have a main symbol (um for µm, degC for °C): left out of unit menus and lists of choices.
+pub const ALIASES: [&str; 19] = ["um", "us", "uF", "l", "ml", "lbm", "Btu", "degR", "degC", "degF", "deltaC", "deltaF", "delta°C", "delta°F", "tonne", "hr", "knot", "ohm", "kohm"];
+
+/// The sheet's preferred units (0.2.32), for the calculation on this thread.
+pub fn prefer_set(list: &[String]) { PREFER.with(|p| *p.borrow_mut() = list.iter().filter_map(|u| parse(u).ok()).collect()); }
+
+/// Preferred units checked: each a known unit (not a plain number), at most one per kind of quantity (a later one
+/// replaces an earlier one of the same kind), at most 40.
+pub fn prefer_check(list: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<(String, UnitExpr)> = vec![];
+    for u in list.iter().map(|u| u.trim()).filter(|u| !u.is_empty()) {
+        // A temperature difference unit is the scale: °C shows a difference as Δ°C and an absolute temperature as °C.
+        let u = match u { "Δ°C" | "delta°C" | "deltaC" | "degC" => "°C", "Δ°F" | "delta°F" | "deltaF" | "degF" => "°F", "degR" => "°R", _ => u };
+        let e = parse(u).map_err(|_| format!("“{u}” is not a unit."))?;
+        if is_none(&e.dim) { return Err(format!("“{u}” has no dimension: choose a unit of a quantity, such as bar or kW.")); }
+        out.retain(|x| !(same(&x.1.dim, &e.dim) && x.1.dim[7] == e.dim[7]));
+        out.push((u.to_string(), e));
+    }
+    if out.len() > 40 { return Err("At most 40 preferred units.".into()); }
+    Ok(out.into_iter().map(|x| x.0).collect())
+}
+
+/// The preferred unit for a dimension, when the sheet has one.
+fn preferred(dim: &Dim) -> Option<String> { PREFER.with(|p| p.borrow().iter().find(|u| same(&u.dim, dim) && u.dim[7] == dim[7]).map(|u| u.text.clone())) }
+
 /// Forgets the sheet's own units (the start of a run).
 pub fn custom_clear() { CUSTOM.with(|c| c.borrow_mut().clear()); }
 
@@ -285,6 +312,9 @@ fn ladder(dim: &Dim, us: bool) -> Option<&'static [&'static str]> {
 pub fn display(si: f64, dim: &Dim, abs: bool, want: &str, us: bool) -> (f64, f64, String) {
     // Standard gravity is shown as g (0.2.32): an acceleration "in g" is in gn (g alone is the gram).
     let want = if want.trim() == "g" && same(dim, &d(1, 0, -2, 0, 0, 0, 0, 0)) { "gn" } else { want };
+    // A result with no unit of its own takes the sheet's preferred unit for its kind, in either unit system.
+    let pref = if want.trim().is_empty() { preferred(dim) } else { None };
+    let want = pref.as_deref().unwrap_or(want);
     if !want.trim().is_empty() {
         if let Ok(u) = parse(want) {
             if same(&u.dim, dim) {
@@ -375,8 +405,9 @@ fn sup(n: i32) -> String {
 
 /// `m^3/h` → `m³/h`, `kN*m` → `kN·m`.
 pub fn pretty(s: &str) -> String {
-    // gn (standard gravity) reads as g, as engineers write an acceleration: 3 g.
-    let s = &s.split_inclusive(|c: char| !c.is_alphanumeric()).map(|w| { let (a, b) = w.split_at(w.trim_end_matches(|c: char| !c.is_alphanumeric()).len()); if a == "gn" { format!("g{b}") } else { w.to_string() } }).collect::<String>();
+    // gn (standard gravity) on its own reads as g, as engineers write an acceleration: 3 g. Inside a compound unit
+    // (gn·s) it stays gn, where g would read as the gram.
+    if s.trim() == "gn" { return "g".into(); }
     let mut out = String::new();
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {

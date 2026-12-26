@@ -33,11 +33,13 @@ struct Options {
     number: String,
     /// Text size of the window in percent (0.2.25): 100, 112, 125 or 150.
     text_size: u16,
+    /// Preferred units for new sheets (0.2.32), such as bar and gn.
+    prefer: Vec<String>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { autosave: 5, beta: false, theme: "auto".into(), open_last: false, units: "SI".into(), digits: 4, paper: "A4".into(), company: String::new(), by: String::new(), logo: String::new(), client: String::new(), checked: String::new(), number: "auto".into(), text_size: 100 }
+        Self { autosave: 5, beta: false, theme: "auto".into(), open_last: false, units: "SI".into(), digits: 4, paper: "A4".into(), company: String::new(), by: String::new(), logo: String::new(), client: String::new(), checked: String::new(), number: "auto".into(), text_size: 100, prefer: vec![] }
     }
 }
 
@@ -90,6 +92,8 @@ fn fresh(a: &App, mut s: Sheet) -> Sheet {
     s.units = o.units.clone();
     s.digits = o.digits;
     s.page.paper = o.paper.clone();
+    // Each saved preference on its own: one that is no longer a unit is left out, not the rest with it.
+    s.prefer = datum_core::units::prefer_check(&o.prefer.iter().filter(|u| datum_core::units::prefer_check(std::slice::from_ref(*u)).is_ok()).cloned().collect::<Vec<_>>()).unwrap_or_default();
     title_defaults(a, s)
 }
 
@@ -586,12 +590,12 @@ fn open_url(url: String) -> R<()> {
 
 /// Every unit, constant and function, for the Units and Help lists.
 #[derive(Serialize)]
-struct Lists { units: Vec<(&'static str, &'static str, &'static str, String)>, constants: Vec<(&'static str, &'static str)>, functions: Vec<(&'static str, &'static str)>, groups: Vec<(&'static str, &'static [(&'static str, &'static str)])> }
+struct Lists { units: Vec<(&'static str, &'static str, &'static str, String)>, aliases: &'static [&'static str], constants: Vec<(&'static str, &'static str)>, functions: Vec<(&'static str, &'static str)>, groups: Vec<(&'static str, &'static [(&'static str, &'static str)])> }
 
 #[tauri::command]
 fn lists() -> Lists {
     let groups = datum_core::function_groups();
-    Lists { units: datum_core::units::list(), constants: eval::CONSTANTS.to_vec(), functions: groups.iter().flat_map(|g| g.1.iter()).copied().collect(), groups }
+    Lists { units: datum_core::units::list(), aliases: &datum_core::units::ALIASES, constants: eval::CONSTANTS.to_vec(), functions: groups.iter().flat_map(|g| g.1.iter()).copied().collect(), groups }
 }
 
 #[tauri::command]

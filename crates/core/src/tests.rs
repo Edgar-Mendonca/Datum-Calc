@@ -2871,7 +2871,7 @@ fn gravity_unit_and_cycles() {
     assert!(run(&["a = 3 gn"]).regions[0].latex.contains("\\mathrm{g}") && !run(&["a = 3 gn"]).regions[0].latex.contains("gn"));
     assert_eq!(units::pretty("gn"), "g");
     assert_eq!(units::pretty("m/s^2"), "m/s²");
-    assert_eq!(units::pretty("kgn*gn"), "kgn·g");
+    assert_eq!(units::pretty("gn*s"), "gn·s", "only gn on its own is shown as g");
     let t = run(&["k = 2", "a = k*9.80665 m/s^2", "study a for k in [1, 2]"]).regions[2].table.clone().unwrap();
     assert_eq!(t.cols[1].cells, ["9.807", "19.61"]);
     let mut s = sheet(&["k = 2", "a = k*9.80665 m/s^2", "study a for k in [1, 2]"]);
@@ -2998,4 +2998,43 @@ fn locked_regions() {
     d.apply(set(ids[1], "text", json!("P = 1 W"))).unwrap();
     d.undo(); d.undo();
     assert!(d.s.regions.iter().find(|r| r.id == ids[1]).unwrap().lock);
+}
+
+#[test]
+fn preferred_units() {
+    use crate::{Doc, Op};
+    use serde_json::json;
+    let mut s = sheet(&["p = 2.5 MPa*0.1", "a = 2*g", "Q = 0.02 m^3/s*1", "dT = 10 K*1", "T = 20 °C", "p2 = 3 psi", "x = 1", "plot p*x for x in 0 .. 1", "study a*x for x in [1, 2]", "Pw = 100 kW"]);
+    s.prefer = vec!["bar".into(), "gn".into(), "L/s".into(), "°F".into()];
+    let o = eval::run(&s);
+    let r = |i: usize| o.regions[i].result.clone();
+    // Results with no unit of their own take the preferred unit; a typed input keeps its own (an input in the other
+    // system is shown in this one, so in the preferred unit); kinds with no preference are as before.
+    assert_eq!((r(0), r(1), r(2), r(3), r(4), r(5), r(9)), ("2.5 bar".into(), "2 g".into(), "20 L/s".into(), "18 Δ°F".into(), "20 °C".into(), "0.2068 bar".into(), "100 kW".into()));
+    assert_eq!(o.regions[7].plot.as_ref().unwrap().yunit, "bar");
+    assert_eq!(o.regions[8].table.as_ref().unwrap().cols[1].cells, ["2", "4"]);
+    // A result's own unit wins; nothing worked out changes; US sheets use them too.
+    s.regions[0].unit = "kPa".into();
+    s.units = "US".into();
+    let o = eval::run(&s);
+    assert_eq!((o.regions[0].result.as_str(), o.regions[2].result.as_str()), ("250 kPa", "20 L/s"));
+    // Set on the sheet, checked, kept in the file; one per kind (a later one replaces an earlier one).
+    let mut d = Doc::new(sheet(&["p = 2 bar*2"]));
+    d.apply(Op::SheetSet { field: "prefer".into(), value: json!(["kPa", "psi", "hp"]) }).unwrap();
+    assert_eq!(d.s.prefer, ["psi", "hp"]);
+    for (v, msg) in [(json!(["bogus"]), "not a unit"), (json!(["%"]), "no dimension"), (json!("bar"), "a list of units")] {
+        assert!(d.apply(Op::SheetSet { field: "prefer".into(), value: v }).unwrap_err().contains(msg));
+    }
+    assert_eq!(serde_json::to_value(&d.s).unwrap()["prefer"], json!(["psi", "hp"]));
+    assert!(serde_json::to_value(sheet(&["x = 1"])).unwrap().get("prefer").is_none(), "no preferences, nothing in the file");
+    assert_eq!(eval::run(&d.s).regions[0].result, "58.02 psi");
+    // A temperature difference unit is taken as its scale, so an absolute temperature is not shown as a difference.
+    d.apply(Op::SheetSet { field: "prefer".into(), value: json!(["Δ°F"]) }).unwrap();
+    assert_eq!(d.s.prefer, ["°F"]);
+    let mut t = sheet(&["T = 20 °C", "dT = 10 K*1", "T2 = T + dT"]);
+    t.prefer = units::prefer_check(&["deltaC".into()]).unwrap();
+    let o = eval::run(&t);
+    assert_eq!((o.regions[1].result.as_str(), o.regions[2].result.as_str()), ("10 Δ°C", "30 °C"));
+    d.apply(Op::SheetSet { field: "prefer".into(), value: json!([]) }).unwrap();
+    assert_eq!(eval::run(&d.s).regions[0].result, "400 kPa", "back to the automatic choice");
 }

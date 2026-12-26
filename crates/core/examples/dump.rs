@@ -125,5 +125,5 @@ fn main() {
         sl.regions.push(datum_core::Region { id, kind: Kind::Math, text: t.into(), data, ..Default::default() });
     }
     let slider = serde_json::json!({ "sheet": sl, "calc": eval::run(&sl), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
-    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "slider": slider, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
+    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "slider": slider, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "aliases": datum_core::units::ALIASES, "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
 }

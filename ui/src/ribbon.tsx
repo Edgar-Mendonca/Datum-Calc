@@ -162,7 +162,7 @@ export const Ribbon = () => (
     </Show>
     <Show when={tab() === "units"}>
       <G l="Unit System" h="units"><B big i="si" l="SI" on={out()?.sheet.units === "SI"} run={() => C.units("SI")} /><B big i="us" l="US" on={out()?.sheet.units === "US"} run={() => C.units("US")} /></G>
-      <G l="Insert Unit" h="units"><B big i="ruler" l="Unit" dd={e => openMenu(e, unitMenu())} /><B big i="list" l="All Units" title="Units by kind, with a search, in the pane at the left" on={pane() === "units"} run={() => togglePane("units", true)} /></G>
+      <G l="Insert Unit" h="units"><B big i="ruler" l="Unit" dd={e => openMenu(e, unitMenu())} /><B big i="list" l="All Units" title="Units by kind, with a search, in the pane at the left" on={pane() === "units"} run={() => togglePane("units", true)} /></G><G l="Show" h="results"><B big i="ruler" l="Preferred Units" title="The unit each kind of quantity is shown in, such as bar for pressures and g for accelerations" run={() => D.preferredUnits()} /></G>
     </Show>
     <Show when={tab() === "check"}>
       <G l="Checks" h="checks"><B big i="check" l="New Check" run={() => C.insert("check")} /><B big i="report" l="All Checks" title="Every check with its utilisation, failures first, in the pane at the left" on={pane() === "checks"} run={() => togglePane("checks", true)} /></G><G l="Lock" h="lock"><S_><B i="lock" l="Lock All" title="Lock every region against changes, once the calculation is checked" run={() => lockAll(true)} /><B i="lock" l="Unlock All" run={() => lockAll(false)} /></S_></G>

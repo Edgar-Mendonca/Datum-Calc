@@ -123,11 +123,15 @@ pub struct Sheet {
     pub next_id: u32,
     /// Window settings saved with the sheet (zoom, panels).
     pub ui: serde_json::Value,
+    /// Preferred units (0.2.32): the unit each kind of quantity is shown in when a result has none of its own, such
+    /// as bar for pressures and gn for accelerations. Only how results are shown; never what is typed or worked out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub prefer: Vec<String>,
 }
 
 impl Default for Sheet {
     fn default() -> Self {
-        Self { format: FORMAT, name: "Calc1".into(), title: TitleBlock::default(), page: Page::default(), units: "SI".into(), digits: 4, subst: false, polar: false, exact: false, regions: vec![], next_id: 1, ui: serde_json::Value::Null }
+        Self { format: FORMAT, name: "Calc1".into(), title: TitleBlock::default(), page: Page::default(), units: "SI".into(), digits: 4, subst: false, polar: false, exact: false, regions: vec![], next_id: 1, ui: serde_json::Value::Null, prefer: vec![] }
     }
 }
 
@@ -293,6 +297,7 @@ fn exec(s: &mut Sheet, op: Op) -> Result<(), String> {
             "digits" => s.digits = value.as_u64().filter(|d| (2..=10).contains(d)).ok_or("Significant figures are 2 to 10.")? as u8,
             "paper" => s.page.paper = value.as_str().ok_or("Paper must be text.")?.into(),
             "margins" => s.page.margins = serde_json::from_value(value).map_err(|_| "Margins are four numbers in mm.")?,
+            "prefer" => s.prefer = crate::units::prefer_check(&serde_json::from_value::<Vec<String>>(value).map_err(|_| "Preferred units are a list of units, such as bar and kW.")?)?,
             f => return Err(format!("The sheet has no setting {f}.")),
         },
         Op::Ui { key, value } => {

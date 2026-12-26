@@ -127,6 +127,42 @@ export const confirmClose = (then: (discarded?: boolean) => void) => openDialog(
   </Dialog>
 ));
 
+/** Preferred units (0.2.32): for each kind of quantity, the unit results are shown in when they have none of their
+ *  own. The engine checks them and shows the results; this only lists the units of each kind to choose from. */
+export const preferredUnits = () => openDialog(() => {
+  const [lists] = createResource(() => call<Lists>("lists"));
+  const [pick, setPick] = createSignal<Record<string, string>>({});
+  // Kinds with a choice of units (a plain number has none), and the sheet's current choice for each.
+  // A kind that holds several quantities (Electric: current, voltage …) is one row per quantity, named by its units;
+  // the base SI unit is a choice too where it has no symbol of its own (m/s², m³/s).
+  const kinds = () => {
+    const m = new Map<string, { group: string; base: string; us: string[] }>();
+    // One spelling per unit (no aliases), and temperature scales, not differences (°C shows a difference as Δ°C).
+    const skip = new Set([...(lists()?.aliases ?? []), "Δ°C", "Δ°F"]);
+    for (const [sym, , group, base] of lists()?.units ?? []) if (base && !skip.has(sym)) { const k = `${group}|${base}`; const e = m.get(k) ?? { group, base, us: [] }; e.us.push(sym); m.set(k, e); }
+    const many = (g: string) => [...m.values()].filter(e => e.group === g).length > 1;
+    return [...m.values()].map(e => {
+      const us = !/[·(]/.test(e.base) && !e.base.startsWith("1/") && !e.us.includes(e.base) ? [e.base, ...e.us] : e.us;
+      return [many(e.group) ? `${e.group} (${us.slice(0, 3).join(", ")})` : e.group, us] as [string, string[]];
+    }).filter(([, us]) => us.length > 1);
+  };
+  const now = (g: string, us: string[]) => pick()[g] ?? (S().prefer ?? []).find(p => us.includes(p)) ?? "";
+  const chosen = () => kinds().map(([g, us]) => now(g, us)).filter(Boolean);
+  const shown = (u: string) => u === "gn" ? "g (standard gravity)" : u;
+  return (
+    <Dialog title="Preferred units" wide help="results" ok={() => act({ SheetSet: { field: "prefer", value: chosen() } })}
+      extra={<button class="btn" title="New sheets start with these preferred units" onClick={async () => { const o = { ...opts(), prefer: chosen() }; if (await call("set_options", { opts: o })) { setOpts(o); toast("New sheets will start with these preferred units.", true); } }}>Use for New Sheets</button>}>
+      <p class="muted">The unit each kind of quantity is shown in when a result has none of its own. A result's own unit (its ▾ menu) still wins, and a number typed with a unit keeps it. Only how results are shown changes, never what is worked out.</p>
+      <div class="form prefer">
+        <For each={kinds()}>{([g, us]) => <><label>{g}</label>
+          <select value={now(g, us)} onChange={e => setPick({ ...pick(), [g]: e.currentTarget.value })}>
+            <option value="">Automatic</option><For each={us}>{u => <option value={u}>{shown(u)}</option>}</For>
+          </select></>}</For>
+      </div>
+    </Dialog>
+  );
+});
+
 /** Every unit (by kind), constant and function; a click types it into the region being edited. */
 export const unitsList = (start = "units") => openDialog(() => {
   const [lists] = createResource(() => call<Lists>("lists"));

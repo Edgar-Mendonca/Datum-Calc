@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.32 — 2026-12-26
+
+Preferred units, and gravity shown as g.
+
+**Preferred units**
+- Units › Preferred Units: for each kind of quantity, the unit results are shown in when they have none of their own, such as bar for pressures, L/s for flows or g for accelerations. They apply to results, tables, studies, plots and contours, in SI and US sheets alike.
+- A result's own unit (its ▾ menu) still wins, and a number typed with a unit keeps it. Only how results are shown changes, never what is worked out, so a sheet calculates the same on every computer.
+- Saved with the sheet. Use for New Sheets makes them the start of every new sheet.
+
+**Gravity**
+- Accelerations in standard gravity are shown as g: 29.42 m/s² can be shown as 3 g from its unit menu, and a = 3 gn reads 3 g.
+- Typing is unchanged: g alone is gravity (m*g), 3 g after a number is 3 grams, and 3 gn is an acceleration of 3 g.
+
 ## 0.2.31 — 2026-12-26
 
 Locked regions.

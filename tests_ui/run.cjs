@@ -678,6 +678,26 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     await ps2.close();
   }
   {
+    // Preferred units (0.2.32): one row per kind (base SI units among the choices, g for standard gravity), sent
+    // to the engine as the sheet's setting.
+    const pp = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await pp.addInitScript(([st, lists]) => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "lists" ? lists : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, [fix.state, fix.lists]);
+    await pp.goto(url); await pp.waitForTimeout(700);
+    if (await pp.$(".bs aside .back")) { await pp.click(".bs aside .back"); await pp.waitForTimeout(300); }
+    await pp.click(".tabs > button:text-is('Units')"); await pp.waitForTimeout(100);
+    await pp.click(".ribbon button:has-text('Preferred Units')"); await pp.waitForTimeout(250);
+    const rows = await pp.$$eval(".form.prefer label", ls => ls.map(l => l.textContent));
+    const sel = l => `.form.prefer label:text-is('${l}') + select`;
+    const accel = await pp.$$eval(`${sel("Acceleration")} option`, os => os.map(o => o.textContent));
+    const temps = await pp.$$eval(`${sel("Temperature")} option`, os => os.map(o => o.value));
+    await pp.selectOption(sel("Pressure"), "bar"); await pp.selectOption(sel("Acceleration"), "gn");
+    await pp.evaluate(() => { window.__calls = []; });
+    await pp.click(".dlg .btn.pri"); await pp.waitForTimeout(150);
+    const sent = await pp.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop()?.[1]?.op ?? null));
+    check("Preferred units lists each kind and sends the choices as the sheet's setting", rows.includes("Pressure") && rows.some(r => r.startsWith("Electric (")) && JSON.stringify(accel) === JSON.stringify(["Automatic", "m/s²", "g (standard gravity)"]) && temps.includes("°C") && !temps.some(t => ["degC", "Δ°C", "deltaF"].includes(t)) && sent === JSON.stringify({ SheetSet: { field: "prefer", value: ["bar", "gn"] } }), JSON.stringify([rows.slice(0, 6), accel, temps, sent]));
+    await pp.close();
+  }
+  {
     // A locked region (0.2.31): marked, not opened for editing, its slider disabled; the menu offers Unlock; Lock All
     // locks the rest in one step.
     const st = JSON.parse(JSON.stringify(fix.slider)); st.sheet.regions[0].lock = true;

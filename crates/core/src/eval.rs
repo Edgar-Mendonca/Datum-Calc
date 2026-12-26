@@ -1152,10 +1152,9 @@ fn fmt_cx(x: f64, y: f64, f: &Fmt) -> (String, String) {
 /// Units the window offers for a result: every unit of the same kind, plus the automatic choices.
 fn unit_choices(dim: &Dim, abs: bool, nm: bool) -> Vec<String> {
     if units::is_none(dim) { return if dim[7] != 0 { vec!["°".into(), "rad".into()] } else { vec![] }; }
-    const ALIAS: [&str; 19] = ["um", "us", "uF", "l", "ml", "lbm", "Btu", "degR", "degC", "degF", "deltaC", "deltaF", "delta°C", "delta°F", "tonne", "hr", "knot", "ohm", "kohm"];
     let mut v: Vec<String> = vec![];
     if abs && units::same(dim, &TEMP) { v.push("°C".into()); v.push("°F".into()); }
-    v.extend(units::UNITS.iter().filter(|u| units::same(&u.dim, dim) && !ALIAS.contains(&u.sym)).map(|u| u.sym.to_string()));
+    v.extend(units::UNITS.iter().filter(|u| units::same(&u.dim, dim) && !units::ALIASES.contains(&u.sym)).map(|u| u.sym.to_string()));
     if units::same(dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && !v.iter().any(|u| u == "rad/s") { v.push("rad/s".into()); }
     // Torque and moments share the units of energy.
     if units::same(dim, &ENERGY) {
@@ -1227,6 +1226,7 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
     let mut env = Env::new();
     env.sheet_end = Some(end);
     units::custom_clear();
+    units::prefer_set(&s.prefer);
     LATER_UNITS.with(|l| l.borrow_mut().clear());
     // Names defined anywhere, so a name used too early gets a helpful message.
     for r in &s.regions {
