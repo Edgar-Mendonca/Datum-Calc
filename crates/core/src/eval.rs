@@ -956,7 +956,12 @@ pub struct ContourOut { pub xs: Vec<f64>, pub ys: Vec<f64>, pub z: Vec<f64>, pub
 pub struct TableOut { pub cols: Vec<ColOut>, pub rows: usize }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
-pub struct ColOut { pub name: String, pub tex: String, pub unit: String, pub formula: String, pub cells: Vec<String>, pub error: String }
+pub struct ColOut {
+    pub name: String, pub tex: String, pub unit: String, pub formula: String, pub cells: Vec<String>, pub error: String,
+    /// The values at full precision in the unit shown (NaN where a cell has none), for spreadsheet files (0.2.30).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nums: Vec<f64>,
+}
 
 /// The data of a table region: columns with a name, a unit and either typed cells or a formula.
 #[derive(Debug, Clone, serde::Deserialize, Default)]
@@ -2395,7 +2400,9 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 // A condition shows as true or false; a number in the column's unit.
                 let column = |name: String, tex: String, want: String, cells: Vec<Option<Val>>| {
                     let unit = cells.iter().flatten().next().map(|v| show_val(v, &want, f).3).unwrap_or_default();
-                    ColOut { name, tex, unit: unit.clone(), cells: cells.iter().map(|c| c.as_ref().map(|v| if v.logic { show_val(v, "", f).0 } else { show_val(v, &unit, f).2 }).unwrap_or_else(|| "—".into())).collect(), ..Default::default() }
+                    // The values at full precision in the column's unit, for spreadsheet files.
+                    let nums = cells.iter().map(|c| c.as_ref().filter(|v| !v.logic && !v.cx()).map(|v| { let (k, off, _) = units::display(v.x(), &shown_dim(v), v.abs, &unit, f.us); (v.x() - off) / k }).unwrap_or(f64::NAN)).collect();
+                    ColOut { name, tex, unit: unit.clone(), cells: cells.iter().map(|c| c.as_ref().map(|v| if v.logic { show_val(v, "", f).0 } else { show_val(v, &unit, f).2 }).unwrap_or_else(|| "—".into())).collect(), nums, ..Default::default() }
                 };
                 let mut cols = vec![column(var.clone(), latex::name(var), env.shown.get(&k).cloned().unwrap_or_default(), vals.v.iter().map(|x| Some(held(*x))).collect())];
                 let mut first_err: Option<String> = None;
@@ -2614,7 +2621,7 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
     let mut fixed: Vec<String> = vec![];
     for (j, c) in d.cols.iter().enumerate() {
         let name = c.name.trim();
-        let mut co = ColOut { name: name.into(), tex: if name.is_empty() { String::new() } else { latex::name(name) }, unit: String::new(), formula: c.formula.clone(), cells: vec![String::new(); n], error: String::new() };
+        let mut co = ColOut { name: name.into(), tex: if name.is_empty() { String::new() } else { latex::name(name) }, unit: String::new(), formula: c.formula.clone(), cells: vec![String::new(); n], error: String::new(), nums: vec![] };
         let unit = if c.unit.trim().is_empty() { None } else { match units::parse(c.unit.trim()) { Ok(u) => Some(u), Err(e) => { co.error = e; None } } };
         let val: Result<Val, String> = if !c.formula.trim().is_empty() {
             let src = c.formula.trim().trim_start_matches('=');
@@ -2666,6 +2673,7 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
                 let (k, off, label) = units::display(big, &shown_dim(&v), v.abs, &c.unit, f.us);
                 co.unit = label;
                 co.cells = (0..n).map(|i| v.v.get(i).filter(|x| x.is_finite()).map(|x| if v.cx() { fmt_cx((x - off) / k, v.at(i).1 / k, f).0 } else { fmt_val((x - off) / k, f).0 }).unwrap_or_default()).collect();
+                if !v.cx() && !v.logic { co.nums = (0..n).map(|i| v.v.get(i).map(|x| (x - off) / k).unwrap_or(f64::NAN)).collect(); }
                 if !name.is_empty() && co.error.is_empty() {
                     let (_, _, value, unit) = show_val(&v, &c.unit, f);
                     o.defs.push(VarOut { name: canon(name), tex: latex::name(name), value, unit, id: r.id });

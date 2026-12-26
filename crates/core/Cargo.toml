@@ -1,6 +1,6 @@
 [package]
 name = "datum-core"
-version = "0.2.29"
+version = "0.2.30"
 license = "MIT"
 edition = "2021"
 description = "Datum Calc engine: units, expressions, evaluation, solving, LaTeX and the calc sheet document."
@@ -8,3 +8,5 @@ description = "Datum Calc engine: units, expressions, evaluation, solving, LaTeX
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+# Reading the deflated parts of .xlsx files (already in the app through its other dependencies).
+miniz_oxide = "0.8"

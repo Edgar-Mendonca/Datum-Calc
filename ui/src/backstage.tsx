@@ -87,7 +87,7 @@ const Home = () => {
           <div class="tiles big">
             <button class="tile" onClick={C.newSheet}><div class="pic"><svg class="ic"><use href="#i-new" /></svg></div><b>Blank Sheet</b><span>An empty calc sheet with your title block.</span></button>
             <button class="tile" onClick={() => C.open()}><div class="pic"><svg class="ic"><use href="#i-open" /></svg><small>.dcalc</small></div><b>Open</b><span>A Datum Calc sheet on this computer.</span></button>
-            <button class="tile" onClick={importTable}><div class="pic"><svg class="ic"><use href="#i-import" /></svg><small>.csv · .txt</small></div><b>Import a table</b><span>A table from a CSV or text file, its columns named and with units.</span></button>
+            <button class="tile" onClick={importTable}><div class="pic"><svg class="ic"><use href="#i-import" /></svg><small>.xlsx · .csv</small></div><b>Import a table</b><span>A table from a workbook (.xlsx), a CSV or a text file, its columns named and with units.</span></button>
             <button class="tile" onClick={() => C.pack("getting-started")}><div class="pic"><svg class="ic"><use href="#i-start" /></svg></div><b>Getting Started</b><span>A short sheet that shows how Datum Calc works, by example.</span></button>
           </div>
         </Section>

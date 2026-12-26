@@ -114,7 +114,7 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
       {/* Keyed: a recalculation that changes a plot's data (a new object; unchanged ones keep theirs) draws it again. */}
       <Show when={o().plot} keyed>{pl => <PlotView p={pl} id={p.r.id} paper={p.paper} />}</Show>
       <Show when={o().contour} keyed>{c => <ContourView c={c} paper={p.paper} />}</Show>
-      <Show when={o().table}>{t => <TableView t={t()} />}</Show>
+      <Show when={o().table}>{t => <><TableView t={t()} /><Show when={!p.paper && t().rows > 0}><TableExport id={p.r.id} /></Show></>}</Show>
       <Show when={o().material}>{m => <MaterialView m={m()} />}</Show>
       <Show when={o().error}>{e => <div class="rerr" role="alert"><span class="ico">⚠</span><span>{e().msg}</span><Show when={!p.paper && e().to > e().from}><Marked text={p.r.text} from={e().from} to={e().to} /></Show></div>}</Show>
       <Show when={o().warn}><div class="rwarn"><span class="ico">⚠</span>{o().warn}</div></Show>
@@ -280,6 +280,17 @@ export const TableView = (p: { t: TableOut }) => (
     <tbody><For each={Array.from({ length: p.t.rows }, (_, i) => i)}>{i => <tr><For each={p.t.cols}>{c => <td classList={{ calc: !!c.formula }}>{c.cells[i] ?? ""}</td>}</For></tr>}</For></tbody>
   </table>
 );
+
+/** Export under a table or a study's results (0.2.30): a workbook (.xlsx) or a CSV file, written by the engine. */
+const TableExport = (p: { id: number }) => {
+  const save = async (xlsx: boolean) => { const path = await call<string | null>("export_table", { id: p.id, xlsx }); if (path) toast(`Saved ${path}`, true); };
+  return (
+    <div class="texport">
+      <button class="btn sm" onMouseDown={e => e.stopPropagation()} title="Save this table as a spreadsheet file, at full precision"
+        onClick={e => { e.stopPropagation(); openMenu(e, [{ label: "Workbook (.xlsx)", run: () => save(true) }, { label: "CSV file (.csv)", run: () => save(false) }]); }}><Icon n="csv" />Export ▾</button>
+    </div>
+  );
+};
 
 /** A picture region: the picture at its width and the caption under it. */
 export const ImageView = (p: { r: Region }) => (

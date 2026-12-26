@@ -333,12 +333,22 @@ fn base64_decode(s: &str) -> R<Vec<u8>> {
 #[tauri::command]
 fn table_text(text: String) -> R<serde_json::Value> { datum_core::tabin::parse(&text, true) }
 
-/// A table from a CSV or text file, its name as the caption.
+/// A table from a spreadsheet workbook (.xlsx, its first sheet with values), a CSV or a text file, its name as the caption.
 #[tauri::command]
 async fn import_table(app: AppHandle) -> R<Option<serde_json::Value>> {
-    let Some(path) = pick(&app, "Data", &["csv", "txt", "tsv"]) else { return Ok(None) };
+    let Some(path) = pick(&app, "Data", &["xlsx", "csv", "txt", "tsv"]) else { return Ok(None) };
     if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > 5_000_000 { return Err("Choose a file smaller than 5 MB.".into()); }
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Data").to_string();
+    // A workbook: by its name, or a zip file's first bytes (a CSV may start with the letters PK).
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx")) || bytes.starts_with(b"PK\x03\x04") {
+        let (text, sheet, title) = datum_core::xlsx::read(&bytes)?;
+        // Split at tabs only: a cell's commas (1,5 or a, b) stay in it.
+        let mut v = datum_core::tabin::parse(&text, true)?;
+        // The caption: a title written above the table, else the file's name (and the sheet's, when it has its own).
+        v["caption"] = serde_json::Value::String(if !title.is_empty() { title } else if sheet.is_empty() || sheet.starts_with("Sheet") { stem } else { format!("{stem} – {sheet}") });
+        return Ok(Some(v));
+    }
     // UTF-16 (a spreadsheet's "Unicode text") by its byte-order mark; else UTF-8, or else a one-byte code page
     // (as many instruments write), read byte by byte.
     let utf16 = |be: bool| char::decode_utf16(bytes[2..].chunks(2).filter(|c| c.len() == 2).map(|c| if be { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) })).map(|c| c.unwrap_or('\u{fffd}')).collect::<String>();
@@ -350,6 +360,24 @@ async fn import_table(app: AppHandle) -> R<Option<serde_json::Value>> {
     let mut v = datum_core::tabin::parse(&text, false)?;
     v["caption"] = serde_json::Value::String(path.file_stem().and_then(|s| s.to_str()).unwrap_or("Data").to_string());
     Ok(Some(v))
+}
+
+/// A table, or a study's results, as a spreadsheet workbook (.xlsx) or a CSV file (0.2.30), at full precision.
+#[tauri::command]
+async fn export_table(app: AppHandle, st: State<'_, St>, id: u32, xlsx: bool) -> R<Option<String>> {
+    let o = worked_out({ let a = st.lock(); unworked(&a) });
+    let (r, c) = o.sheet.regions.iter().zip(&o.calc.regions).find(|(r, _)| r.id == id).ok_or("That region no longer exists.")?;
+    let t = c.table.as_ref().filter(|t| !t.cols.is_empty()).ok_or("This region has no table to export.")?;
+    let title = if r.kind == datum_core::Kind::Table && !r.text.trim().is_empty() { r.text.trim().to_string() } else if r.kind == datum_core::Kind::Table { "Table".into() } else { "Study".into() };
+    let file: String = title.chars().map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { ' ' } else { c }).collect::<String>().trim().trim_end_matches('.').chars().take(60).collect();
+    // A name left empty, or one Windows keeps for devices (CON, NUL, COM1 …), is Table.
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&file.to_uppercase().as_str()) || (file.len() == 4 && ["COM", "LPT"].iter().any(|p| file.to_uppercase().starts_with(p)) && file.ends_with(|c: char| c.is_ascii_digit()));
+    let file = if file.is_empty() || reserved { "Table".to_string() } else { file };
+    let ext = if xlsx { "xlsx" } else { "csv" };
+    let Some(path) = app.dialog().file().add_filter(if xlsx { "Workbook" } else { "CSV" }, &[ext]).set_file_name(format!("{file}.{ext}")).blocking_save_file().and_then(|f| f.into_path().ok()).map(|p| with_ext(p, ext)) else { return Ok(None) };
+    let bytes = if xlsx { datum_core::xlsx::write(t, &title) } else { datum_core::xlsx::csv(t).into_bytes() };
+    std::fs::write(&path, bytes).map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
 }
 
 /// Reads a picture (logo or image region) and returns it as a data URL.
@@ -627,7 +655,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            state, apply, preview, history, new_sheet, packs, new_from_pack, open, save, save_file, export_docx, pick_image, table_text, import_table, templates, save_template, new_from_template, delete_template,
+            state, apply, preview, history, new_sheet, packs, new_from_pack, open, save, save_file, export_docx, export_table, pick_image, table_text, import_table, templates, save_template, new_from_template, delete_template,
             lists, materials, options, set_options, text_size, autosave, recovery, recover, recent, startup_file, version, open_url, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())

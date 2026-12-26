@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.30 — 2026-12-26
+
+Spreadsheet files.
+
+- Insert › From File reads a table from a workbook (.xlsx, its first sheet with values) as well as a CSV or text file: a heading row such as Q (m3/h) or H [m] gives each column its name and unit, and a title written above the table becomes its caption.
+- Export ▾ under a table, or under a study's results, saves it as a workbook (.xlsx) or a CSV file: each column headed with its name and unit, the values at full precision (not rounded as shown), the headings frozen in a workbook.
+- Files are checked as they are read: a damaged or oversized workbook is refused with a message, never a crash.
+
 ## 0.2.29 — 2026-12-26
 
 Sliders on inputs.

@@ -2925,3 +2925,26 @@ fn sliders_on_inputs() {
     assert!(d.s.regions[0].data.get("slider").is_none() && eval::run(&d.s).regions[0].slider.is_none());
     assert_eq!(d.s.regions[0].text, "Q = 80 m^3/h");
 }
+
+#[test]
+fn spreadsheet_files() {
+    // A study's results and a table go out at full precision with their units, and come back as the same table.
+    let o = run(&["rho = 998 kg/m^3", "H = 30 m", "Q = 120 m^3/h", "P = rho*g*Q*H/0.75", "study P for Q in [50, 100] m^3/h"]);
+    let t = o.regions.last().unwrap().table.clone().unwrap();
+    assert_eq!(t.cols[1].cells, ["5.437", "10.87"]);
+    let p50 = 998.0 * 9.80665 * 50.0 / 3600.0 * 30.0 / 0.75 / 1000.0;
+    assert!(close(t.cols[1].nums[0], p50, 1e-15), "{:?}", t.cols[1].nums);
+    let (text, _, _) = crate::xlsx::read(&crate::xlsx::write(&t, "Study")).unwrap();
+    let v = crate::tabin::parse(&text, true).unwrap();
+    assert_eq!((v["cols"][0]["name"].as_str(), v["cols"][0]["unit"].as_str(), v["cols"][1]["unit"].as_str()), (Some("Q"), Some("m³/h"), Some("kW")));
+    assert!(units::parse("m³/h").is_ok_and(|u| close(u.factor, 1.0 / 3600.0, 1e-15)), "the unit as written is read");
+    assert!(close(v["rows"][0][1].as_str().unwrap().parse::<f64>().unwrap(), p50, 1e-15));
+    assert!(crate::xlsx::csv(&t).starts_with("\u{feff}Q (m³/h),P (kW)\r\n50,5.43"));
+    // A table region: typed and formula columns, a temperature in °C, a comparison (1 or 0, as shown), an empty cell.
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 1, kind: Kind::Table, text: "Data".into(), data: serde_json::json!({ "cols": [{ "name": "T", "unit": "°C", "formula": "" }, { "name": "D", "unit": "mm", "formula": "" }, { "name": "A", "unit": "", "formula": "pi*D^2/4" }, { "name": "big", "unit": "", "formula": "D > 15 mm" }], "rows": [["20", "10"], ["", "20"]] }), ..Default::default() });
+    let t = eval::run(&s).regions[0].table.clone().unwrap();
+    let c = crate::xlsx::csv(&t);
+    assert!(c.starts_with("\u{feff}T (°C),D (mm),A (mm²),big\r\n20,10,78.539816339744"), "{c}");
+    assert!(c.contains("\r\n,20,314.159265358979") && c.ends_with(",1\r\n"), "{c}");
+}

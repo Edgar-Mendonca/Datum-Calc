@@ -434,9 +434,17 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the plot draws the curve and the measured points", (await p9.$$(".cpage canvas")).length === 2);
   check("a differential equation shows its end values and a plot", fitText.includes("att=1s:y=") && fitText.includes("8.391mm") && (await p9.$$(".cpage .region:last-child canvas")).length === 1, fitText.slice(-200));
   await p9.click(".tabs > button:text-is('Insert')"); await p9.waitForTimeout(100);
-  await p9.click(".ribbon button:has-text('From CSV')"); await p9.waitForTimeout(300);
+  await p9.click(".ribbon button:has-text('From File')"); await p9.waitForTimeout(300);
   const ins = await p9.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop() ?? null));
-  check("Insert › From CSV inserts a table with the file's names and units", ins.includes('"kind":"table"') && ins.includes('"name":"Q"') && ins.includes('"unit":"m^3/h"') && ins.includes('"text":"pump"'), ins.slice(0, 300));
+  check("Insert › From File inserts a table with the file's names and units", ins.includes('"kind":"table"') && ins.includes('"name":"Q"') && ins.includes('"unit":"m^3/h"') && ins.includes('"text":"pump"'), ins.slice(0, 300));
+  {
+    // Export under a table (0.2.30): a workbook or a CSV file, by the region's id.
+    const tr = await p9.$(".cpage .region.k-table .texport button");
+    const id = tr && +(await tr.evaluate(el => el.closest(".region").dataset.id));
+    if (tr) { await tr.click(); await p9.waitForTimeout(80); await p9.click(".menu button:has-text('Workbook (.xlsx)')"); await p9.waitForTimeout(150); }
+    const ex = await p9.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "export_table").pop() ?? null));
+    check("Export under a table saves it as a workbook", !!tr && ex === JSON.stringify(["export_table", { id, xlsx: true }]), ex);
+  }
   await p9.close();
 
   // 13g. Templates and the company title block (0.2.9): File › New lists your templates; a tile starts a sheet from
