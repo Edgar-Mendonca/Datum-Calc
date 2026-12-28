@@ -30,7 +30,9 @@ export interface MatOut { title: string; family: string; des: string; notes: str
 export interface Material { id: string; name: string; family: string; syn: string[]; des: string; status: string; notes: string; props: Record<string, [number, number, string]> }
 export interface MatLibrary { from: string; sources: Record<string, { title: string; kind: string; note: string }>; materials: Material[] }
 export interface VarOut { name: string; tex: string; value: string; unit: string; id: number }
-export interface SheetOut { regions: RegionOut[]; vars: VarOut[]; checks: number; failed: number; errors: number }
+/** The checks counted once by the engine (0.2.33): print, exports and the window all show this. */
+export interface Summary { checks: number; pass: number; fail: number; not_worked: number; hidden: number; errors: number; ok: boolean; text: string; ids: number[] }
+export interface SheetOut { regions: RegionOut[]; vars: VarOut[]; checks: number; failed: number; errors: number; summary: Summary }
 export interface Lists { units: [string, string, string, string][]; aliases?: string[]; constants: [string, string][]; functions: [string, string][]; groups: [string, [string, string][]][] }
 export interface TableOut { cols: { name: string; tex: string; unit: string; formula: string; cells: string[]; error: string }[]; rows: number }
 export interface TableData { cols: { name: string; unit: string; formula: string }[]; rows: string[][] }

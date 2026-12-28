@@ -1582,9 +1582,10 @@ fn several_equations_solved_together() {
         (&["solve x = 1, y = 2 for x in 0 .. 1"][..], "Several equations need a starting guess"),
         (&["solve x = 1j for x = 0"][..], "solve needs a real value"),
     ] { assert!(error(lines).starts_with(msg), "{lines:?}: {}", error(lines)); }
-    // A failed solve leaves earlier values as they were; its unknowns are marked as errors further down.
+    // A failed solve marks its unknowns as errors further down, an earlier value included (0.2.33: using the old
+    // value was a result the solve never gave).
     assert!(error(&["solve x^2 + 1 = 0 for x = 1", "x + 1"]).contains("has an error on its own line"));
-    assert_eq!(result(&["x = 7", "solve x^2 + 1 = 0 for x = 1", "x + 1 ="]), "8");
+    assert!(result(&["x = 7", "solve x^2 + 1 = 0 for x = 1", "x + 1 ="]).contains("x has an error on its own line (line 2)"));
 }
 
 #[test]
@@ -1710,9 +1711,9 @@ fn programs_review() {
     assert_eq!(result(&["q = expand((x+1)^2)", "g(x) =\n  q = x\n  return q", "z = g(3)", "factor(q)"]), "(x + 1)²");
     assert_eq!(result(&["x' = 7", "f(a) =\n  x' = a\n  return x'", "z = f(1)", "w = x'"]), "7");
     assert_eq!(result(&["x' = 3\ny = x' + 1"]), "x' = 3, y = 4");
-    // A program that fails part way changes nothing on the sheet.
-    assert!(error(&["b = 10", "a = 1\nb = b + 1\nc = qq", "y = a + b"]).starts_with("a has an error on its own line."));
-    assert_eq!(result(&["b = 10", "a = 1\nb = b + 1\nc = qq", "y2 = b"]), "10");
+    // A program that fails part way gives none of its names a value, not even an earlier one (0.2.33).
+    assert!(error(&["b = 10", "a = 1\nb = b + 1\nc = qq", "y = a + b"]).starts_with("a has an error on its own line"));
+    assert!(error(&["b = 10", "a = 1\nb = b + 1\nc = qq", "y2 = b"]).starts_with("b has an error on its own line (line 2)"));
     // A name set only on a path that did not run says so.
     assert!(error(&["a = 1\nif a > 5\n  b = 1\nend", "z = b"]).starts_with("b is set by the program above only on a path it did not take"));
     // Tabs and non-breaking spaces after keywords; error positions in characters.
@@ -2569,7 +2570,7 @@ fn word_export() {
     assert!(!doc.contains('\u{7}') && doc.contains("bellhere"), "control characters are left out");
     assert!(doc.contains("\u{2009}bbl</m:t>") && !doc.contains("Unknown unit"), "the sheet's own units read again");
     assert!(doc.contains("<w:pStyle w:val=\"Input\"/>"), "inputs shaded");
-    assert!(doc.contains(">Summary of checks<") && (doc.contains("checks fail.") || doc.contains("checks pass.")), "the summary of checks");
+    assert!(doc.contains(">Summary of checks<") && doc.contains(&o.summary.text), "the summary of checks, as the engine words it: {}", o.summary.text);
     assert!(doc.contains(">Property<") && doc.contains("304"), "the material's datasheet");
     assert!(!doc.contains("<w:tr></w:tr>") && !doc.contains("<w:tr><w:trPr><w:tblHeader/></w:trPr></w:tr>"), "no empty rows");
     assert!(doc.contains("⚠"), "the table's error");
@@ -3037,4 +3038,140 @@ fn preferred_units() {
     assert_eq!((o.regions[1].result.as_str(), o.regions[2].result.as_str()), ("10 Δ°C", "30 °C"));
     d.apply(Op::SheetSet { field: "prefer".into(), value: json!([]) }).unwrap();
     assert_eq!(eval::run(&d.s).regions[0].result, "400 kPa", "back to the automatic choice");
+}
+
+
+/// Packs against values worked out independently from the same inputs with textbook formulas (a 2026 review), at full
+/// precision in SI rather than the figures shown (0.2.33). A change that moves one of these is a change of method.
+#[test]
+fn packs_match_independent_reference_values() {
+    let refs: [(&str, &str, f64); 24] = [
+        ("pump-power", "P_h", 14680.55505),
+        ("pump-power", "P_shaft", 19574.0734),
+        ("pump-power", "P_in", 21047.3907526882),
+        ("pump-power", "P_req", 22510.18441),
+        ("npsh", "NPSH_a", 10.854519355689),
+        ("hx-lmtd", "Q", 330000.0),
+        ("hx-lmtd", "LMTD", 58.7284556691365),
+        ("hx-lmtd", "A_req", 16.054519604074),
+        ("hx-lmtd", "m_c", 3.94736842105263),
+        ("beams", "M_max", 54000.0),
+        ("beams", "sigma", 96930533.1179321),
+        ("beams", "delta", 0.0121170416467209),
+        ("pipe-dp", "v", 1.78724292474816),
+        ("pipe-dp", "Re", 274863.306434283),
+        ("pipe-dp", "f", 0.0170666899329783),
+        ("pipe-dp", "dp", 57680.4363807415),
+        ("pipe-dp", "h_L", 5.89355472435712),
+        ("pipe-wall", "t_req", 0.00446991404011461),
+        ("pressure-vessel", "sigma_h", 85714285.7142857),
+        ("pressure-vessel", "sigma_l", 42857142.8571429),
+        ("pressure-vessel", "t_req", 0.0092319587628866),
+        ("compressor", "H_p", 174505.204194255),
+        ("compressor", "T_2", 408.980626508072),
+        ("compressor", "P_shaft", 570726.073372106),
+    ];
+    let f = Fmt { digits: 4, eng: false, us: false, polar: false, exact: false };
+    for (pack, name, want) in refs {
+        let (_, env) = eval::run_env(&crate::packs::sheet(pack).unwrap(), &f);
+        let got = env.vars.get(&eval::canon(name)).unwrap_or_else(|| panic!("{pack}: {name} is not defined")).x();
+        assert!(close(got, want, 1e-9), "{pack} {name}: {got} against {want}");
+    }
+}
+
+/// The four findings of the 2026 review that could give a wrong result without a word (0.2.33).
+#[test]
+fn integrity_no_silent_wrong_results() {
+    // 1. Cycles (Hz) and radians (rpm, rad/s, 2πf) are put in one count before they are added or compared.
+    let o = run(&["f = 100 Hz", "n = 1000 rpm", "check f <= n", "s = f + n", "m = max(f, n)", "check n >= 10 Hz"]);
+    assert!(!o.regions[2].check.as_ref().unwrap().pass, "100 Hz is above 1000 rpm (16.67 Hz)");
+    assert_eq!(o.regions[2].result, "FAIL (100 Hz ≤ 16.67 Hz)");
+    assert!(close(o.regions[2].check.as_ref().unwrap().ratio.unwrap(), 6.0, 1e-12), "utilisation 100/16.67");
+    assert_eq!((o.regions[3].result.as_str(), o.regions[4].result.as_str()), ("116.7 Hz", "100 Hz"));
+    assert!(o.regions[5].check.as_ref().unwrap().pass);
+    assert!(run(&["n = 3000 rpm", "check n <= 100 Hz"]).regions[1].check.as_ref().unwrap().pass, "3000 rpm is 50 Hz");
+    let o = run(&["f = 50 Hz", "w = 2*pi*f", "d = w - 3000 rpm", "check w <= 3001 rpm", "e = 1 rad/s + 1 rad/s"]);
+    assert_eq!((o.regions[2].result.as_str(), o.regions[4].result.as_str()), ("0 rad/s", "2 rad/s"));
+    assert!(o.regions[3].check.as_ref().unwrap().pass);
+    assert!(close(val(&["f = 1 Hz", "n = 60 rpm", "d = f - n"]), 0.0, 1e-12));
+
+    // 2. A line that fails takes its names' values away, also an earlier value: what uses it fails and names the line.
+    let o = run(&["stress = 80 MPa", "stress = 1 MPa / 0", "limit = 100 MPa", "check stress <= limit", "stress = 90 MPa", "check stress <= limit"]);
+    assert!(o.regions[3].check.is_none() && o.regions[3].error.as_ref().unwrap().msg.contains("stress has an error on its own line (line 2)"));
+    assert!(o.regions[5].check.as_ref().unwrap().pass, "a later definition gives it a value again");
+    // A function: a redefinition that does not parse leaves no earlier f behind; a body that fails says so where called.
+    assert!(error(&["f(x) = 2*x", "f(x) = (x", "y = f(2)"]).contains("f has an error on its own line"), "a function");
+    assert!(error(&["f(x) = 2*x", "f(x) = x/0 m", "y = f(2)"]).contains("In f: Division by zero"));
+    let mut s = sheet(&["Q_d = 5 m^3/h", "y = Q_d"]);
+    s.regions.insert(1, Region { id: 9, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "Q_d", "unit": "m^3/h", "formula": "" }], "rows": [["1"], ["x y"]] }), ..Default::default() });
+    let o = eval::run(&s);
+    assert!(o.regions[2].error.as_ref().is_some_and(|e| e.msg.contains("line 2")), "a table column");
+    assert!(error(&["x = 1", "x = 1 m + 1 s", "check x <= 2"]).contains("line 2"));
+
+    // 3. A change of sign is a root only when the equation passes through zero there.
+    assert!(error(&["solve 1/(x - 0.123456789) = 0 for x in 0 .. 1"]).contains("a pole"));
+    assert!(error(&["solve if(x < 0.5, -1, 1) = 0 for x in 0 .. 1"]).contains("jumps across zero near x = 0.5"));
+    let o = run(&["solve (x - 0.123456789)^2 = 0 for x in 0 .. 1"]);
+    assert!(close(val(&["c = 0.123456789"]), 0.123456789, 0.0) && o.regions[0].warn.contains("double root"));
+    for (line, want) in [("solve tanh(1e9*(x - 0.3)) = 0 for x in 0 .. 1", 0.3), ("solve 1/(x - 0.3) + 1/(x - 0.7) = 0 for x in 0 .. 1", 0.5), ("solve 1e-20*(x - 2) = 0 for x in 0 .. 5", 2.0), ("solve 1e20*(x - 2) = 0 for x in 0 .. 5", 2.0), ("solve x^3 = 2 for x in 0 .. 5", 2f64.cbrt())] {
+        let o = run(&[line]);
+        assert!(o.regions[0].error.is_none(), "{line}: {:?}", o.regions[0].error);
+        let (_, env) = eval::run_env(&sheet(&[line]), &Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+        assert!(close(env.vars["x"].x(), want, 1e-9), "{line}: {}", env.vars["x"].x());
+    }
+    // 0.2537 lies between the points of the scan, so it is found as a root that only touches zero.
+    let (x, touch) = crate::solve::root_checked(&mut |x| (x - 0.2537) * (x - 0.2537), 0.0, 1.0).unwrap();
+    assert!(touch && (x - 0.2537).abs() < 1e-6, "{x}");
+    assert!(crate::solve::root_checked(&mut |x| (x - 0.25) * (x - 0.25) + 1.0, 0.0, 1.0).is_err());
+
+    // 4. One summary of every check, hidden ones and ones that could not be worked out included.
+    let mut s = sheet(&["P = 10 kW", "check P <= 20 kW", "check P <= 5 kW", "check P <= qq", "z = 1/0"]);
+    s.regions[2].hide = true;
+    let o = eval::run(&s);
+    let m = &o.summary;
+    assert_eq!((m.checks, m.pass, m.fail, m.not_worked, m.hidden, m.errors, m.ok), (3, 1, 1, 1, 1, 1, false));
+    assert_eq!(m.text, "1 of 3 checks fails; 1 of 3 could not be worked out. 1 check is hidden in print. 1 other line has errors.");
+    assert_eq!(run(&["P = 1 kW", "check P <= 2 kW"]).summary.text, "All 1 check pass.");
+    assert_eq!(run(&["P = 1 kW"]).summary.text, "This sheet has no checks.");
+    // The .docx summary is the engine's, with the hidden and the not-worked-out checks listed.
+    s.ui = serde_json::json!({ "print": { "summary": true } });
+    let doc = String::from_utf8_lossy(&crate::docx::document(&s, &o, &Default::default())).into_owned();
+    assert!(doc.contains("1 of 3 checks fails") && doc.contains("(hidden in print)") && doc.contains("NOT WORKED OUT") && doc.contains("Could not be worked out"));
+}
+
+/// The review's findings on the first build of 0.2.33.
+#[test]
+fn integrity_review_cases() {
+    // A plain 1/s may count radians (ω = √(k/m), v/r): it is not taken as cycles, and a check says it is ambiguous.
+    let o = run(&["k = 1e6 N/m", "m = 10 kg", "wn = sqrt(k/m)", "check wn >= 1.2*3000 rpm"]);
+    assert!(!o.regions[3].check.as_ref().unwrap().pass, "316 rad/s is below 377 rad/s: {}", o.regions[3].result);
+    assert!(o.regions[3].warn.contains("taken as rad/s"));
+    assert!(run(&["v = 10 m/s", "r = 0.1 m", "w = v/r", "check w <= 3000 rpm"]).regions[3].check.as_ref().unwrap().pass);
+    // Typed Hz stays cycles through plain factors and sums; rpm/(2π) is cycles too.
+    assert!(!run(&["f = 2*50 Hz", "check f <= 1000 rpm"]).regions[1].check.as_ref().unwrap().pass);
+    assert!(run(&["f = 50 Hz + 10 Hz", "check f <= 3601 rpm"]).regions[1].check.as_ref().unwrap().pass);
+    assert!(run(&["n = 600 rpm", "f = n/(2*pi)", "check f <= 11 Hz"]).regions[2].check.as_ref().unwrap().pass);
+    // solve, systems and ranges convert too.
+    let (_, env) = eval::run_env(&sheet(&["solve x + 1 Hz = 600 rpm for x in 0 Hz .. 100 Hz"]), &Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+    assert!(close(env.vars["x"].x(), 9.0, 1e-9), "{}", env.vars["x"].x());
+    let (_, env) = eval::run_env(&sheet(&["r = 0 Hz, 2 Hz .. 600 rpm"]), &Fmt { digits: 4, eng: false, us: false, polar: false, exact: false });
+    assert_eq!(env.vars["r"].v.len(), 6, "0 .. 10 Hz by 2");
+    // No root is not a touching root.
+    for line in ["solve (x - 1)^2 + 0.01 = 0 for x in 0 .. 1e5", "solve abs(x - 1) + 0.001 = 0 for x in 0 .. 1e8", "solve cosh(x) - 0.999 = 0 for x in -50 .. 50"] {
+        assert!(error(&[line]).starts_with("No root"), "{line}: {}", error(&[line]));
+    }
+    assert!(run(&["solve (x - 0.7)^2 = 0 for x in 0 .. 1e3"]).regions[0].warn.contains("double root"));
+    // A pole the scan lands on is still called a pole.
+    assert!(error(&["solve 1/(x - 1) + 1 = 0 for x in 0.5 .. 3"]).contains("pole"), "{}", error(&["solve 1/(x - 1) + 1 = 0 for x in 0.5 .. 3"]));
+    // A study does not use the value a failed line had before.
+    let o = run(&["h = 1 m", "x = 5", "x = sqrt(2 - h/(1 m))", "y = x*2", "study y for h in [1, 3] m"]);
+    let t = o.regions[4].table.as_ref().unwrap();
+    assert_eq!(t.cols[1].cells[1], "—");
+    assert!(o.regions[4].warn.contains("At h = 3 m"), "{}", o.regions[4].warn);
+    // Text that mentions a check, and an empty check region, are not checks.
+    let mut s = sheet(&["P = 1 kW", "check P <= 2 kW"]);
+    s.regions.push(Region { id: 50, kind: Kind::Text, text: "check the beam below".into(), ..Default::default() });
+    s.regions.push(Region { id: 51, kind: Kind::Check, text: "  ".into(), ..Default::default() });
+    let m = eval::run(&s).summary;
+    assert_eq!((m.checks, m.pass, m.ok, m.ids.len()), (1, 1, true, 1));
 }

@@ -319,6 +319,18 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p2.keyboard.press("Control+p"); await p2.waitForTimeout(500);
   check("the print summary lists the checks first", (await p2.textContent(".pprev .psum")).includes("Summary of checks"));
   await p2.close();
+  {
+    // The print summary is the engine's (0.2.33): a hidden failing check and one that cannot be worked out are counted
+    // and listed, never an "All pass"; the status bar counts the same.
+    const ps = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await ps.addInitScript(st => { window.__TAURI__ = { core: { invoke: async c => c === "state" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null }, event: { listen: async () => () => {} } }; }, fix.summary);
+    await ps.goto(url); await ps.waitForTimeout(500); if (await ps.$(".bs aside .back")) { await ps.click(".bs aside .back"); await ps.waitForTimeout(300); }
+    const bar = await ps.textContent("footer.status");
+    await ps.keyboard.press("Control+p"); await ps.waitForTimeout(500);
+    const sum = await ps.textContent(".pprev .psum");
+    check("the print summary counts hidden checks and checks that cannot be worked out", sum.includes("1 of 3 checks fails; 1 of 3 could not be worked out. 1 check is hidden in print.") && sum.includes("(hidden in print)") && sum.includes("NOT WORKED OUT") && !sum.includes("All") && bar.includes("1/3 checks pass"), sum.slice(0, 300) + " | " + bar);
+    await ps.close();
+  }
 
   // 13. Complex values in polar form, with their numbers, draw without a KaTeX error; View › Polar turns it off (0.1.8).
   const p3 = await b.newPage({ viewport: { width: 1440, height: 900 } });

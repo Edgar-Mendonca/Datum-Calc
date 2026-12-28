@@ -47,6 +47,7 @@
     "Calculus with units: definite integrals and derivatives written as ∫ and d/dx on the sheet, and the roots of any polynomial; the least or greatest value of an expression, with constraints, naming the limits that govern.",
     "Curves, grids and eigenvalues with units: smooth curves through measured points, values from a map over two quantities, and the eigenvalues and mode shapes of a stiffness and a mass matrix as natural frequencies in rad/s.",
     "Statistics and parameter studies with units: median, spread and quantiles of measured values, normal and Student t distributions for tolerances and confidence intervals, and a study that works the sheet out again for a range of an input and tabulates the results.",
+    "Integrity: frequencies and angular speeds compared in one count, a failed line never leaves its old value in use, roots checked (poles and jumps reported), and one summary of every check in the window, print and exports.",
     "Preferred units: choose the unit each kind of quantity is shown in, such as bar for pressures and g for accelerations, for a sheet or for every new sheet.",
     "Locked regions: lock a checked line, or the whole sheet, so it cannot be changed, moved or deleted by accident; it is still worked out.",
     "Spreadsheet files: a table read from a workbook (.xlsx) or a CSV file with its names and units, and a table or a study's results saved as a workbook or a CSV file at full precision.",
@@ -69,11 +70,31 @@
   ],
   "roadmap": [
     {
-      "v": "0.2.33 →",
-      "title": "Next",
+      "v": "0.2.34 →",
+      "title": "Data safety",
       "when": "Next",
       "items": [
-        "Chosen with users from their feedback"
+        "Damaged files open as a copy with a report",
+        "Workbook tables keep their source",
+        "Safe saving",
+        "Independent accuracy checks on every build"
+      ]
+    },
+    {
+      "v": "0.2.35",
+      "title": "Pack scope",
+      "when": "Then",
+      "items": [
+        "Every pack states its scope, limits and references"
+      ]
+    },
+    {
+      "v": "0.3",
+      "title": "Solver status and quantity kinds",
+      "when": "Then",
+      "items": [
+        "How each solve and optimization ended, with its residual",
+        "Gauge and absolute pressure, actual and standard flow"
       ]
     },
     {

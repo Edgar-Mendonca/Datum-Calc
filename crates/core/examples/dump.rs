@@ -124,6 +124,13 @@ fn main() {
     for (id, t, data) in [(1, "Q = 120 m^3/h", serde_json::json!({ "slider": { "lo": 50, "hi": 150, "step": 5 } })), (2, "P = 1000 kg/m^3*g*Q*30 m", serde_json::Value::Null)] {
         sl.regions.push(datum_core::Region { id, kind: Kind::Math, text: t.into(), data, ..Default::default() });
     }
+    // A summary of checks with a hidden failing check and one that cannot be worked out (0.2.33).
+    let mut sm = Sheet::new("Checks");
+    for (id, kind, t, hide) in [(1, Kind::Math, "P = 10 kW", false), (2, Kind::Check, "check P <= 20 kW", false), (3, Kind::Check, "check P <= 5 kW", true), (4, Kind::Check, "check P <= qq", false)] {
+        sm.regions.push(datum_core::Region { id, kind, text: t.into(), hide, ..Default::default() });
+    }
+    sm.ui = serde_json::json!({ "print": { "summary": true } });
+    let summary = serde_json::json!({ "sheet": sm, "calc": eval::run(&sm), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
     let slider = serde_json::json!({ "sheet": sl, "calc": eval::run(&sl), "path": null, "dirty": false, "undo": false, "redo": false, "rev": 1 });
-    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "slider": slider, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "aliases": datum_core::units::ALIASES, "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
+    println!("{}", serde_json::json!({ "state": state, "packs": datum_core::packs::cards(), "ac": ac, "rc": rc, "alg": alg, "redraw": redraw, "slider": slider, "summary": summary, "mat": mat, "fit": fit, "tabin": tabin, "ex": ex, "lists": { "units": datum_core::units::list(), "aliases": datum_core::units::ALIASES, "constants": eval::CONSTANTS.to_vec(), "groups": datum_core::function_groups(), "functions": datum_core::function_groups().iter().flat_map(|g| g.1.iter()).copied().collect::<Vec<_>>() } }));
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.33 — 2026-12-28
+
+Integrity: no silent wrong results. An independent review of 0.2.32 found four ways a result could be wrong without a word; each is fixed and tested.
+
+**Fixed**
+- Frequencies and angular speeds: a frequency in Hz counts cycles and an angular speed radians (rad/s, rpm, 2πf). Added, subtracted, compared, solved for, put in a range or in max and min together, both are now taken in cycles, one turn being 2π rad. Before, check 100 Hz <= 1000 rpm passed: 1000 rpm is 16.67 Hz. A value that comes out in plain 1/s, such as √(k/m) or v/r, may count radians, so it is left as it is, and a check of it against rpm says the 1/s is taken as rad/s.
+- A line with an error no longer leaves an earlier value of its name in use. Lines that use it fail too and say which line to fix ("stress has an error on its own line (line 2)"); a later line that defines it again gives it a value again. This also applies to a solve, a table column or a program that fails, and to the lines a study works out again.
+- solve: a change of sign counts as a root only where the equation passes through zero. A pole (1/(x − c)) or a jump is reported as one, not given as a root; every change of sign in the range is tried. A root where the equation only touches zero, as (x − c)² does, is now found, with a note that it is a double root; an equation whose least value stays above zero, such as (x − 1)² + 0.01, has no root.
+- The summary of checks is worked out once by the engine and is the same in the window, the status bar, the print, the web page and the .docx. It counts every check: those hidden in print (listed, marked hidden) and those that could not be worked out (listed with the reason), and the lines with errors. It can no longer say all checks pass when one is hidden or failed to work out.
+- A workbook (.xlsx) part whose size or checksum does not match its directory is refused as damaged.
+
+**Checks**
+- 24 values of nine packs (pump power, NPSH, heat exchanger LMTD, beams, pipe pressure drop, pipe wall, pressure vessel, compressor) against values worked out independently from the same inputs, at full precision.
+- Tests for each of the four fixes, for the summary in print and the .docx, and for damaged workbook parts.
+
 ## 0.2.32 — 2026-12-26
 
 Preferred units, and gravity shown as g.

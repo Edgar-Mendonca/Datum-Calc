@@ -13,7 +13,7 @@ use std::collections::HashMap;
 /// `pi` is the power of π in a plain number (2π: 1, 1/(2π): −1); `w` marks a frequency made with it (ω = 2πf), shown in rad/s.
 /// Neither changes the dimension, so nothing worked out from ω (ωτ, ωL/R) is taken for an angle.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Val { pub v: Vec<f64>, pub dim: Dim, pub abs: bool, pub vec: bool, pub logic: bool, pub im: Vec<f64>, pub nm: bool, pub pi: i8, pub w: bool, pub rows: usize }
+pub struct Val { pub v: Vec<f64>, pub dim: Dim, pub abs: bool, pub vec: bool, pub logic: bool, pub im: Vec<f64>, pub nm: bool, pub pi: i8, pub w: bool, pub rows: usize, pub cyc: bool }
 
 impl Val {
     pub fn num(x: f64, dim: Dim) -> Self { Self { v: vec![x], dim, ..Default::default() } }
@@ -162,6 +162,8 @@ pub struct Env {
     pub(crate) later_units: std::collections::HashSet<String>,
     /// Names that are defined further down the sheet, or whose own line has an error.
     later: HashMap<String, bool>,
+    /// The line (from 1) whose error took each name's value away (0.2.33), for the message where it is used.
+    failed: HashMap<String, usize>,
     pub(crate) depth: u32,
     /// A study (0.2.27): the sheet (when it has a study), the index of the line being worked out, and while the lines
     /// above a study are worked out again, the input it holds at one value (and whether a line set it).
@@ -183,7 +185,7 @@ impl Env {
     pub(crate) fn tick(&mut self) -> u64 { self.steps += 1; self.steps }
     pub(crate) fn steps(&self) -> u64 { self.steps }
 
-    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), depth: 0, sheet: None, at: 0, held: None, held_used: false, bad: vec![] } }
+    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), failed: HashMap::new(), depth: 0, sheet: None, at: 0, held: None, held_used: false, bad: vec![] } }
 
     /// What a name is for exact maths: a plain number (as a fraction), a kept expression, or a symbol.
     fn look(&self, v: &str) -> crate::sym::Look {
@@ -209,16 +211,34 @@ impl Env {
         }
     }
 
+    /// A name whose line failed: said with the line, so the error is followed to its cause.
+    fn failed_msg(&self, k: &str) -> String {
+        match self.failed.get(k) { Some(n) => format!("{} has an error on its own line (line {n}), so it has no value here.", show(k)), None => format!("{} has an error on its own line.", show(k)) }
+    }
+
+    /// A line that failed takes its names' values away, an earlier value included (0.2.33: a check passed on the value
+    /// a failed redefinition had replaced). A later line that defines the name again gives it a value again.
+    fn forget(&mut self, k: &str, line: usize) {
+        self.vars.remove(k);
+        self.funcs.remove(k);
+        self.exprs.remove(k);
+        self.progs.remove(k);
+        self.fitted.remove(k);
+        self.odes.remove(k);
+        self.later.insert(k.to_string(), true);
+        self.failed.insert(k.to_string(), line);
+    }
+
     fn var(&self, name: &str, at: Span) -> R<Val> {
         let k = canon(name);
         if let Some(v) = self.vars.get(&k) { return Ok(v.clone()); }
         if self.exprs.contains_key(&k) { return fail(format!("{k} is an expression, not a value: use it inside simplify, expand or factor, such as factor({k})."), at); }
         // A name whose line failed is that error, not the constant it may share a name with (i, j, e, g).
-        if self.later.get(&k) == Some(&true) { return fail(format!("{} has an error on its own line.", show(&k)), at); }
+        if self.later.get(&k) == Some(&true) { return fail(self.failed_msg(&k), at); }
         if let Some(v) = constant(&k) { return Ok(v); }
         if self.unset.contains(&k) { return fail(format!("{} is set by the program above only on a path it did not take this time.", show(&k)), at); }
         match self.later.get(&k) {
-            Some(true) => fail(format!("{} has an error on its own line.", show(&k)), at),
+            Some(true) => fail(self.failed_msg(&k), at),
             Some(false) => fail(format!("{} is defined further down: move its line above this one.", show(&k)), at),
             None if env_unit_later(self, name) => fail(format!("{name} is a unit defined further down: move its line above this one."), at),
             None if units::find(name).is_some() => fail(format!("“{name}” is a unit: put a number before it (1 {name})."), at),
@@ -236,7 +256,7 @@ impl Env {
             E::Num(x, u) => Ok(match u {
                 None => Val::plain(*x),
                 // A torque typed as a force times a length (50 N*m, 2 kN·m) keeps that reading in later lines; 50 J stays energy.
-                Some(u) => Val { v: vec![x * u.factor + u.offset], dim: u.dim, abs: u.offset != 0.0, nm: units::same(&u.dim, &ENERGY) && u.text.contains('*'), ..Default::default() },
+                Some(u) => Val { v: vec![x * u.factor + u.offset], dim: u.dim, abs: u.offset != 0.0, nm: units::same(&u.dim, &ENERGY) && u.text.contains('*'), cyc: in_hz(u), ..Default::default() },
             }),
             E::Im(_, e) => { let v = self.eval(e)?; if v.abs { return fail("A temperature cannot be imaginary.", n.at); } Ok(Val { im: v.v.clone(), v: vec![0.0; v.v.len()], ..v }.tidy()) }
             E::Mat(matrix, rows) => {
@@ -278,7 +298,7 @@ impl Env {
                 let v = self.eval(e)?;
                 // (3 + 4j) Ω gives a plain number its unit; it is not a conversion of a value that has one.
                 if !units::is_none(&v.dim) { return fail(format!("A unit after brackets needs a plain number inside, not {}; to show a result in {}, choose it in the result's unit menu.", dim_name(&v.dim), units::pretty(&u.text)), n.at); }
-                bin("*", v, Val::num(u.factor, u.dim), n.at, n.at)
+                bin("*", v, Val { cyc: in_hz(u), ..Val::num(u.factor, u.dim) }, n.at, n.at)
             }
             E::Var(s) => self.var(s, n.at),
             E::Group(e) => self.eval(e),
@@ -555,7 +575,8 @@ fn mat_bin(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
 
 /// The values of a range `a .. b` or `a, next .. b` (a range line, or a program's for loop).
 pub(crate) fn range_vals(env: &mut Env, start: &Node, next: Option<&Node>, end: &Node) -> R<Val> {
-    let (a, b) = (env.eval(start)?, env.eval(end)?);
+    // Ends in cycles and radians (0 Hz .. 600 rpm) are both taken in cycles.
+    let (a, b) = same_turns(env.eval(start)?, env.eval(end)?);
     real(&a, "A range", start.at)?;
     real(&b, "A range", end.at)?;
     if a.many() || b.many() { return fail("A range goes between single values.", (start.at.0, end.at.1)); }
@@ -671,10 +692,44 @@ fn angular(op: &str, a: &Val, b: &Val, mut r: Val) -> Val {
         "+" | "-" => r.w = freq(&r) && (a.w || b.w),
         _ => {}
     }
+    // Cycles stay marked through plain factors without π and through sums (0.2.33); rpm/(2π) is in cycles too.
+    let bare = |p: &Val| plain(p) && p.pi == 0;
+    r.cyc = freq(&r) && !r.w && match op {
+        "*" | "/" if (tau(b, false) && angvel(a)) || (op == "*" && ((tau(a, true) && angvel(b)) || (tau(b, true) && angvel(a)))) => true,
+        "*" => (a.cyc && bare(b)) || (b.cyc && bare(a)),
+        "/" => a.cyc && bare(b),
+        "+" | "-" => a.cyc || b.cyc,
+        _ => false,
+    };
     r
 }
 
+/// A unit in cycles a second: Hz and its multiples (a plain 1/s may be cycles or radians a second).
+fn in_hz(u: &units::UnitExpr) -> bool { units::same(&u.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && u.dim[7] == 0 && u.text.contains("Hz") }
+
+/// A frequency counts cycles (Hz) and an angular speed radians (rad/s, rpm, or ω made as 2πf): before they are added,
+/// subtracted or compared, both are put in cycles, one turn being 2π rad (0.2.33: 100 Hz <= 1000 rpm compared 100
+/// with 104.7 rad/s and passed; it is 100 against 16.67 cycles a second).
+fn radians(v: &Val) -> bool { units::same(&v.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && (v.dim[7] == 1 || (v.w && v.dim[7] == 0)) }
+/// Only a value known to be in cycles (typed in Hz, or made from one): a plain 1/s, such as ω = √(k/m) or v/r, may
+/// be radians a second and is left as it is (the review of 0.2.33 found √(k/m) taken as cycles, so a FAIL passed).
+fn cycles(v: &Val) -> bool { units::same(&v.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && v.dim[7] == 0 && v.cyc && !v.w }
+/// A plain 1/s that is not known to count cycles or radians.
+fn bare_hz(v: &Val) -> bool { units::same(&v.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && v.dim[7] == 0 && !v.cyc && !v.w }
+pub(crate) fn in_cycles(v: Val) -> Val {
+    if !radians(&v) { return v; }
+    let k = 1.0 / std::f64::consts::TAU;
+    let mut d = v.dim;
+    d[7] = 0;
+    Val { v: v.v.iter().map(|x| x * k).collect(), im: v.im.iter().map(|x| x * k).collect(), dim: d, w: false, cyc: true, ..v }
+}
+/// Both in cycles when one counts cycles and the other radians; else as they are.
+pub(crate) fn same_turns(a: Val, b: Val) -> (Val, Val) {
+    if (radians(&a) && cycles(&b)) || (cycles(&a) && radians(&b)) { (in_cycles(a), in_cycles(b)) } else { (a, b) }
+}
+
 fn bin_raw(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
+    let (a, b) = if matches!(op, "+" | "-" | "<" | "<=" | ">" | ">=" | "==" | "!=") { same_turns(a, b) } else { (a, b) };
     let r = bin_raw2(op, &a, &b, at, rat)?;
     Ok(angular(op, &a, &b, r))
 }
@@ -828,6 +883,8 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
         "min" | "max" => {
             if n == 0 { return fail(format!("{f} needs at least one value.")); }
             for x in &a[1..] { same_or(&a[0], x, "compare", at)?; }
+            // Cycles and radians together: all in cycles.
+            let a: Vec<Val> = if a.iter().any(radians) && a.iter().any(cycles) { a.iter().cloned().map(in_cycles).collect() } else { a.to_vec() };
             let all: Vec<f64> = a.iter().flat_map(|x| x.v.iter().copied()).collect();
             let m = if f == "min" { all.iter().copied().fold(f64::INFINITY, f64::min) } else { all.iter().copied().fold(f64::NEG_INFINITY, f64::max) };
             Val { v: vec![m], dim: a[0].dim, abs: a.iter().all(|x| x.abs), nm: a[0].nm, ..Default::default() }
@@ -1028,9 +1085,61 @@ pub struct SheetOut {
     pub checks: usize,
     pub failed: usize,
     pub errors: usize,
+    /// Every check of the sheet counted one way for the window, print and exports (0.2.33).
+    pub summary: Summary,
     /// The sheet's own units (0.2.9), for work done with the sheet elsewhere (its .docx export reads its lines again).
     #[serde(skip)]
     pub units: Vec<(String, f64, Dim)>,
+}
+
+/// The checks of a sheet, counted once by the engine so the window, the print and every export say the same (0.2.33):
+/// hidden checks and checks that could not be worked out are counted too, never left out of a verdict.
+#[derive(Debug, Clone, Serialize, PartialEq, Default)]
+pub struct Summary {
+    /// Check lines: those that pass, fail, or could not be worked out (an error on the line or above it).
+    pub checks: usize,
+    pub pass: usize,
+    pub fail: usize,
+    pub not_worked: usize,
+    /// Check lines hidden in print (counted in the verdict and listed in a printed summary).
+    pub hidden: usize,
+    /// Other lines with errors.
+    pub errors: usize,
+    /// True when every check passes and no line has an error.
+    pub ok: bool,
+    /// The verdict in words, the same everywhere.
+    pub text: String,
+    /// The check lines, by region, in order: what a printed summary lists.
+    pub ids: Vec<u32>,
+}
+
+/// Whether a region is a check line (worked out or not): a check region with text, or a math line that starts with
+/// the word check. Text that mentions a check, and an empty new check, are not checks.
+pub fn is_check(r: &Region) -> bool { !r.text.trim().is_empty() && (r.kind == Kind::Check || (r.kind == Kind::Math && first_word(&r.text) == "check")) }
+
+fn summarize(s: &Sheet, out: &[RegionOut]) -> Summary {
+    let mut m = Summary::default();
+    for (r, o) in s.regions.iter().zip(out) {
+        if is_check(r) {
+            m.checks += 1;
+            m.ids.push(r.id);
+            match &o.check { Some(c) if o.error.is_none() => if c.pass { m.pass += 1 } else { m.fail += 1 }, _ => m.not_worked += 1 }
+            if r.hide { m.hidden += 1; }
+        } else if o.error.is_some() { m.errors += 1; }
+    }
+    let n = m.checks;
+    let pl = |k: usize, one: &str, many: &str| if k == 1 { one.to_string() } else { many.to_string() };
+    let mut t = if n == 0 { "This sheet has no checks.".to_string() } else if m.fail == 0 && m.not_worked == 0 { format!("All {n} {} pass.", pl(n, "check", "checks")) } else {
+        let mut p = vec![];
+        if m.fail > 0 { p.push(format!("{} of {n} {} {}", m.fail, pl(n, "check", "checks"), pl(m.fail, "fails", "fail"))); }
+        if m.not_worked > 0 { p.push(format!("{} of {n} could not be worked out", m.not_worked)); }
+        format!("{}.", p.join("; "))
+    };
+    if m.hidden > 0 { t.push_str(&format!(" {} {} hidden in print.", m.hidden, pl(m.hidden, "check is", "checks are"))); }
+    if m.errors > 0 { t.push_str(&format!(" {} other {} errors.", m.errors, pl(m.errors, "line has", "lines have"))); }
+    m.ok = m.fail == 0 && m.not_worked == 0 && m.errors == 0;
+    m.text = t;
+    m
 }
 
 /// How results are written: significant figures, engineering notation, US units, complex values as r∠θ.
@@ -1271,11 +1380,11 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
         if let Some(c) = &o.check { out.checks += 1; if !c.pass { out.failed += 1; } }
         if o.error.is_some() {
             out.errors += 1;
-            if !o.name.is_empty() { env.later.insert(canon(&o.name), true); }
-            if r.kind != Kind::Table && r.kind != Kind::Material { for n in region_names(r) { env.later.insert(canon(&n), true); } }
+            if !o.name.is_empty() { env.forget(&canon(&o.name), ri + 1); }
+            if r.kind != Kind::Table && r.kind != Kind::Material { for n in region_names(r) { env.forget(&canon(&n), ri + 1); } }
         }
         for v in &o.defs { out.vars.retain(|x| x.name != v.name); out.vars.push(v.clone()); }
-        if let Some(t) = &o.table { for c in t.cols.iter().filter(|c| !c.error.is_empty() && !c.name.is_empty()) { env.later.insert(canon(&c.name), true); } }
+        if let Some(t) = &o.table { for c in t.cols.iter().filter(|c| !c.error.is_empty() && !c.name.is_empty()) { env.forget(&canon(&c.name), ri + 1); } }
         if o.error.is_none() && !o.name.is_empty() && !o.unit.is_empty() { env.shown.insert(canon(&o.name), o.unit.clone()); }
         for d in &o.defs { env.shown.insert(d.name.clone(), d.unit.clone()); }
         if o.error.is_none() && !o.name.is_empty() && !o.value.is_empty() {
@@ -1285,6 +1394,7 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
         out.regions.push(o);
     }
     out.units = units::custom_list();
+    out.summary = summarize(s, &out.regions);
     Some((out, env))
 }
 
@@ -1308,6 +1418,12 @@ fn rework(s: &Sheet, upto: usize, f: &Fmt, held: (String, Val), from: &Env, outs
         if matches!(r.kind, Kind::Text | Kind::Image | Kind::Check | Kind::Plot) || ["plot", "check", "contour"].contains(&first_word(&r.text)) || is_study(&r.text) || from.bad.contains(&i) { continue; }
         let o = region(&mut env, r, f, &mut known, false);
         if env.late != 0 { return (vec![], env.late, true, None); }
+        // A line that fails here takes its names' values away, as on the sheet (an earlier value is not used).
+        if o.error.is_some() {
+            if !o.name.is_empty() { env.forget(&canon(&o.name), i + 1); }
+            if r.kind != Kind::Table && r.kind != Kind::Material { for n in region_names(r) { env.forget(&canon(&n), i + 1); } }
+        }
+        if let Some(t) = &o.table { for c in t.cols.iter().filter(|c| !c.error.is_empty() && !c.name.is_empty()) { env.forget(&canon(&c.name), i + 1); } }
         if let (None, Some(e)) = (&failed, o.error) { failed = Some(e.msg); }
     }
     let res = outs.iter().map(|e| env.eval(e)).collect();
@@ -1660,6 +1776,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 if (bare(&a) && b.abs) || (bare(&b) && a.abs) { return fail("Give 0 with its unit here: 0 °C or 0 K are not the same temperature.", (lo.at.0, hi.at.1)); }
                 let a = if bare(&a) { Val { dim: b.dim, ..a } } else { a };
                 let b = if bare(&b) { Val { dim: a.dim, ..b } } else { b };
+                let (a, b) = same_turns(a, b);
                 same_or(&a, &b, "use", hi.at)?;
                 if b.x().partial_cmp(&a.x()) != Some(std::cmp::Ordering::Greater) || !(b.x() - a.x()).is_finite() { return fail("The range must go from a smaller to a larger value.", (lo.at.0, hi.at.1)); }
                 let tdim = a.dim;
@@ -2041,7 +2158,10 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
             Stmt::Check { e } => {
                 let E::Bin(op, a, b) = &e.e else { return fail("A check compares two values: check a <= b.", e.at) };
                 if !matches!(*op, "<" | "<=" | ">" | ">=" | "==" | "!=") { return fail("A check compares two values with <, <=, >, >= or ==.", e.at); }
-                let (x, y) = (env.eval(a)?.one(), env.eval(b)?.one());
+                let (x, y) = same_turns(env.eval(a)?.one(), env.eval(b)?.one());
+                if (radians(&x) && bare_hz(&y)) || (bare_hz(&x) && radians(&y)) {
+                    o.warn = "One side is in 1/s and the other an angular speed (rad/s or rpm): the 1/s is taken as rad/s. Give it in Hz if it counts cycles, or in rad/s, to say which.".into();
+                }
                 real(&x, "A check", a.at)?;
                 real(&y, "A check", b.at)?;
                 let t = bin(op, x.clone(), y.clone(), e.at, b.at)?;
@@ -2063,22 +2183,26 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);
                 real(&a, "solve", lo.at)?;
                 real(&b, "solve", hi.at)?;
+                let (a, b) = same_turns(a, b);
                 same_or(&a, &b, "use", hi.at)?;
                 let k = canon(var);
                 let saved = env.vars.get(&k).cloned();
                 let mut first_err: Option<Error> = None;
                 let mut fx = |x: f64| -> f64 {
                     env.vars.insert(k.clone(), Val { v: vec![x], ..a.clone() });
-                    match env.eval(lhs).and_then(|l| { let rr = env.eval(rhs)?; real(&l, "solve", lhs.at)?; real(&rr, "solve", rhs.at)?; if l.many() || rr.many() { return fail("solve needs an equation between single values; for a vector or matrix equation use lsolve, or solve its entries together.", (lhs.at.0, rhs.at.1)); } same_or(&l, &rr, "compare", rhs.at)?; Ok(l.x() - rr.x()) }) {
+                    match env.eval(lhs).and_then(|l| { let rr = env.eval(rhs)?; real(&l, "solve", lhs.at)?; real(&rr, "solve", rhs.at)?; if l.many() || rr.many() { return fail("solve needs an equation between single values; for a vector or matrix equation use lsolve, or solve its entries together.", (lhs.at.0, rhs.at.1)); } same_or(&l, &rr, "compare", rhs.at)?; let (l, rr) = same_turns(l, rr); Ok(l.x() - rr.x()) }) {
                         Ok(v) => v,
                         Err(e) => { if first_err.is_none() { first_err = Some(e); } f64::NAN }
                     }
                 };
-                let root = crate::solve::root(&mut fx, a.x(), b.x());
+                let root = crate::solve::root_checked(&mut fx, a.x(), b.x());
                 match saved { Some(v) => { env.vars.insert(k.clone(), v); } None => { env.vars.remove(&k); } }
                 let x = match root {
-                    Ok(x) => x,
-                    Err(msg) => { if let Some(e) = first_err { return Err(e); } let (lt, ..) = show_val(&a, "", f); let (ht, ..) = show_val(&b, "", f); return fail(format!("{msg} between {lt} and {ht}."), (lo.at.0, hi.at.1)); }
+                    Ok((x, touch)) => {
+                        if touch { o.warn = "The equation only touches zero here (a double root): a small change in the inputs can move this root or remove it.".into(); }
+                        x
+                    }
+                    Err(msg) => { if let Some(e) = first_err.filter(|_| !msg.contains("pole") && !msg.contains("jumps")) { return Err(e); } let (lt, ..) = show_val(&a, "", f); let (ht, ..) = show_val(&b, "", f); return fail(match msg.split_once(": ") { Some((head, why)) => format!("{head} between {lt} and {ht}: {why}."), None => format!("{msg} between {lt} and {ht}.") }, (lo.at.0, hi.at.1)); }
                 };
                 let v = Val { v: vec![x], ..a.clone() };
                 set_result(&mut o, &v, r, f);
@@ -2109,6 +2233,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         real(&rr, "solve", b.at)?;
                         if l.many() || rr.many() { return fail("Each equation is between single values.", (a.at.0, b.at.1)); }
                         same_or(&l, &rr, "compare", (a.at.0, b.at.1))?;
+                        let (l, rr) = same_turns(l, rr);
                         d[i] = l.x() - rr.x();
                         size[i] = l.x().abs().max(rr.x().abs());
                     }
@@ -2189,7 +2314,8 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     let (a, b) = (env.eval(lo)?, env.eval(hi)?);
                     real(&a, "A range", lo.at)?;
                     real(&b, "A range", hi.at)?;
-                    same_or(&a, &b, "use", hi.at)?;
+                    let (a, b) = same_turns(a, b);
+                same_or(&a, &b, "use", hi.at)?;
                     if a.many() || b.many() { return fail("A range is between two single values.", (lo.at.0, hi.at.1)); }
                     if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("The range must be two different finite values.", (lo.at.0, hi.at.1)); }
                     (vec![canon(var)], vec![a.clone()], Some((a, b)))
@@ -2378,6 +2504,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         real(&a, "A study's range", lo.at)?;
                         real(&b, "A study's range", h.at)?;
                         if a.many() || b.many() { return fail("A study's range goes between single values.", span); }
+                        let (a, b) = same_turns(a, b);
                         same_or(&a, &b, "use", h.at)?;
                         Val { abs: a.abs, ..Val::vector((0..11).map(|i| a.x() + (b.x() - a.x()) * i as f64 / 10.0).collect(), a.dim) }
                     }
@@ -2434,7 +2561,8 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     real(&a, "A contour range", lo.at)?;
                     real(&b, "A contour range", hi.at)?;
                     if a.many() || b.many() { return fail("A contour range goes between single values.", (lo.at.0, hi.at.1)); }
-                    same_or(&a, &b, "use", hi.at)?;
+                    let (a, b) = same_turns(a, b);
+                same_or(&a, &b, "use", hi.at)?;
                     if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("Each contour range must be two different finite values.", (lo.at.0, hi.at.1)); }
                     axes.push((canon(v), a, b));
                 }
@@ -2489,6 +2617,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let (a, b) = (env.eval(lo)?, env.eval(hi)?);
                 real(&a, "A plot range", lo.at)?;
                 real(&b, "A plot range", hi.at)?;
+                let (a, b) = same_turns(a, b);
                 same_or(&a, &b, "use", hi.at)?;
                 if !(b.x() - a.x()).is_finite() || a.x() == b.x() { return fail("The plot range must be two different finite values.", (lo.at.0, hi.at.1)); }
                 let k = canon(var);

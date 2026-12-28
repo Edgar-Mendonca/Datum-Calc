@@ -60,7 +60,7 @@ const Status = () => (
   <footer class="status">
     <span>{busy() ? "Working out…" : "Ready"}</span>
     <span class="muted">{out() ? `${out()!.sheet.regions.length} regions · ${out()!.sheet.units} units · ${out()!.sheet.page.paper}` : ""}</span>
-    <span class="live" aria-live="polite" aria-atomic="true"><Show when={out()?.calc.checks}><span classList={{ late: !!out()?.calc.failed }}>{out()!.calc.checks - out()!.calc.failed}/{out()!.calc.checks} checks pass</span></Show>
+    <span class="live" aria-live="polite" aria-atomic="true"><Show when={out()?.calc.summary?.checks}><span classList={{ late: !!(out()!.calc.summary.fail || out()!.calc.summary.not_worked) }}>{out()!.calc.summary.pass}/{out()!.calc.summary.checks} checks pass</span></Show>
     <Show when={out()?.calc.errors}><span class="late">{out()!.calc.errors} with errors</span></Show></span>
     <span class="grow" />
     <button onClick={C.zoomOut} aria-label="Zoom out" title="Zoom out">−</button><input class="zoom" type="range" min="50" max="200" step="10" value={zoom()} aria-label="Zoom" aria-valuetext={`${zoom()} %`} onInput={e => setZoom(+e.currentTarget.value)} /><button onClick={C.zoomIn} aria-label="Zoom in" title="Zoom in">+</button><span class="muted">{zoom()} %</span>

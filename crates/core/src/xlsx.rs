@@ -8,7 +8,7 @@ const MAX_PART: usize = 50_000_000;
 const MAX_TOTAL: usize = 100_000_000;
 
 /// A part of a zip archive, found in its directory and unpacked only when asked for.
-struct Entry { name: String, method: usize, start: usize, csize: usize, size: usize }
+struct Entry { name: String, method: usize, start: usize, csize: usize, size: usize, crc: u32 }
 
 /// The parts of a zip archive (stored or deflated), by name.
 fn unzip(b: &[u8]) -> Result<Vec<Entry>, String> {
@@ -21,15 +21,22 @@ fn unzip(b: &[u8]) -> Result<Vec<Entry>, String> {
     let mut out = vec![];
     for _ in 0..n {
         if u32_at(at)? != 0x0201_4b50 { return Err(bad()); }
-        let (method, csize, size, nlen, xlen, clen, off) = (u16_at(at + 10)?, u32_at(at + 20)?, u32_at(at + 24)?, u16_at(at + 28)?, u16_at(at + 30)?, u16_at(at + 32)?, u32_at(at + 42)?);
+        let (method, crc, csize, size, nlen, xlen, clen, off) = (u16_at(at + 10)?, u32_at(at + 16)? as u32, u32_at(at + 20)?, u32_at(at + 24)?, u16_at(at + 28)?, u16_at(at + 30)?, u16_at(at + 32)?, u32_at(at + 42)?);
         let name = String::from_utf8_lossy(b.get(at + 46..at + 46 + nlen).ok_or_else(bad)?).replace('\\', "/");
         at += 46 + nlen + xlen + clen;
         if u32_at(off)? != 0x0403_4b50 { return Err(bad()); }
         let start = off + 30 + u16_at(off + 26)? + u16_at(off + 28)?;
         if b.get(start..start.saturating_add(csize)).is_none() { return Err(bad()); }
-        out.push(Entry { name, method, start, csize, size });
+        out.push(Entry { name, method, start, csize, size, crc });
     }
     Ok(out)
+}
+
+/// The CRC-32 a zip file keeps for each part (the IEEE polynomial, as zip uses).
+fn crc32(b: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for &x in b { c ^= x as u32; for _ in 0..8 { c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 }; } }
+    !c
 }
 
 /// One part unpacked, within what is left of the budget (which it takes from).
@@ -37,12 +44,16 @@ fn unpack(b: &[u8], e: &Entry, budget: &mut usize) -> Result<Vec<u8>, String> {
     let big = || "The workbook is too large to read: its parts unpack to more than 100 MB.".to_string();
     if e.size > MAX_PART || e.size > *budget { return Err(big()); }
     let data = &b[e.start..e.start + e.csize];
+    let bad = || format!("Part {} of the workbook is damaged (its size or checksum does not match); save it again as .xlsx.", e.name);
     let out = match e.method {
-        0 => data.to_vec(),
+        // A stored part is its own size: a directory that says otherwise is damaged (0.2.33).
+        0 if e.csize == e.size => data.to_vec(),
+        0 => return Err(bad()),
         8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, MAX_PART.min(*budget)).map_err(|_| big())?,
         _ => return Err("This workbook is packed in a way Datum Calc does not read; save it again as .xlsx.".into()),
     };
-    *budget -= out.len();
+    if out.len() != e.size || crc32(&out) != e.crc { return Err(bad()); }
+    *budget = budget.checked_sub(out.len()).ok_or_else(big)?;
     Ok(out)
 }
 
@@ -356,7 +367,7 @@ mod tests {
                 let mut v = vec![];
                 v.extend(sig.to_le_bytes());
                 if cen { v.extend(20u16.to_le_bytes()); }
-                v.extend(20u16.to_le_bytes()); v.extend(0u16.to_le_bytes()); v.extend(8u16.to_le_bytes()); v.extend(0u32.to_le_bytes()); v.extend(0u32.to_le_bytes());
+                v.extend(20u16.to_le_bytes()); v.extend(0u16.to_le_bytes()); v.extend(8u16.to_le_bytes()); v.extend(0u32.to_le_bytes()); v.extend(crc32(s.as_bytes()).to_le_bytes());
                 v.extend((data.len() as u32).to_le_bytes()); v.extend((s.len() as u32).to_le_bytes()); v.extend((name.len() as u16).to_le_bytes()); v.extend(0u16.to_le_bytes());
                 if cen { v.extend([0u8; 6]); v.extend(0u32.to_le_bytes()); v.extend(off.to_le_bytes()); }
                 v.extend(name.as_bytes());
@@ -405,6 +416,23 @@ mod tests {
         assert!(grid(r#"<row r="18446744073709551615"/><row><c><v>1</v></c></row>"#, &[]).is_err());
     }
 
+    /// A part whose size or checksum does not match its directory entry is refused, not read (0.2.33).
+    #[test]
+    fn a_wrong_size_or_checksum_is_refused() {
+        let good = write(&tests_table(), "T");
+        assert!(read(&good).is_ok());
+        // The written workbook stores its parts: change one byte of the sheet's text, keep the directory.
+        let i = good.windows(8).position(|w| w == b"<row r=\"").unwrap() + 5;
+        let mut b = good.clone();
+        b[i] = b'R';
+        assert!(read(&b).unwrap_err().contains("damaged"));
+        // A stored part whose directory claims another size.
+        let mut c = good.clone();
+        let cd = (0..c.len() - 4).rev().find(|&k| c[k..k + 4] == [0x50, 0x4b, 0x01, 0x02]).unwrap();
+        c[cd + 24] ^= 1;
+        assert!(read(&c).is_err());
+    }
+
     /// The same part listed many times in the directory (a zip bomb) is refused, not unpacked again and again.
     #[test]
     fn a_zip_bomb_is_refused() {
@@ -412,12 +440,13 @@ mod tests {
         let data = miniz_oxide::deflate::compress_to_vec(&big, 6);
         let names = ["xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/sharedStrings.xml"];
         let mut out = vec![];
-        out.extend(0x0403_4b50u32.to_le_bytes()); out.extend([20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let crc = crc32(&big).to_le_bytes();
+        out.extend(0x0403_4b50u32.to_le_bytes()); out.extend([20, 0, 0, 0, 8, 0, 0, 0, 0, 0]); out.extend(crc);
         out.extend((data.len() as u32).to_le_bytes()); out.extend((big.len() as u32).to_le_bytes()); out.extend(1u16.to_le_bytes()); out.extend(0u16.to_le_bytes()); out.push(b'a');
         out.extend(&data);
         let start = out.len() as u32;
         for n in names {
-            out.extend(0x0201_4b50u32.to_le_bytes()); out.extend([20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            out.extend(0x0201_4b50u32.to_le_bytes()); out.extend([20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0]); out.extend(crc);
             out.extend((data.len() as u32).to_le_bytes()); out.extend((big.len() as u32).to_le_bytes()); out.extend((n.len() as u16).to_le_bytes()); out.extend([0u8; 12]); out.extend(0u32.to_le_bytes());
             out.extend(n.as_bytes());
         }

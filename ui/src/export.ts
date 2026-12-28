@@ -85,6 +85,20 @@ const region = (r: Region, pics: Map<number, { src: string }>): string => {
   return `<section class="r k-${r.kind}">${h}</section>`;
 };
 
+/** The summary of checks, as print and the .docx show it (0.2.33): the engine's verdict and every check line,
+ *  hidden ones and ones that could not be worked out included. */
+const summary = () => {
+  const c = out()?.calc;
+  if (!c) return "";
+  const rows = c.summary.ids.map(id => S().regions.find(r => r.id === id)).filter((r): r is Region => !!r).map(r => {
+    const o = out()!.calc.regions.find(x => x.id === r.id), hid = r.hide ? " <small>(hidden in print)</small>" : "";
+    if (!o?.check || o.error) return `<tr><td>${esc(r.text)}${hid}</td><td colspan="2" class="err">Could not be worked out: ${esc(o?.error?.msg ?? "no result")}</td><td><b class="fail">NOT WORKED OUT</b></td></tr>`;
+    const k = o.check;
+    return `<tr><td>${ml(o.latex)}${hid}</td><td>${esc(`${k.lhs} ${ops[k.op] ?? k.op} ${k.rhs}`)}</td><td>${k.ratio != null ? k.ratio.toFixed(2) : ""}</td><td><b class="${k.pass ? "pass" : "fail"}">${k.pass ? "PASS" : "FAIL"}</b></td></tr>`;
+  }).join("");
+  return `<section class="r"><h2>Summary of checks</h2><p><b class="${c.summary.ok ? "pass" : "fail"}">${esc(c.summary.text)}</b></p>${rows ? `<table>${rows}</table>` : ""}</section>`;
+};
+
 /** The sheet as one self-contained web page. */
 export const exportHtml = async () => {
   const s = S(), t = s.title, pics = await plots();
@@ -93,6 +107,7 @@ export const exportHtml = async () => {
 <style>body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2733;max-width:860px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;margin:.4rem 0}td,th{border:1px solid #C9D1DA;padding:.25rem .6rem;text-align:left;vertical-align:top}th{background:#F3F5F7}.tb td{min-width:8rem}.tb small{color:#5B6878}h2{margin:1.4rem 0 .3rem}h3{margin:1rem 0 .2rem}.note{color:#5B6878;font-style:italic;margin-left:1rem}.ref{color:#5B6878;font-size:.9em}.input{background:#FFF6E0}.line{margin:.35rem 0}.pass{color:#1E7B34}.fail{color:#B42318}.muted{color:#5B6878;font-size:.9em}.err{color:#B42318}figure{margin:.6rem 0}figure img{max-width:100%}.logo{max-height:60px;margin-bottom:.4rem}math{font-size:1.1em}</style></head><body>
 ${/^data:image\//.test(t.logo) ? `<img class="logo" src="${esc(t.logo)}" alt="">` : ""}
 <table class="tb"><tr>${field("Project", t.project)}${field("Calc number", t.number)}${field("Title", t.title || s.name)}${field("Revision", t.rev)}</tr><tr>${field("Prepared by", t.by)}${field("Checked by", t.checked)}${field("Company", t.company)}${field("Date", t.date)}</tr>${t.client ? `<tr>${field("Client", t.client)}</tr>` : ""}</table>
+${s.ui?.print?.summary ? summary() : ""}
 ${s.regions.filter(r => !r.hide && r.style !== "ref").map(r => region(r, pics)).join("\n")}
 ${s.regions.filter(r => !r.hide && r.style === "ref").map(r => region(r, pics)).join("\n")}
 <p class="muted">Made with Datum Calc.</p></body></html>`;

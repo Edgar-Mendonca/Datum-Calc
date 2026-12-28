@@ -121,15 +121,21 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
     let shown = || s.regions.iter().zip(&o.regions).filter(|(r, _)| !r.hide);
     // The summary of checks, when the sheet prints one.
     if s.ui.pointer("/print/summary").and_then(|v| v.as_bool()) == Some(true) {
-        let checks: Vec<_> = shown().filter_map(|(r, x)| Some((r, x.check.as_ref()?))).collect();
-        let failed = checks.iter().filter(|(_, c)| !c.pass).count();
+        // Every check line, hidden ones and ones that could not be worked out included, with the engine's verdict.
+        let checks: Vec<_> = s.regions.iter().zip(&o.regions).filter(|(r, _)| o.summary.ids.contains(&r.id)).collect();
         body.push_str(&para("Heading1", &run("Summary of checks", "")));
-        body.push_str(&para("", &run(&match (checks.len(), failed) { (0, _) => "This sheet has no checks.".into(), (n, 0) => format!("All {n} checks pass."), (n, f) => format!("{f} of {n} checks fail.") }, "")));
+        body.push_str(&para("", &if o.summary.ok { run(&o.summary.text, "") } else { err(&o.summary.text) }));
         if !checks.is_empty() {
             let mut rows = vec![vec!["Check".into(), "Values".into(), "Utilisation".into(), "Result".into()]];
-            for (r, c) in checks {
-                let op = match c.op.as_str() { "<=" => "≤", ">=" => "≥", "!=" => "≠", o => o };
-                rows.push(vec![split_note(&r.text).0.trim().into(), format!("{} {op} {}", c.lhs, c.rhs), c.ratio.map(|u| format!("{u:.2}")).unwrap_or_default(), (if c.pass { "PASS" } else { "FAIL" }).into()]);
+            for (r, x) in checks {
+                let line = format!("{}{}", split_note(&r.text).0.trim(), if r.hide { " (hidden in print)" } else { "" });
+                match (&x.check, &x.error) {
+                    (Some(c), None) => {
+                        let op = match c.op.as_str() { "<=" => "≤", ">=" => "≥", "!=" => "≠", o => o };
+                        rows.push(vec![line, format!("{} {op} {}", c.lhs, c.rhs), c.ratio.map(|u| format!("{u:.2}")).unwrap_or_default(), (if c.pass { "PASS" } else { "FAIL" }).into()]);
+                    }
+                    (_, e) => rows.push(vec![line, format!("Could not be worked out: {}", e.as_ref().map(|e| e.msg.as_str()).unwrap_or("no result")), String::new(), "NOT WORKED OUT".into()]),
+                }
             }
             body.push_str(&table(&rows, true));
         }

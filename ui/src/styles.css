@@ -723,6 +723,8 @@ h3.packf { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: 
 .psum td { padding: 2px 4px; border-top: 1px solid #E6E9EE; }
 .psum td.r { text-align: right; font-family: var(--mono); }
 .psum .tex { font-size: 12px; }
+.psum .phid { color: #5B6878; font-size: 10px; }
+.psum .perr { color: #9B2C2C; }
 .crash { flex: 1; padding: 40px; color: var(--text); }
 .crash h3 { color: var(--crit); }
 

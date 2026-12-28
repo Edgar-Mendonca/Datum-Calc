@@ -2,30 +2,71 @@
 
 /// The x in [a, b] where f(x) = 0. If f has the same sign at both ends, the range is scanned in
 /// 200 steps for a change of sign first. Points where f cannot be worked out are skipped.
-pub fn root(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<f64, String> {
+pub fn root(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<f64, String> { root_checked(f, a, b).map(|r| r.0) }
+
+/// A root and whether f only touches zero there (a double root, found without a change of sign).
+///
+/// A change of sign is a root only when f comes close to zero on both sides of it (0.2.33): a pole (1/(x − c)) or a
+/// jump (a step from −1 to 1) changes sign without passing through zero, and is reported as such, not as a root.
+/// Every change of sign in the range is tried in turn. With none, the point where |f| is least is refined: when f
+/// reaches zero there, as (x − c)² does, it is a root that only touches zero.
+pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f64, bool), String> {
     if !(a.is_finite() && b.is_finite()) || a == b { return Err("The range is empty".into()); }
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     let n = 200;
-    let mut prev: Option<(f64, f64)> = None;
-    let mut bracket = None;
-    let mut best: Option<(f64, f64)> = None;
+    let mut pts: Vec<(f64, f64)> = vec![];
     for i in 0..=n {
         let x = lo + (hi - lo) * i as f64 / n as f64;
         let y = f(x);
         if !y.is_finite() { continue; }
-        if y == 0.0 { return Ok(x); }
-        if best.is_none_or(|b| y.abs() < b.1.abs()) { best = Some((x, y)); }
-        if let Some((px, py)) = prev { if py.signum() != y.signum() { bracket = Some((px, x, py, y)); break; } }
-        prev = Some((x, y));
+        if y == 0.0 { return Ok((x, false)); }
+        pts.push((x, y));
     }
-    let Some((mut a, mut b, mut fa, mut fb)) = bracket else {
-        return Err(if best.is_none() { "The equation cannot be worked out anywhere".into() } else { "No root".into() });
-    };
-    // Brent's method (Brent 1973, "Algorithms for Minimization without Derivatives", ch. 4).
+    if pts.is_empty() { return Err("The equation cannot be worked out anywhere".into()); }
+    let mut rejected: Option<(f64, bool)> = None;
+    for w in pts.windows(2) {
+        let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+        if y0.signum() == y1.signum() { continue; }
+        let scale = y0.abs().max(y1.abs());
+        match brent(f, x0, x1, y0, y1) {
+            Ok((x, fa, fb)) => {
+                // Both sides of the final bracket near zero: f passes through zero. Else a pole (one side huge) or a jump.
+                let big = fa.abs().max(fb.abs());
+                if big <= 1e-3 * scale { return Ok((x, false)); }
+                rejected.get_or_insert((x, big > scale));
+            }
+            Err(x) => { rejected.get_or_insert((x, true)); }
+        }
+    }
+    // No change of sign through zero: a root that only touches zero, where |f| is least. It must fall to zero there,
+    // not level off above it: |f| at the least point is a small part of |f| a little way off on both sides (0.2.33:
+    // (x − 1)² + 0.01 over a wide range, or cosh(x) − 0.999, have a least value above zero and no root).
+    let i = (0..pts.len()).min_by(|&i, &j| pts[i].1.abs().total_cmp(&pts[j].1.abs())).unwrap();
+    let (l, h) = (pts[i.saturating_sub(1)].0, pts[(i + 1).min(pts.len() - 1)].0);
+    if l < h {
+        let mut g = |x: f64| { let y = f(x); y.is_finite().then_some(y.abs()) };
+        if let Ok(x) = crate::optim::min_range(&mut g, l, h) {
+            let (m, d) = (f(x).abs(), 1e-5 * x.abs().max(1e-6 * (hi - lo)));
+            let near = f(x - d).abs().min(f(x + d).abs());
+            if m.is_finite() && near.is_finite() && m <= 1e-3 * near { return Ok((x, true)); }
+        }
+    }
+    let at = |x: f64| { let t = format!("{:.6}", x); let t = t.trim_end_matches('0').trim_end_matches('.').to_string(); if t == "-0" { "0".into() } else { t } };
+    Err(match rejected {
+        Some((x, true)) => format!("No root: the equation changes sign near x = {} by going to infinity (a pole), not through zero", at(x)),
+        Some((x, false)) => format!("No root: the equation jumps across zero near x = {} without reaching it", at(x)),
+        None => "No root".into(),
+    })
+}
+
+/// Brent's method on a bracket (Brent 1973, "Algorithms for Minimization without Derivatives", ch. 4): the point,
+/// and f at both ends of the final bracket; or where f could not be worked out.
+fn brent(f: &mut dyn FnMut(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64, mut fb: f64) -> Result<(f64, f64, f64), f64> {
     if fa.abs() < fb.abs() { std::mem::swap(&mut a, &mut b); std::mem::swap(&mut fa, &mut fb); }
     let (mut c, mut fc, mut d, mut mflag) = (a, fa, a, true);
     for _ in 0..200 {
-        if fb == 0.0 || (b - a).abs() <= 1e-14 * b.abs().max(1e-300) { return Ok(b); }
+        if fb == 0.0 { return Ok((b, 0.0, 0.0)); }
+        if (b - a).abs() <= 1e-14 * b.abs().max(1e-300) { return Ok((b, fa, fb)); }
         let mut s = if fa != fc && fb != fc {
             a * fb * fc / ((fa - fb) * (fa - fc)) + b * fa * fc / ((fb - fa) * (fb - fc)) + c * fa * fb / ((fc - fa) * (fc - fb))
         } else { b - fb * (b - a) / (fb - fa) };
@@ -37,14 +78,14 @@ pub fn root(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<f64, String
             mflag = true;
         } else { mflag = false; }
         let mut fs = f(s);
-        if !fs.is_finite() { s = (a + b) / 2.0; fs = f(s); if !fs.is_finite() { return Err("The equation cannot be worked out near the root".into()); } }
+        if !fs.is_finite() { s = (a + b) / 2.0; fs = f(s); if !fs.is_finite() { return Err(s); } }
         d = c;
         c = b;
         fc = fb;
         if fa.signum() != fs.signum() { b = s; fb = fs; } else { a = s; fa = fs; }
         if fa.abs() < fb.abs() { std::mem::swap(&mut a, &mut b); std::mem::swap(&mut fa, &mut fb); }
     }
-    Ok(b)
+    Ok((b, fa, fb))
 }
 
 /// An LU factorisation with partial pivoting of A with each row scaled to its largest entry, so a pivot is

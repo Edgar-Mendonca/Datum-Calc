@@ -17,17 +17,24 @@ export const PrintRegion = (p: { r: Region }) => <ErrorBoundary fallback={<div c
 /** The summary of checks printed first when Print › Summary of checks is on (a region of its own, id −1). */
 const SUMMARY: Region = { id: -1, kind: "text", text: "", unit: "", style: "summary", data: null };
 const summaryOn = () => !!S().ui?.print?.summary;
+/** Every check line, hidden ones and ones that could not be worked out included, with the engine's verdict (0.2.33:
+ *  the summary left those out and could say all pass). */
 const SummaryBlock = () => {
-  const checks = () => S().regions.filter(r => !r.hide).map(r => ({ r, o: outs().get(r.id) })).filter(x => x.o?.check);
-  const failed = () => checks().filter(x => !x.o!.check!.pass).length;
+  const checks = () => (out()?.calc.summary?.ids ?? []).map(id => S().regions.find(r => r.id === id)).filter((r): r is Region => !!r).map(r => ({ r, o: outs().get(r.id) }));
+  const sum = () => out()?.calc.summary;
   return (
     <div class="psum">
       <h3>Summary of checks</h3>
-      <p class="psumv" classList={{ fail: failed() > 0 }}>{checks().length === 0 ? "This sheet has no checks." : failed() ? `${failed()} of ${checks().length} checks fail.` : `All ${checks().length} checks pass.`}</p>
-      <table><tbody><For each={checks()}>{x => <tr><td><Tex s={x.o!.latex} /></td><td>{x.o!.check!.lhs} {({ "<=": "≤", ">=": "≥" } as Record<string, string>)[x.o!.check!.op] ?? x.o!.check!.op} {x.o!.check!.rhs}</td><td class="r">{ratio(x.o!.check!.ratio)}</td><td><Badge pass={x.o!.check!.pass} /></td></tr>}</For></tbody></table>
+      <p class="psumv" classList={{ fail: !sum()?.ok }}>{sum()?.text ?? ""}</p>
+      <table><tbody><For each={checks()}>{x => <tr classList={{ hid: !!x.r.hide }}>
+        <td><Show when={x.o?.latex} fallback={<span>{x.r.text}</span>}><Tex s={x.o!.latex} /></Show><Show when={x.r.hide}><span class="phid"> (hidden in print)</span></Show></td>
+        <Show when={x.o?.check && !x.o?.error} fallback={<><td colSpan={2} class="perr">Could not be worked out: {x.o?.error?.msg ?? "no result"}</td><td><span class="badge fail">⚠ NOT WORKED OUT</span></td></>}>
+          <td>{x.o!.check!.lhs} {({ "<=": "≤", ">=": "≥" } as Record<string, string>)[x.o!.check!.op] ?? x.o!.check!.op} {x.o!.check!.rhs}</td><td class="r">{ratio(x.o!.check!.ratio)}</td><td><Badge pass={x.o!.check!.pass} /></td>
+        </Show></tr>}</For></tbody></table>
     </div>
   );
 };
+
 
 const PrintRegionIn = (p: { r: Region }) => p.r.id === -1 ? <SummaryBlock /> : (
   <div class={`pr k-${p.r.kind}`} classList={{ [`s-${p.r.style}`]: !!p.r.style }}>

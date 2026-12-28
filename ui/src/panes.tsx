@@ -114,7 +114,7 @@ const Checks = () => {
   const errs = () => (out()?.calc.regions ?? []).filter(r => r.error);
   const c = () => out()?.calc;
   return (
-    <Frame title="Checks" help="checks" count={c()?.checks ? `${c()!.checks - c()!.failed} of ${c()!.checks} pass` : ""}>
+    <Frame title="Checks" help="checks" count={c()?.summary?.checks ? `${c()!.summary.pass} of ${c()!.summary.checks} pass` : ""}>
       <Show when={cs().length} fallback={<p class="muted pempty">No checks yet. A check compares a result with a limit: check P ≤ P_motor gives PASS or FAIL and the utilisation.</p>}>
         <table class="vchecks"><tbody><For each={cs()}>{r => <tr onClick={() => setSelId(r.id)} title="Go to the check"><td><Tex s={r.latex} /></td><td class="r">{ratio(r.check!.ratio)}</td><td><Badge pass={r.check!.pass} /></td></tr>}</For></tbody></table>
       </Show>
