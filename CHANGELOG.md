@@ -2,14 +2,14 @@
 
 ## 0.2.35 — 2026-12-28
 
-Every pack's scope and limits.
+Every pack's scope and limits. This release also brings the changes of 0.2.34 below, whose own release stopped before anything was published (a check of the installer could not reach GitHub).
 
 - Each of the 39 calc packs opens with a Scope and limits block: what it works out and under which assumptions, what it does not cover that an engineer might assume it does, and the basis of its formulas (the standards and textbooks it already cites).
 - Packs that are simplified versions of what a standard or a vendor governs (pipe wall, pressure vessel, short circuit, orifice metering, compressor sizing and data sheet, welds, flanges, bolts, beams, columns, box beam, voltage drop, thermal expansion, harmonics) say they are preliminary calculations: they do not show compliance with a standard or a vendor's guarantee. Their cards in File › New are marked Preliminary, and every card shows its scope when pointed at.
 - Format › Region Style › Scope and Limits gives any text region the same framed block, printed and exported (.docx and web page) as it shows.
 - A test keeps every pack's block in place and complete.
 
-## 0.2.34 — 2026-12-28
+## 0.2.34 — 2026-12-28 (published in 0.2.35)
 
 Data safety: nothing lost or overwritten without a word.
 
