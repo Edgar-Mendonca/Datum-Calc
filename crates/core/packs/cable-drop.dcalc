@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 17,
+   "kind": "text",
+   "text": "Covers: Voltage drop of a balanced three-phase load on a cable, ΔV = √3 I L (R cos φ + X sin φ), with R and X per unit length at the operating temperature, as a share of the line voltage, checked against an allowed drop.\nDoes not cover: Cable current rating and derating, short-circuit withstand, motor starting drop, harmonics, unbalanced or single-phase loads and the drop upstream of the cable are not checked. R and X are taken from the cable maker's data.\nBasis: Voltage drop approximation of IEC 60364-5-52, Annex G.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -154,7 +162,7 @@
    "data": null
   }
  ],
- "next_id": 17,
+ "next_id": 18,
  "ui": {
   "pack": {
    "id": "cable-drop",

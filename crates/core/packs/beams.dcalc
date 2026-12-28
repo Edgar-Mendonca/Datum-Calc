@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 27,
+   "kind": "text",
+   "text": "Covers: Elastic bending stress and deflection of a steel I-beam about its strong axis, for a simply supported beam under a uniform load and a cantilever under an end load, with deflection limits of L/250 and L/180 and a simplified allowable bending stress of 0.66 f_y.\nDoes not cover: Lateral-torsional buckling, local buckling, shear, web bearing, self-weight, combined loads, load factors and other support or load cases are not checked. The 0.66 f_y allowable is a simplification, not the resistance of a design code.\nBasis: Standard beam formulas for moment and deflection (Gere and Goodno, Mechanics of Materials, Appendix H; Young and Budynas, Roark's Formulas, Table 8.1).\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Section and material",
@@ -234,7 +242,7 @@
    "data": null
   }
  ],
- "next_id": 27,
+ "next_id": 28,
  "ui": {
   "pack": {
    "id": "beams",

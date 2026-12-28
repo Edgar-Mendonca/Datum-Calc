@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 32,
+      "kind": "text",
+      "text": "Covers: A simple Rankine cycle with superheat: turbine work with an isentropic efficiency, exhaust dryness, feed pump work, heat added, thermal efficiency, net power and condenser duty, with water and steam properties from IAPWS-IF97.\nDoes not cover: Reheat, regenerative feed heating, pressure losses in the boiler and piping, condensate subcooling, generator and mechanical losses, and part load are not covered. The pump work uses the incompressible approximation v Δp.\nBasis: IAPWS R7-97(2012) properties; Rankine cycle analysis from Çengel and Boles, Thermodynamics: An Engineering Approach, ch. 10.",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Inputs",
@@ -274,7 +282,7 @@
       "data": null
     }
   ],
-  "next_id": 32,
+  "next_id": 33,
   "ui": {
     "pack": {
       "id": "rankine",

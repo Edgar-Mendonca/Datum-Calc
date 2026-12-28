@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 41,
+      "kind": "text",
+      "text": "Covers: Fatigue and first-cycle yield safety factors at a shoulder fillet of a rotating solid steel shaft with fully reversed bending and steady torque: endurance limit with the surface (machined) and size Marin factors, fatigue stress-concentration factors from notch sensitivity, von Mises stresses and the modified Goodman line; also the basic L10 rating life of a ball bearing.\nDoes not cover: Other Marin factors (load, temperature, reliability, miscellaneous) are taken as 1; axial loads, varying torque, keyways, deflection and critical speed are not covered. Bearing life is the basic rating life only, without modified life factors, lubrication or equivalent load from axial force.\nBasis: Budynas and Nisbett, Shigley's Mechanical Engineering Design, §6-9, §6-10, §6-12 and §7-4; ISO 281:2007 (L10 = (C/P)³).",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Shaft and loads",
@@ -346,7 +354,7 @@
       "data": null
     }
   ],
-  "next_id": 41,
+  "next_id": 42,
   "ui": {
     "pack": {
       "id": "shaft-fatigue",

@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 25,
+   "kind": "text",
+   "text": "Covers: Steady heat loss per metre and along a line from an insulated pipe by radial conduction through the insulation in series with a combined convection-and-radiation coefficient at the outer surface; the outer surface temperature is checked for personnel protection.\nDoes not cover: The pipe wall and inside film are neglected (the pipe surface is at the fluid temperature). Wind, the variation of k and h with temperature, jacketing emissivity, the fluid's temperature drop along the line, condensation and economic thickness are not covered.\nBasis: Thermal resistances of a cylindrical wall in series (Bergman, Lavine, Incropera and DeWitt, Fundamentals of Heat and Mass Transfer, §3.3.1); contact temperature after ASTM C1055.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -218,7 +226,7 @@
    "data": null
   }
  ],
- "next_id": 25,
+ "next_id": 26,
  "ui": {
   "pack": {
    "id": "insulated-pipe",

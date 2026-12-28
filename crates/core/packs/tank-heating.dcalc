@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 22,
+   "kind": "text",
+   "text": "Covers: Time to heat a well-mixed tank of liquid from one temperature to another at constant heater power, with heat loss proportional to the temperature above ambient (constant U A and c_p), solved exactly, and the time without losses for comparison.\nDoes not cover: Stratification, heat stored in the tank wall, evaporation from the surface, varying ambient temperature and heater control are not covered; U is an input.\nBasis: Energy balance of a lumped system with a heat input (Bergman, Lavine, Incropera and DeWitt, Fundamentals of Heat and Mass Transfer, §1.3.1 and §5.3).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -194,7 +202,7 @@
    "data": null
   }
  ],
- "next_id": 22,
+ "next_id": 23,
  "ui": {
   "pack": {
    "id": "tank-heating",

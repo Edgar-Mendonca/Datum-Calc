@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 59,
+      "kind": "text",
+      "text": "Covers: Rating of a counterflow double-pipe water-to-water exchanger: film coefficients in the tube and annulus by the Gnielinski correlation with IAPWS water properties at each stream's mean temperature, the overall coefficient through the wall and a combined fouling resistance, then the duty and outlet temperatures by ε-NTU, cross-checked by LMTD.\nDoes not cover: Properties are not iterated: the mean temperatures are inputs to adjust by hand. Pressure drop, laminar and transitional flow (Gnielinski is for turbulent flow; only the tube's Reynolds number is checked, the annulus's is not), wall-temperature viscosity correction, entrance effects, other fluids and mechanical design are not covered.\nBasis: Bergman, Lavine, Incropera and DeWitt, Fundamentals of Heat and Mass Transfer, §8.5, §8.7 and §11.2–11.4; water properties from IAPWS-IF97 and IAPWS 2008/2011.",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Geometry",
@@ -490,7 +498,7 @@
       "data": null
     }
   ],
-  "next_id": 59,
+  "next_id": 60,
   "ui": {
     "pack": {
       "id": "double-pipe",

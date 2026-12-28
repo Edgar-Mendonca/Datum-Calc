@@ -591,6 +591,8 @@ tr.behind td { background: var(--err-bg); }
 .s-heading .rtxt { font-weight: 700; font-size: 15px; font-family: var(--sans); }
 .s-ref .rtxt { font-size: 12px; color: #3B4859; font-family: var(--sans); }
 .s-note .rtxt { font-style: italic; color: #3B4859; font-family: var(--sans); }
+.s-scope .rtxt { font-family: var(--sans); font-size: 12.5px; white-space: pre-line; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 7%, transparent); padding: 6px 10px; }
+.s-scope .rtxt::before, .pr.s-scope .prtext::before { content: "Scope and limits"; display: block; font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
 .cpage .cempty { border: 1px dashed var(--line3); padding: 26px; text-align: center; color: #3B4859; margin-top: 10px; }
 .cpage .cempty h3 { margin: 0 0 8px; font-size: 15px; }
 .keys2 { display: grid; grid-template-rows: repeat(3, 22px); grid-auto-flow: column; gap: 1px 2px; }
@@ -615,6 +617,7 @@ tr.behind td { background: var(--err-bg); }
 .pr.s-heading .prtext { font-weight: 700; font-size: 13.5px; }
 .pr.s-ref .prtext { font-size: 11px; color: #33404F; }
 .pr.s-note .prtext { font-style: italic; color: #33404F; }
+.pr.s-scope .prtext { font-size: 11px; white-space: pre-line; border-left: 3px solid #A8650F; background: #FBF6EE; padding: 4px 8px; color: #33404F; }
 .prefs { margin: 10px 0 2px; font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #33404F; border-top: 1px solid #C9CFD8; padding-top: 6px; }
 .pcfoot { display: flex; justify-content: space-between; border-top: 1px solid #C9CFD8; padding-top: 4px; font-size: 9.5px; color: #55606E; height: 26px; flex: none; }
 .pmeasure { position: fixed; left: -10000px; top: 0; visibility: hidden; display: flex; flex-direction: column; }
@@ -653,6 +656,7 @@ tr.behind td { background: var(--err-bg); }
 .lockmark svg { width: 16px; height: 16px; }
 .tsrc { font-size: 11px; margin: 2px 0 0; }
 .sheetpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tile .prelim { display: inline-block; margin-top: 4px; font: 600 9.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 0 6px; border-radius: 8px; }
 .dmg { margin: 6px 0 0; padding-left: 18px; max-height: 40vh; overflow: auto; }
 .texport { display: flex; justify-content: flex-end; margin: 2px 0 4px; }
 .slider { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; max-width: 520px; }

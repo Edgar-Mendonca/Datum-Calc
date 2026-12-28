@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 22,
+   "kind": "text",
+   "text": "Covers: Tight- and slack-side tensions of a flat open belt at the point of slipping, from the power, belt speed, friction coefficient and wrap on the small pulley (ratio e^(μθ)); also the driven speed and the approximate open-belt length.\nDoes not cover: Centrifugal tension is neglected, so it does not hold at high belt speeds. Belt slip and creep, initial tension, belt fatigue life, service factors, shaft and bearing loads, and V-belts or synchronous belts are not covered.\nBasis: Flat belt relations from Budynas and Nisbett, Shigley's Mechanical Engineering Design, §17-1 and §17-2.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -194,7 +202,7 @@
    "data": null
   }
  ],
- "next_id": 22,
+ "next_id": 23,
  "ui": {
   "pack": {
    "id": "belt-drive",

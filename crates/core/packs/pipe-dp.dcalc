@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 22,
+   "kind": "text",
+   "text": "Covers: Pressure drop and head loss of turbulent, incompressible flow in a straight pipe by Darcy–Weisbach, with the friction factor solved from the Colebrook equation and fittings added as a total loss coefficient K; the velocity is checked against a limit.\nDoes not cover: Laminar and transitional flow, compressible flow, two-phase flow, elevation change and the variation of fluid properties along the line are not covered. The K values are inputs.\nBasis: Colebrook (J. Inst. Civil Eng. 11, 1939); White, Fluid Mechanics, §6.6–6.9.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -194,7 +202,7 @@
    "data": null
   }
  ],
- "next_id": 22,
+ "next_id": 23,
  "ui": {
   "pack": {
    "id": "pipe-dp",

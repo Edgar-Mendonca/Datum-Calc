@@ -49,7 +49,7 @@ pub static PACKS: [Pack; 39] = [
 
 /// A pack card for File › New from pack.
 #[derive(Serialize)]
-pub struct Card { pub id: &'static str, pub name: String, pub field: String, pub desc: String, pub checks: usize, pub regions: usize }
+pub struct Card { pub id: &'static str, pub name: String, pub field: String, pub desc: String, pub checks: usize, pub regions: usize, pub scope: String, pub preliminary: bool }
 
 /// The Getting Started sheet (Help › Getting Started, File › Home): it teaches the app by example.
 pub static GETTING_STARTED: Pack = Pack { id: "getting-started", json: include_str!("../packs/getting-started.dcalc") };
@@ -63,6 +63,9 @@ pub fn cards() -> Vec<Card> {
         let s = Sheet::from_json(p.json).ok()?;
         let pk = &s.ui["pack"];
         let txt = |k: &str| pk[k].as_str().unwrap_or("").to_string();
-        Some(Card { id: p.id, name: s.name.clone(), field: txt("field"), desc: txt("desc"), checks: s.regions.iter().filter(|r| r.kind == crate::Kind::Check).count(), regions: s.regions.len() })
+        // The pack's scope block (0.2.35): what it covers, for the card; whether it is a preliminary calculation.
+        let scope = s.regions.iter().find(|r| r.style == "scope").map(|r| r.text.clone()).unwrap_or_default();
+        let preliminary = scope.contains("Preliminary calculation");
+        Some(Card { id: p.id, name: s.name.clone(), field: txt("field"), desc: txt("desc"), checks: s.regions.iter().filter(|r| r.kind == crate::Kind::Check).count(), regions: s.regions.len(), scope, preliminary })
     }).collect()
 }

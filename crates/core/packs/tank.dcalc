@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 18,
+   "kind": "text",
+   "text": "Covers: Total and working volume, liquid mass, hydrostatic pressure at the bottom above atmosphere and fill time of a vertical cylindrical tank with a flat bottom, filled at a constant flow.\nDoes not cover: Shell and bottom thickness, roof volume, nozzles, vapour space pressure, wind and seismic loads and foundation design are not covered.\nBasis: Geometry of a right circular cylinder and hydrostatic pressure p = ρ g h (White, Fluid Mechanics, §2.3).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -162,7 +170,7 @@
    "data": null
   }
  ],
- "next_id": 18,
+ "next_id": 19,
  "ui": {
   "pack": {
    "id": "tank",

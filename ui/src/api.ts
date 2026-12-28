@@ -36,4 +36,4 @@ export interface SheetOut { regions: RegionOut[]; vars: VarOut[]; checks: number
 export interface Lists { units: [string, string, string, string][]; aliases?: string[]; constants: [string, string][]; functions: [string, string][]; groups: [string, [string, string][]][] }
 export interface TableOut { cols: { name: string; tex: string; unit: string; formula: string; cells: string[]; error: string }[]; rows: number; source?: string }
 export interface TableData { cols: { name: string; unit: string; formula: string }[]; rows: string[][] }
-export interface PackCard { id: string; name: string; field: string; desc: string; checks: number; regions: number }
+export interface PackCard { id: string; name: string; field: string; desc: string; checks: number; regions: number; scope?: string; preliminary?: boolean }

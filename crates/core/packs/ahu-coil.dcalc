@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 48,
+      "kind": "text",
+      "text": "Covers: Humidity ratio and enthalpy of the outdoor, return, mixed and coil-leaving air at sea-level pressure, with the outdoor wet bulb and the room and supply dew points; the mixed state from a dry-air mass balance; the coil's total load net of the condensate energy, its sensible part and the sensible heat ratio, checked against the rated capacity, for dehumidification and for supply air drier than the room; also the duct velocity and the equivalent round diameter of a rectangular duct.\nDoes not cover: The coil itself is not designed or rated (rows, fins, chilled-water flow, bypass factor): the leaving state and rated capacity are inputs. Fan heat, duct gains and pressure drop, altitude other than sea level and part-load operation are not included.\nBasis: Ideal-gas psychrometric relations of the ASHRAE Handbook, Fundamentals (2017), ch. 1, with saturation pressure from IAPWS R7-97 and R14-08; equivalent duct diameter from ASHRAE Fundamentals ch. 21.",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Air states",
@@ -402,7 +410,7 @@
       "data": null
     }
   ],
-  "next_id": 48,
+  "next_id": 49,
   "ui": {
     "pack": {
       "id": "ahu-coil",

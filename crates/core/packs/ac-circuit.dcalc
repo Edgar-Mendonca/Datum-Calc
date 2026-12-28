@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 30,
+   "kind": "text",
+   "text": "Covers: Current and power factor of a single-phase series R–L load at one frequency, with and without a capacitor in parallel, and the complex power with the capacitor, by phasors at steady state; the supply current is checked against the circuit rating and the power factor against the supplier's minimum.\nDoes not cover: Harmonics, transients and switching of the capacitor, supply impedance and voltage drop, three-phase loads, and the capacitor's tolerance and rating are not considered. Component values are taken as constant.\nBasis: Phasor analysis and complex power S = V I* (Nilsson and Riedel, Electric Circuits, ch. 9 and 10).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -258,7 +266,7 @@
    "data": null
   }
  ],
- "next_id": 30,
+ "next_id": 31,
  "ui": {
   "pack": {
    "id": "ac-circuit",

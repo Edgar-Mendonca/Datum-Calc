@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 23,
+   "kind": "text",
+   "text": "Covers: Duty of a counter-current exchanger from the hot side, the cooling-water flow from the cold-side temperature rise, the LMTD from the terminal differences, and the area needed from Q = U A F LMTD with constant specific heats and a given overall coefficient.\nDoes not cover: The overall coefficient and the correction factor F are inputs, not worked out; film coefficients, fouling, pressure drop, phase change and mechanical design are not covered.\nBasis: Energy balance and log mean temperature difference (Incropera et al., Fundamentals of Heat and Mass Transfer, §11.3).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -202,7 +210,7 @@
    "data": null
   }
  ],
- "next_id": 23,
+ "next_id": 24,
  "ui": {
   "pack": {
    "id": "hx-lmtd",

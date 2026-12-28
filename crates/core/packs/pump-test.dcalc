@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 19,
+      "kind": "text",
+      "text": "Covers: A quadratic pump head curve fitted by least squares to test points, a system curve of static head plus a friction term through the design point, and the operating point where they meet.\nDoes not cover: Efficiency, power and NPSH are not worked out; test data are not corrected to rated speed or to a standard test procedure, and the fit is not reliable outside the tested flows.\nBasis: Pump and system curves (Karassik et al., Pump Handbook, ch. 2); least squares by the QR method (Golub and Van Loan, Matrix Computations, §5.3).",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "table",
       "text": "Pump test",
@@ -209,7 +217,7 @@
       "data": null
     }
   ],
-  "next_id": 19,
+  "next_id": 20,
   "ui": {
     "pack": {
       "id": "pump-test",

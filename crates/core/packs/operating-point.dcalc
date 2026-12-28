@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 20,
+   "kind": "text",
+   "text": "Covers: Operating point of a pump where its curve, interpolated linearly between data-sheet points, meets a system curve of static head plus friction rising with the square of the flow; the shaft power there from an assumed efficiency.\nDoes not cover: Efficiency is a single input, not read from the curve. NPSH, speed or impeller changes, parallel or series pumps, viscosity correction and flows outside the data-sheet points are not covered.\nBasis: Pump and system curves (Karassik et al., Pump Handbook, §2.3); numerical root finding.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -213,7 +221,7 @@
    "data": null
   }
  ],
- "next_id": 20,
+ "next_id": 21,
  "ui": {
   "pack": {
    "id": "operating-point",

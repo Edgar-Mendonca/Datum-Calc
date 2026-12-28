@@ -51,7 +51,7 @@ const NewPage = () => {
       <h2>Calc packs</h2>
       <p class="muted">Ready sheets with the inputs at the top (highlighted), the results and checks below and the references at the end. Change the inputs to your case. Each pack is checked against a hand calculation in Datum Calc's tests.</p>
       <For each={fields()}>{f => <><h3 class="packf">{f}</h3><div class="tiles packs">
-        <For each={(packs() ?? []).filter(p => p.field === f)}>{p => <button class="tile" onClick={() => C.pack(p.id)}><div class="pic"><Mini seed={p.id} regions={p.regions} checks={p.checks} /><small>{p.checks} check{p.checks > 1 ? "s" : ""}</small></div><b>{p.name}</b><span>{p.desc}</span></button>}</For>
+        <For each={(packs() ?? []).filter(p => p.field === f)}>{p => <button class="tile" title={p.scope || p.desc} onClick={() => C.pack(p.id)}><div class="pic"><Mini seed={p.id} regions={p.regions} checks={p.checks} /><small>{p.checks} check{p.checks > 1 ? "s" : ""}</small></div><b>{p.name}</b><span>{p.desc}</span><Show when={p.preliminary}><em class="prelim" title="A simplified calculation: it does not show compliance with a code or a vendor's guarantee">Preliminary</em></Show></button>}</For>
       </div></>}</For>
     </div>
   );
@@ -101,7 +101,7 @@ const Home = () => {
         <Section t={`Calc packs · ${packs()?.length ?? ""}`} extra={<><div class="chips" role="group" aria-label="Field"><For each={fields()}>{f => <button classList={{ on: field() === f }} aria-pressed={field() === f} onClick={() => setField(f)}>{f}</button>}</For></div>
           <input class="psearch" type="search" placeholder="Find a pack" aria-label="Find a pack" value={q()} onInput={e => setQ(e.currentTarget.value)} /></>}>
           <div class="tiles">
-            <For each={shown()} fallback={<p class="muted">No pack matches.</p>}>{p => <button class="tile" onClick={() => C.pack(p.id)}><div class="pic"><Mini seed={p.id} regions={p.regions} checks={p.checks} /></div><b>{p.name}</b><span>{p.desc}</span><em>{p.field} · {p.checks} check{p.checks === 1 ? "" : "s"}</em></button>}</For>
+            <For each={shown()} fallback={<p class="muted">No pack matches.</p>}>{p => <button class="tile" title={p.scope || p.desc} onClick={() => C.pack(p.id)}><div class="pic"><Mini seed={p.id} regions={p.regions} checks={p.checks} /></div><b>{p.name}</b><span>{p.desc}</span><em>{p.field} · {p.checks} check{p.checks === 1 ? "" : "s"}</em><Show when={p.preliminary}><em class="prelim" title="A simplified calculation: it does not show compliance with a code or a vendor's guarantee">Preliminary</em></Show></button>}</For>
           </div>
         </Section>
         <Section t="Learn and plan">

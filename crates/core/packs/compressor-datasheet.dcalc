@@ -24,7 +24,7 @@
  },
  "units": "SI",
  "digits": 4,
- "next_id": 56,
+ "next_id": 57,
  "ui": {
   "pack": {
    "id": "compressor-datasheet",
@@ -47,6 +47,14 @@
    "text": "Operating conditions and performance curves of a two-section centrifugal compressor, laid out like the API 617 data sheet. Type the process data in the input tables, one row per case (row 1 is the rated case); Calc works out the inlet volume flow, polytropic head, discharge temperature and power of each section, the train power with the API tolerance, and draws the performance map from the vendor's 100 % speed curve by the fan laws. Service, tag and item numbers go in the title block. Every value here is an example.",
    "unit": "",
    "style": "note",
+   "data": null
+  },
+  {
+   "id": 56,
+   "kind": "text",
+   "text": "Covers: For each case of a two-section centrifugal compressor: inlet density and volume flow, standard flow, polytropic head with the mean Z and mean k of suction and discharge, discharge temperature along p·vⁿ = constant, gas power and the train power with mechanical losses and a +4 % tolerance. The section 1 performance map at other speeds is drawn from quadratics fitted to the vendor's 100 % speed curve, extrapolated by the fan laws, with a parabolic surge line.\nDoes not cover: The gas is treated with mean Z and k, not an equation of state; the gas analysis only gives a molecular weight to compare with the MW typed for each case; it does not feed the calculation. Only section 1 has curves; the map assumes the same inlet conditions at all speeds. Rotor dynamics, seals, stonewall, sidestreams, intercooler design and the vendor's own guarantees are not covered.\nBasis: Data sheet layout and power tolerance after API 617, 9th ed.; polytropic head, discharge temperature, fan laws and surge from R. N. Brown, Compressors: Selection and Sizing, ch. 2 and 5; least-squares quadratic fits.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "unit": "",
+   "style": "scope",
    "data": null
   },
   {

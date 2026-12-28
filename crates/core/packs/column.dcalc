@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 21,
+   "kind": "text",
+   "text": "Covers: Euler critical load of a pinned–pinned (or user K factor) steel column about its weak axis, its critical stress, slenderness and radius of gyration; checks the load against the critical load divided by a safety factor, and that the critical stress is below yield so that elastic buckling applies.\nDoes not cover: Inelastic buckling, initial imperfections and residual stresses, buckling curves of design codes, eccentric loads and combined bending, torsional and local buckling are not covered. A column that passes here may still fail a code check.\nBasis: Euler buckling with effective lengths (Gere and Goodno, Mechanics of Materials, §11.4–11.5; Timoshenko and Gere, Theory of Elastic Stability, ch. 2).\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -186,7 +194,7 @@
    "data": null
   }
  ],
- "next_id": 21,
+ "next_id": 22,
  "ui": {
   "pack": {
    "id": "column",

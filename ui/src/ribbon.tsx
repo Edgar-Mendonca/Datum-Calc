@@ -123,8 +123,8 @@ const fitRibbon = (el: HTMLElement) => {
   new MutationObserver(() => requestAnimationFrame(fit)).observe(el, { childList: true, subtree: false });
 };
 
-const STYLES: [string, string][] = [["", "Normal"], ["input", "Input (highlighted)"], ["heading", "Heading"], ["ref", "Reference"], ["note", "Note"]];
-const SICON: Record<string, string> = { "": "normal", input: "input", heading: "heading", ref: "ref", note: "note" };
+const STYLES: [string, string][] = [["", "Normal"], ["input", "Input (highlighted)"], ["heading", "Heading"], ["ref", "Reference"], ["note", "Note"], ["scope", "Scope and Limits"]];
+const SICON: Record<string, string> = { "": "normal", input: "input", heading: "heading", ref: "ref", note: "note", scope: "note" };
 const sel = () => out()?.sheet.regions.find(r => r.id === selId());
 /** Lock or unlock every region in one step (0.2.31). */
 const lockAll = async (on: boolean) => {

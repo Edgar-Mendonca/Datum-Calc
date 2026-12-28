@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 27,
+      "kind": "text",
+      "text": "Covers: Darcy friction factor and pressure drop of incompressible flow in a straight pipe in any regime: 64/Re below Re = 2300, otherwise the Colebrook equation iterated to convergence; transitional flow (2300 to 4000) is taken as turbulent.\nDoes not cover: Results in the transitional range are uncertain. Fittings, elevation, compressible and two-phase flow, and non-Newtonian fluids are not covered.\nBasis: Laminar f = 64/Re and the Colebrook equation (Colebrook, 1939; White, Fluid Mechanics, §6.4 and §6.7–6.8).",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Inputs",
@@ -234,7 +242,7 @@
       "data": null
     }
   ],
-  "next_id": 27,
+  "next_id": 28,
   "ui": {
     "pack": {
       "id": "pipe-regimes",

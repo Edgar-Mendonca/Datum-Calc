@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 19,
+   "kind": "text",
+   "text": "Covers: Hydraulic, shaft and electrical input power of a pump at its rated point, P = ρ g Q H, for a liquid of constant density, and the motor size from a margin over the shaft power, checked against the selected motor.\nDoes not cover: NPSH, off-design operation, end-of-curve power, viscosity correction, start-up torque and the variation of efficiencies with load are not covered.\nBasis: Hydraulic and brake power (White, Fluid Mechanics, §11.2); driver sizing margins (Karassik et al., Pump Handbook, ch. 2).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -170,7 +178,7 @@
    "data": null
   }
  ],
- "next_id": 19,
+ "next_id": 20,
  "ui": {
   "pack": {
    "id": "pump-power",

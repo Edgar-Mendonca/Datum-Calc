@@ -55,6 +55,7 @@ export const fileName = (ext: string) => {
 const region = (r: Region, pics: Map<number, { src: string }>): string => {
   const o = out()?.calc.regions.find(x => x.id === r.id);
   if (r.kind === "text") {
+    if (r.style === "scope") return `<div class="scope"><b>Scope and limits</b>${r.text.split("\n").filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
     const tag = r.style === "heading" ? "h2" : r.style === "subheading" ? "h3" : "p";
     return r.text.split("\n").filter(l => l.trim()).map(l => `<${tag} class="${esc(r.style)}">${esc(l)}</${tag}>`).join("");
   }
@@ -105,7 +106,7 @@ export const exportHtml = async () => {
   const s = S(), t = s.title, pics = await plots();
   const field = (l: string, v: string) => `<td><small>${l}</small><br>${esc(v || "—")}</td>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(t.title || s.name)}</title>
-<style>body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2733;max-width:860px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;margin:.4rem 0}td,th{border:1px solid #C9D1DA;padding:.25rem .6rem;text-align:left;vertical-align:top}th{background:#F3F5F7}.tb td{min-width:8rem}.tb small{color:#5B6878}h2{margin:1.4rem 0 .3rem}h3{margin:1rem 0 .2rem}.note{color:#5B6878;font-style:italic;margin-left:1rem}.ref{color:#5B6878;font-size:.9em}.input{background:#FFF6E0}.line{margin:.35rem 0}.pass{color:#1E7B34}.fail{color:#B42318}.muted{color:#5B6878;font-size:.9em}.err{color:#B42318}figure{margin:.6rem 0}figure img{max-width:100%}.logo{max-height:60px;margin-bottom:.4rem}math{font-size:1.1em}</style></head><body>
+<style>body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2733;max-width:860px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;margin:.4rem 0}td,th{border:1px solid #C9D1DA;padding:.25rem .6rem;text-align:left;vertical-align:top}th{background:#F3F5F7}.tb td{min-width:8rem}.tb small{color:#5B6878}h2{margin:1.4rem 0 .3rem}h3{margin:1rem 0 .2rem}.note{color:#5B6878;font-style:italic;margin-left:1rem}.ref{color:#5B6878;font-size:.9em}.input{background:#FFF6E0}.scope{border-left:3px solid #A8650F;background:#FBF6EE;padding:.3rem .7rem;margin:.6rem 0}.scope b{font-size:.75em;letter-spacing:.08em;text-transform:uppercase}.scope p{margin:.15rem 0}.line{margin:.35rem 0}.pass{color:#1E7B34}.fail{color:#B42318}.muted{color:#5B6878;font-size:.9em}.err{color:#B42318}figure{margin:.6rem 0}figure img{max-width:100%}.logo{max-height:60px;margin-bottom:.4rem}math{font-size:1.1em}</style></head><body>
 ${/^data:image\//.test(t.logo) ? `<img class="logo" src="${esc(t.logo)}" alt="">` : ""}
 <table class="tb"><tr>${field("Project", t.project)}${field("Calc number", t.number)}${field("Title", t.title || s.name)}${field("Revision", t.rev)}</tr><tr>${field("Prepared by", t.by)}${field("Checked by", t.checked)}${field("Company", t.company)}${field("Date", t.date)}</tr>${t.client ? `<tr>${field("Client", t.client)}</tr>` : ""}</table>
 ${s.ui?.print?.summary ? summary() : ""}

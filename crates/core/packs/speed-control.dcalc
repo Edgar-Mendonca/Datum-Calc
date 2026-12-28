@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 38,
+      "kind": "text",
+      "text": "Covers: Linear transfer-function model of a permanent-magnet DC motor driving an inertia against viscous friction, closed by a PI speed controller; poles, steady gain, overshoot, settling and rise time of the step response and the phase margin; overshoot, settling time and phase margin are checked against requirements.\nDoes not cover: Voltage and current limits (saturation and integrator wind-up), load torque disturbances, Coulomb friction, sensor dynamics and sampling of a digital controller are not modelled.\nBasis: DC motor model, step response and stability margins (Franklin, Powell and Emami-Naeini, Feedback Control of Dynamic Systems, §2.3, §3.4 and §6.4; Ogata, Modern Control Engineering, §5.3 and §8.2).",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Motor and load",
@@ -322,7 +330,7 @@
       "data": null
     }
   ],
-  "next_id": 38,
+  "next_id": 39,
   "ui": {
     "pack": {
       "id": "speed-control",

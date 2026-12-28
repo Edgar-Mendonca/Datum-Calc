@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 21,
+   "kind": "text",
+   "text": "Covers: Rate, deflection and corrected shear stress (Bergsträsser factor) of a helical compression spring of music wire under a static load, checked against a static allowable of 45 % of the wire's tensile strength, S_ut = A/d^m, without set removal.\nDoes not cover: Fatigue under cyclic load, buckling, solid height and clash allowance, surge (natural frequency), end conditions and other wire materials are not covered.\nBasis: Budynas and Nisbett, Shigley's Mechanical Engineering Design, §10-1 to §10-3 and Tables 10-4 to 10-6.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -186,7 +194,7 @@
    "data": null
   }
  ],
- "next_id": 21,
+ "next_id": 22,
  "ui": {
   "pack": {
    "id": "spring",

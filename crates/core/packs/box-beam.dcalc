@@ -24,7 +24,7 @@
   },
   "units": "SI",
   "digits": 4,
-  "next_id": 33,
+  "next_id": 34,
   "ui": {
     "pack": {
       "id": "box-beam",
@@ -47,6 +47,14 @@
       "text": "A simply supported beam of welded or cold-formed rectangular hollow section carries a uniform load. The sheet finds the width, depth and wall of the lightest section that is strong enough, stiff enough and not too slender in its walls, with a depth limited by the headroom and to two and a half times the width for lateral stability, and shows which limits govern. Bending stress from the elastic modulus, deflection of a simply supported beam under a uniform load, and wall slenderness limits for class 3 sections in the manner of EN 1993-1-1, table 5.2.",
       "unit": "",
       "style": "note",
+      "data": null
+    },
+    {
+      "id": 33,
+      "kind": "text",
+      "text": "Covers: Finds the width, depth and wall of the lightest rectangular hollow section for a simply supported beam under a uniform load, subject to elastic bending strength, a service deflection limit, wall width-to-thickness limits for class 3 sections, a thinnest wall, a headroom limit and a depth of at most 2.5 times the width. Square corners are assumed.\nDoes not cover: Shear, lateral-torsional buckling, web crippling under point loads, welds, corner radii and self-weight are not checked. The section is continuous in size, so a stocked section must be chosen and checked again; this is not a full design to EN 1993-1-1.\nBasis: Numerical minimisation of the steel area with constraints in the manner of EN 1993-1-1:2005, 6.2.5 (elastic bending resistance) and table 5.2 (width-to-thickness limits); deflection 5wL⁴/(384EI).\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+      "unit": "",
+      "style": "scope",
       "data": null
     },
     {

@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 31,
+      "kind": "text",
+      "text": "Covers: Mass and volume flow of water through a square-edged orifice plate with flange tappings from the measured differential pressure, with the discharge coefficient worked out with the flow (Reader-Harris/Gallagher), water properties from IAPWS, the limits of β and Reynolds number, and the permanent pressure loss.\nDoes not cover: Only part of the limits of use is checked (β ≤ 0.75 and Re_D ≥ 5000); upstream straight lengths, pipe roughness, plate thickness and edge, thermal expansion of the bore and measurement uncertainty are not. It is for a liquid; gas expansibility is not set up here.\nBasis: ISO 5167-2:2003, §5.3.1, §5.3.2 and §5.4; White, Fluid Mechanics, §6.12; water properties from IAPWS.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Inputs",
@@ -266,7 +274,7 @@
       "data": null
     }
   ],
-  "next_id": 31,
+  "next_id": 32,
   "ui": {
     "pack": {
       "id": "orifice-meter",

@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 22,
+   "kind": "text",
+   "text": "Covers: Torque from power and speed, surface shear stress, minimum diameter for an allowable shear stress and angle of twist of a solid circular shaft in pure torsion.\nDoes not cover: Bending and combined stresses, fatigue (only through the chosen allowable), keyway stress concentration, critical speed, hollow shafts and bearings are not covered.\nBasis: Torsion of circular bars (Gere and Goodno, Mechanics of Materials, §3.3–3.7; Budynas and Nisbett, Shigley's, §3-12).",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -194,7 +202,7 @@
    "data": null
   }
  ],
- "next_id": 22,
+ "next_id": 23,
  "ui": {
   "pack": {
    "id": "shaft",

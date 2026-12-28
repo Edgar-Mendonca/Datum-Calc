@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 22,
+   "kind": "text",
+   "text": "Covers: Free thermal growth of a straight pipe between anchors, ΔL = α L ΔT, and the axial stress and end force if both ends were fully restrained; the growth is checked against what the expansion loop can take.\nDoes not cover: The expansion loop itself is not analysed (its flexibility, stresses and anchor loads), nor the displacement stress range, sustained loads, friction at supports or fatigue of a piping code; α is a single constant value.\nBasis: Thermal stress in a restrained bar (Timoshenko and Goodier, Theory of Elasticity, §150); α for carbon steel from ASME B31.3 Table C-1.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -194,7 +202,7 @@
    "data": null
   }
  ],
- "next_id": 22,
+ "next_id": 23,
  "ui": {
   "pack": {
    "id": "thermal-expansion",

@@ -42,6 +42,14 @@
       "data": null
     },
     {
+      "id": 19,
+      "kind": "text",
+      "text": "Covers: Level and outflow of an open tank of constant section draining through a sharp-edged orifice in its floor by Torricelli's law with a constant discharge coefficient, solved in time and checked against the exact solution.\nDoes not cover: Outlet piping losses, a pressurised tank, tanks of varying section, vortexing at low levels and variation of the discharge coefficient are not covered.\nBasis: Torricelli's law and orifice discharge coefficients (White, Fluid Mechanics, §3.7 and §6.12); numerical integration of the level equation.",
+      "unit": "",
+      "style": "scope",
+      "data": null
+    },
+    {
       "id": 3,
       "kind": "text",
       "text": "Inputs",
@@ -170,7 +178,7 @@
       "data": null
     }
   ],
-  "next_id": 19,
+  "next_id": 20,
   "ui": {
     "pack": {
       "id": "tank-drain",

@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 23,
+   "kind": "text",
+   "text": "Covers: Split of a total flow between two pipes joining the same two points, solving together for equal Darcy–Weisbach pressure drop and the sum of the flows, with fixed (fully turbulent) friction factors; the velocities are checked against a limit.\nDoes not cover: Friction factors are inputs and do not change with the flow; fittings, elevation, more than two branches and a network with pumps are not covered.\nBasis: Darcy–Weisbach and pipes in parallel (White, Fluid Mechanics, §6.6 and §6.9); simultaneous solution of the two equations.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -202,7 +210,7 @@
    "data": null
   }
  ],
- "next_id": 23,
+ "next_id": 24,
  "ui": {
   "pack": {
    "id": "parallel-pipes",

@@ -38,7 +38,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Home shows every pack with a picture", (await homePacks()) === 39 && (await p.$$(".hsec .tile .pic svg:not(.ic)")).length === 39);
   await p.click(".chips button:text-is('Electrical')"); await p.waitForTimeout(100);
   const elec = await homePacks();
-  check("a field chip filters the packs", elec > 0 && elec < 39 && (await p.$$eval(".hsec .tiles:not(.big) .tile em", e => e.every(x => x.textContent.startsWith("Electrical")))));
+  check("a field chip filters the packs", elec > 0 && elec < 39 && (await p.$$eval(".hsec .tiles:not(.big) .tile em:not(.prelim)", e => e.every(x => x.textContent.startsWith("Electrical")))));
   await p.click(".chips button:text-is('All')"); await p.fill(".psearch", "pump power"); await p.waitForTimeout(100);
   check("the search finds a pack", (await homePacks()) >= 1 && (await p.textContent(".hsec .tiles:not(.big)")).includes("Pump power"));
   await p.fill(".psearch", ""); await p.waitForTimeout(50);

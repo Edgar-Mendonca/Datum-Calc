@@ -42,6 +42,14 @@
    "data": null
   },
   {
+   "id": 19,
+   "kind": "text",
+   "text": "Covers: Electrical input, full-load current, apparent and reactive power and starting current of a three-phase induction motor at rated output, from given efficiency, power factor and locked-rotor current ratio; the full-load current is checked against the cable rating.\nDoes not cover: Part-load operation, starting voltage drop and starting time, torque, slip, duty cycles, derating for ambient or altitude and the motor's protection are not covered. Efficiency and power factor are nameplate inputs.\nBasis: Induction motor power relations (Chapman, Electric Machinery Fundamentals, ch. 6); ratings after IEC 60034-1.",
+   "unit": "",
+   "style": "scope",
+   "data": null
+  },
+  {
    "id": 3,
    "kind": "text",
    "text": "Inputs",
@@ -170,7 +178,7 @@
    "data": null
   }
  ],
- "next_id": 19,
+ "next_id": 20,
  "ui": {
   "pack": {
    "id": "motor",

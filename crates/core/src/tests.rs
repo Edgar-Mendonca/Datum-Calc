@@ -2504,7 +2504,7 @@ fn word_export() {
         }).collect()
     }
     let mut s = crate::packs::sheet("rankine").unwrap();
-    s.regions[4].hide = true; // T_1 = 400 °C, left out of the export
+    s.regions.iter_mut().find(|r| r.text.contains("turbine inlet temperature")).unwrap().hide = true; // T_1 = 400 °C, left out of the export
     let o = eval::run(&s);
     let z = crate::docx::document(&s, &o, &Default::default());
     let p = parts(&z);
@@ -3262,4 +3262,30 @@ fn data_safety_review_cases() {
     v["next_id"] = serde_json::json!(-1);
     let (s, notes) = Sheet::from_json_report(&v.to_string()).unwrap();
     assert!(notes.is_empty() && s.next_id >= 2, "{notes:?}");
+}
+
+/// Every pack says what it covers, what it does not and its basis, near the top; the simplified versions of what a
+/// standard or a vendor governs say they are preliminary, and their cards show it (0.2.35).
+#[test]
+fn every_pack_states_its_scope() {
+    for card in crate::packs::cards() {
+        let s = crate::packs::sheet(card.id).unwrap();
+        let scopes: Vec<(usize, &Region)> = s.regions.iter().enumerate().filter(|(_, r)| r.style == "scope").collect();
+        assert_eq!(scopes.len(), 1, "{}: one scope block", card.id);
+        let (at, r) = scopes[0];
+        assert!(at <= 3 && r.kind == Kind::Text, "{}: near the top, as text", card.id);
+        let lines: Vec<&str> = r.text.lines().collect();
+        assert!(lines.len() >= 3 && lines[0].starts_with("Covers: ") && lines[1].starts_with("Does not cover: ") && lines[2].starts_with("Basis: "), "{}", card.id);
+        assert_eq!(card.preliminary, r.text.contains("\nPreliminary calculation: "), "{}", card.id);
+        assert!(!card.scope.is_empty());
+    }
+    let pre: Vec<&str> = crate::packs::cards().into_iter().filter(|c| c.preliminary).map(|c| c.id).collect();
+    for id in ["pipe-wall", "pressure-vessel", "short-circuit", "orifice-meter", "compressor", "compressor-datasheet", "box-beam", "fillet-weld", "flange-bolts"] {
+        assert!(pre.contains(&id), "{id} is preliminary");
+    }
+    assert!(!pre.contains(&"pump-power") && !pre.contains(&"ac-circuit"));
+    // The .docx carries the block, framed, under its heading.
+    let s = crate::packs::sheet("pipe-wall").unwrap();
+    let doc = String::from_utf8_lossy(&crate::docx::document(&s, &eval::run(&s), &Default::default())).into_owned();
+    assert!(doc.contains("w:styleId=\"Scope\"") && doc.contains(">Scope and limits<") && doc.contains("Preliminary calculation"));
 }
