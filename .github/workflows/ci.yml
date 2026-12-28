@@ -101,6 +101,7 @@ jobs:
         shell: pwsh
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           npm i --no-save playwright@1.63.0
           $v = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value

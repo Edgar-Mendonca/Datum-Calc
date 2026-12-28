@@ -12,7 +12,10 @@ $data = Join-Path $env:APPDATA "com.edgarmendonca.datumcalc"
 $Installer = (Resolve-Path $Installer).Path
 
 # 1. The previous release, from GitHub, as a user has it today.
-$rel = Invoke-RestMethod "https://api.github.com/repos/Edgar-Mendonca/Datum-Calc/releases/latest" -Headers @{ "User-Agent" = "datum-calc-ci" }
+# With the workflow's token when there is one: a shared runner's anonymous requests can run out of GitHub's limit.
+$headers = @{ "User-Agent" = "datum-calc-ci" }
+if ($env:GITHUB_TOKEN) { $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+$rel = Invoke-RestMethod "https://api.github.com/repos/Edgar-Mendonca/Datum-Calc/releases/latest" -Headers $headers
 $asset = $rel.assets | Where-Object name -like "*-setup.exe" | Select-Object -First 1
 $old = Join-Path $env:RUNNER_TEMP $asset.name
 Invoke-WebRequest $asset.browser_download_url -OutFile $old
