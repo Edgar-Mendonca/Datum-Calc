@@ -3175,3 +3175,91 @@ fn integrity_review_cases() {
     let m = eval::run(&s).summary;
     assert_eq!((m.checks, m.pass, m.ok, m.ids.len()), (1, 1, true, 1));
 }
+
+/// Damaged files open as a copy with what was lost said; saving never writes over a file changed elsewhere unasked (0.2.34).
+#[test]
+fn damaged_files_and_safe_saving() {
+    use crate::Doc;
+    use serde_json::json;
+    let dir = std::env::temp_dir().join(format!("datum-calc-safe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // A good file reads exactly, with nothing to say, and keeps its path.
+    let mut d = Doc::new(sheet(&["P = 10 kW", "check P <= 20 kW"]));
+    let good = dir.join("good.dcalc");
+    d.save(&good, false).unwrap();
+    let (d2, notes) = Doc::open_report(&good).unwrap();
+    assert!(notes.is_empty() && d2.path.as_deref() == Some(good.as_path()) && !d2.dirty);
+    // A region that cannot be read, a field of the wrong type, a table over the limit, bytes that are not text: each said.
+    let mut v: serde_json::Value = serde_json::from_str(&d.s.json()).unwrap();
+    v["regions"][1]["kind"] = json!("nonsense");
+    v["digits"] = json!("many");
+    v["regions"].as_array_mut().unwrap().push(json!({ "id": 7, "kind": "table", "text": "Data", "data": { "cols": [{ "name": "a" }], "rows": vec![json!(["1"]); 2100] } }));
+    let mut bytes = v.to_string().into_bytes();
+    let k = bytes.windows(3).position(|w| w == b"P =").unwrap();
+    bytes.splice(k + 3..k + 3, [0xFFu8]);
+    let bad = dir.join("bad.dcalc");
+    std::fs::write(&bad, &bytes).unwrap();
+    let (d3, notes) = Doc::open_report(&bad).unwrap();
+    let all = notes.join("\n");
+    assert!(all.contains("not text") && all.contains("Region 2 (“check P <= 20 kW”) could not be read") && all.contains("number of figures") && all.contains("2100 rows"), "{all}");
+    assert!(d3.path.is_none() && d3.dirty, "opens as an unsaved copy, not over the original");
+    assert_eq!(std::fs::read(&bad).unwrap(), bytes, "the original is not changed");
+    // Saving over the file it came from checks it is still the version read.
+    let mut a = Doc::open(&good).unwrap();
+    std::fs::write(&good, "{\"name\": \"changed elsewhere\"}").unwrap();
+    assert_eq!(a.save(&good, false).unwrap_err(), crate::sheet::CHANGED);
+    a.save(&good, true).unwrap();
+    a.s.name = "again".into();
+    a.save(&good, false).unwrap();
+    // A sheet with no fingerprint of the file (a recovered one) asks before replacing it.
+    let mut r = Doc::open(&good).unwrap();
+    r.disk = None;
+    assert!(r.save(&good, false).is_err());
+    // Save As to another file needs no check; no temporary files are left behind.
+    r.save(&dir.join("other.dcalc"), false).unwrap();
+    let left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.contains("saving")).collect();
+    assert!(left.is_empty(), "{left:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A table read from a file says where it came from, and warns when workbook cells held formulas (0.2.34).
+#[test]
+fn table_source_and_formula_cells() {
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 1, kind: Kind::Table, text: "Pump".into(), data: serde_json::json!({ "cols": [{ "name": "Q", "unit": "m^3/h" }], "rows": [["50"], ["100"]], "source": { "file": "pump.xlsx", "sheet": "Data", "range": "B3:B5", "formulas": 2, "read": "28-Dec-2026" } }), ..Default::default() });
+    let o = eval::run(&s);
+    let r = &o.regions[0];
+    assert_eq!(r.table.as_ref().unwrap().source, "From pump.xlsx, sheet Data, cells B3:B5, read 28-Dec-2026.");
+    assert!(r.warn.starts_with("2 of the cells read held formulas"));
+    // The .docx carries the source line.
+    let doc = String::from_utf8_lossy(&crate::docx::document(&s, &o, &Default::default())).into_owned();
+    assert!(doc.contains("From pump.xlsx, sheet Data, cells B3:B5"));
+    // A CSV's source has only the file; a table typed in the sheet has none.
+    s.regions[0].data["source"] = serde_json::json!({ "file": "log.csv", "read": "28-Dec-2026" });
+    let o = eval::run(&s);
+    assert_eq!((o.regions[0].table.as_ref().unwrap().source.as_str(), o.regions[0].warn.as_str()), ("From log.csv, read 28-Dec-2026.", ""));
+    s.regions[0].data.as_object_mut().unwrap().remove("source");
+    assert_eq!(eval::run(&s).regions[0].table.as_ref().unwrap().source, "");
+}
+
+/// The review of 0.2.34: another sheet that cannot be read does not stop the one wanted; the cells read are the
+/// table's own; a bad region counter is not a loss.
+#[test]
+fn data_safety_review_cases() {
+    let files: Vec<(String, Vec<u8>)> = [
+        ("xl/workbook.xml", r#"<workbook><sheets><sheet name="Data" sheetId="1" r:id="r1"/><sheet name="Log" sheetId="2" r:id="r2"/></sheets></workbook>"#.to_string()),
+        ("xl/_rels/workbook.xml.rels", r#"<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/><Relationship Id="r2" Target="worksheets/b.xml"/></Relationships>"#.to_string()),
+        ("xl/worksheets/a.xml", r#"<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Pump test</t></is></c></row><row r="3"><c r="B3" t="inlineStr"><is><t>Q</t></is></c><c r="C3" t="inlineStr"><is><t>H</t></is></c></row><row r="4"><c r="B4"><v>1</v></c><c r="C4"><v>2</v></c></row></sheetData></worksheet>"#.to_string()),
+        ("xl/worksheets/b.xml", r#"<worksheet><sheetData><row r="25000"><c r="A25000"><v>1</v></c></row></sheetData></worksheet>"#.to_string()),
+    ].into_iter().map(|(n, t)| (n.to_string(), t.into_bytes())).collect();
+    let z = crate::docx::zip(&files);
+    let r = crate::xlsx::read_sheet(&z, None).unwrap();
+    assert_eq!((r.title.as_str(), r.range.as_str(), r.sheets.len()), ("Pump test", "B3:C4", 2));
+    assert!(crate::xlsx::read_sheet(&z, Some("Data")).is_ok());
+    assert!(crate::xlsx::read_sheet(&z, Some("Log")).unwrap_err().contains("beyond row 20,000"));
+    let mut v: serde_json::Value = serde_json::from_str(&sheet(&["x = 1"]).json()).unwrap();
+    v["next_id"] = serde_json::json!(-1);
+    let (s, notes) = Sheet::from_json_report(&v.to_string()).unwrap();
+    assert!(notes.is_empty() && s.next_id >= 2, "{notes:?}");
+}

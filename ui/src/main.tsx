@@ -73,7 +73,7 @@ const App = () => {
       const o = await invoke<Options>("options"); setOpts(o); setThemeRaw(o.theme || "auto"); applyTheme(); applyTextSize(o.textSize);
       setOut(await invoke<Out>("state"));
       const start = await invoke<string | null>("startup_file");
-      if (start) await call("open", { path: start }).then(r => { if (r) { setOut(r as Out); setBackstage(null); } });
+      if (start) await call<Out>("open", { path: start }).then(r => { if (r) { setOut(r); setBackstage(null); if (r.notes?.length) D.damaged(r.notes); } });
       const rec = await invoke<{ name: string; saved: string; id: string } | null>("recovery");
       if (rec) openDialog(() => (
         <Dialog title="Recover unsaved work?" okText="Recover" cancel="Discard" no={() => { call("recover", { keep: false, id: rec.id }); }} ok={async () => { const r = await call<Out>("recover", { keep: true, id: rec.id }); if (r) { setOut(r); setBackstage(null); } }}>

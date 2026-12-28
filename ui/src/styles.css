@@ -651,6 +651,9 @@ tr.behind td { background: var(--err-bg); }
 .form.prefer { max-height: 52vh; overflow: auto; padding-right: 6px; }
 .lockmark { position: absolute; right: -26px; top: 6px; width: 16px; height: 16px; color: var(--muted); }
 .lockmark svg { width: 16px; height: 16px; }
+.tsrc { font-size: 11px; margin: 2px 0 0; }
+.sheetpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dmg { margin: 6px 0 0; padding-left: 18px; max-height: 40vh; overflow: auto; }
 .texport { display: flex; justify-content: flex-end; margin: 2px 0 4px; }
 .slider { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; max-width: 520px; }
 .slider input[type=range] { flex: 1; accent-color: var(--blue); min-width: 120px; }

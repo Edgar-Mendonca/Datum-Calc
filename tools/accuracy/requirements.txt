@@ -1,0 +1,6 @@
+# The reference libraries the accuracy batches compare against, pinned so a result changes only when Calc does.
+numpy==2.5.5
+scipy==1.18.1
+mpmath==1.4.1
+iapws==1.5.5
+CoolProp==8.2.0

@@ -203,6 +203,7 @@ fn grid(out: &RegionOut) -> String {
     let mut rows = vec![tab.cols.iter().map(|c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) }).collect::<Vec<_>>()];
     for i in 0..tab.rows { rows.push(tab.cols.iter().map(|c| c.cells.get(i).cloned().unwrap_or_default()).collect()); }
     let mut s = table(&rows, true);
+    if !tab.source.is_empty() { s.push_str(&para("Note", &run(&tab.source, ""))); }
     for c in tab.cols.iter().filter(|c| !c.error.is_empty()) { s.push_str(&para("", &err(&format!("{}: {}", c.name, c.error)))); }
     s
 }

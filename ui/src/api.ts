@@ -14,7 +14,7 @@ export interface Sheet {
   format: number; name: string; title: TitleBlock; page: { paper: string; margins: [number, number, number, number] }; prefer?: string[]; units: "SI" | "US"; digits: number; subst: boolean; polar: boolean; exact: boolean;
   regions: Region[]; next_id: number; ui: any;
 }
-export interface Out { sheet: Sheet; calc: SheetOut; path: string | null; dirty: boolean; undo: boolean; redo: boolean; rev: number }
+export interface Out { sheet: Sheet; calc: SheetOut; path: string | null; dirty: boolean; undo: boolean; redo: boolean; rev: number; notes?: string[] }
 export interface Options { autosave: number; beta: boolean; theme: string; openLast: boolean; units: string; digits: number; paper: string; company: string; by: string; logo: string; client: string; checked: string; number: string; textSize?: number; prefer?: string[] }
 
 export interface CheckOut { pass: boolean; ratio: number | null; lhs: string; rhs: string; op: string }
@@ -34,6 +34,6 @@ export interface VarOut { name: string; tex: string; value: string; unit: string
 export interface Summary { checks: number; pass: number; fail: number; not_worked: number; hidden: number; errors: number; ok: boolean; text: string; ids: number[] }
 export interface SheetOut { regions: RegionOut[]; vars: VarOut[]; checks: number; failed: number; errors: number; summary: Summary }
 export interface Lists { units: [string, string, string, string][]; aliases?: string[]; constants: [string, string][]; functions: [string, string][]; groups: [string, [string, string][]][] }
-export interface TableOut { cols: { name: string; tex: string; unit: string; formula: string; cells: string[]; error: string }[]; rows: number }
+export interface TableOut { cols: { name: string; tex: string; unit: string; formula: string; cells: string[]; error: string }[]; rows: number; source?: string }
 export interface TableData { cols: { name: string; unit: string; formula: string }[]; rows: string[][] }
 export interface PackCard { id: string; name: string; field: string; desc: string; checks: number; regions: number }

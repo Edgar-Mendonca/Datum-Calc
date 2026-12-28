@@ -108,19 +108,6 @@ for i, (Re, rr) in enumerate([(1e3, 0), (2300, 1e-3), (4000, 0), (1e4, 1e-4), (1
         ref = brentq(g, 1e-4, 1.0, xtol=1e-16)
     case(f"fdarcy_{i}", f"y = fdarcy({Re}, {rr})", ref, 1e-10)
 
-def run(cases):
-    text = "".join(f"### {id}\n" + "\n".join(lines) + "\n" for id, lines, *_ in cases)
-    out = subprocess.run([BIN], input=text, capture_output=True, text=True).stdout
-    got = {l.split("\t")[0]: l.split("\t")[1:] for l in out.splitlines()}
-    bad = 0
-    for id, lines, ref, rt, at in cases:
-        g = got.get(id)
-        if g is None or g[0] != "OK":
-            bad += 1; print(f"ERROR {id}: {lines[-1]} -> {g}"); continue
-        v = float(g[1].split(",")[0])
-        if ref is not None and not (abs(v - ref) <= rt * abs(ref) + at):
-            bad += 1; print(f"OFF   {id}: {lines[-1]}\n      got {v!r} want {ref!r} rel {abs(v - ref) / max(abs(ref), 1e-300):.2e} (tol {rt:g})")
-    print(f"{len(cases) - bad} of {len(cases)} within tolerance")
 
-if __name__ == "__main__":
-    run(cases)
+from common import run
+run(cases, "acc1")

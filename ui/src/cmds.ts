@@ -2,6 +2,8 @@
 import { act, call, serial, loadOut, out, selId, setBackstage, setEditId, setOut, setSelId, setZoom, toast, zoom, togglePane, S, shown, section } from "./store";
 import { Kind, Out } from "./api";
 import * as D from "./dialogs";
+import { invoke } from "./api";
+const invokeOut = (cmd: string, args: object) => invoke<Out | null>(cmd, args);
 import { outs, ratio } from "./calc";
 
 const GH = "https://github.com/Edgar-Mendonca/Datum-Calc";
@@ -9,7 +11,9 @@ const GH = "https://github.com/Edgar-Mendonca/Datum-Calc";
 /** Edits still queued are applied first, so their changes count as unsaved. */
 export const keep = async (then: (discarded?: boolean) => void) => { await serial(async () => {}); return out()?.dirty ? D.confirmClose(then) : then(); };
 /** A table read from text or a file by the engine (tabin.rs). */
-type TableIn = { cols: { name: string; unit: string; formula: string }[]; rows: string[][]; notes: string[]; caption?: string };
+type TableIn = { cols: { name: string; unit: string; formula: string }[]; rows: string[][]; notes: string[]; caption?: string; source?: object };
+/** A workbook with several sheets with values: the shell asks which (0.2.34). */
+type Choose = { choose: string[]; path: string };
 /** Where a new region goes: below the selected one (after the whole section of a folded heading), or at the end. */
 const below = () => {
   if (!out()) return 0;
@@ -107,16 +111,35 @@ export const C = {
   tableFrom: async (v: TableIn | null | undefined) => {
     if (!v) return;
     const at = below();
-    if (await act({ Insert: { at, kind: "table", text: v.caption ?? "", data: { cols: v.cols, rows: v.rows } } })) {
+    // The source (file, sheet, cells, formulas) is kept with the table, so print and exports can say where it came from.
+    if (await act({ Insert: { at, kind: "table", text: v.caption ?? "", data: { cols: v.cols, rows: v.rows, ...(v.source ? { source: v.source } : {}) } } })) {
       setSelId(S().regions[at]?.id ?? 0);
       toast(v.notes.length ? v.notes.join(" ") : `Read ${v.rows.length} row${v.rows.length === 1 ? "" : "s"} into a table.`, !v.notes.length);
     }
   },
-  importTable: async () => C.tableFrom(await call<TableIn | null>("import_table")),
+  importTable: async () => {
+    const v = await call<TableIn | Choose | null>("import_table", {});
+    if (v && "choose" in v) D.pickSheet(v.choose, sheet => call<TableIn | null>("import_table", { path: v.path, sheet }).then(C.tableFrom));
+    else C.tableFrom(v);
+  },
   undo: async () => setOut(await serial(() => call<Out>("history", { redo: false }))),
   redo: async () => setOut(await serial(() => call<Out>("history", { redo: true }))),
-  save: async (asNew = false) => { const o = await serial(() => call<Out | null>("save", { asNew })); if (o) { setOut(o); toast("Saved.", true); } },
-  open: (path: string | null = null) => keep(() => loadOut("open", { path })),
+  /** Saves; when the file changed elsewhere since it was opened (another window or program, or a recovered sheet), asks
+   *  before writing over it (0.2.34). True when the sheet was saved. */
+  save: async (asNew = false, force = false, then?: () => unknown): Promise<boolean> => {
+    try {
+      const o = await serial(() => invokeOut("save", { asNew, force }));
+      if (o) { setOut(o); toast("Saved.", true); }
+      return !!o;
+    } catch (e) {
+      const m = String(e);
+      // After Save Anyway, what was waiting on the save (closing, opening another sheet) goes on.
+      if (m.startsWith("The file on disk is not the version")) D.saveConflict(m, then);
+      else toast(m);
+      return false;
+    }
+  },
+  open: (path: string | null = null) => keep(() => loadOut("open", { path }).then(o => { if (o?.notes?.length) D.damaged(o.notes); return o; })),
   newSheet: () => keep(() => loadOut("new_sheet")),
   pack: (id: string) => keep(() => loadOut("new_from_pack", { id })),
   template: (id: string) => keep(() => loadOut("new_from_template", { id })),

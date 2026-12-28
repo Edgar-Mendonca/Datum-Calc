@@ -147,8 +147,13 @@ impl Sheet {
 
     /// Reads a .dcalc file. A file that is not JSON fails with a clear message; a file whose regions
     /// are partly damaged opens with every region that can be read (the rest are dropped).
-    pub fn from_json(text: &str) -> Result<Self, String> {
+    pub fn from_json(text: &str) -> Result<Self, String> { Self::from_json_report(text).map(|r| r.0) }
+
+    /// A sheet from its JSON, with what could not be read as it was (0.2.34): regions left out, fields reset, text or
+    /// tables cut to the limits. An empty list means the sheet is exactly as saved.
+    pub fn from_json_report(text: &str) -> Result<(Self, Vec<String>), String> {
         let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("the file is damaged ({e})"))?;
+        let mut notes = vec![];
         let o = v.as_object().ok_or("the file holds no calc sheet")?;
         if o.get("format").and_then(|f| f.as_u64()).is_some_and(|f| f > FORMAT as u64) {
             return Err("it was saved by a newer Datum Calc. Update Datum Calc to open it.".into());
@@ -156,32 +161,59 @@ impl Sheet {
         let mut s: Sheet = match serde_json::from_value(v.clone()) {
             Ok(s) => s,
             Err(_) => {
-                // Field by field, so one damaged value does not lose the whole sheet.
+                // Field by field, so one damaged value does not lose the whole sheet; each loss is said.
                 let mut s = Sheet::default();
-                let get = |k: &str| o.get(k).cloned().unwrap_or(serde_json::Value::Null);
-                if let Ok(n) = serde_json::from_value(get("name")) { s.name = n; }
-                if let Ok(t) = serde_json::from_value(get("title")) { s.title = t; }
-                if let Ok(p) = serde_json::from_value(get("page")) { s.page = p; }
-                if let Ok(u) = serde_json::from_value(get("units")) { s.units = u; }
-                if let Ok(d) = serde_json::from_value(get("digits")) { s.digits = d; }
-                s.regions = get("regions").as_array().map(|a| a.iter().filter_map(|r| serde_json::from_value(r.clone()).ok()).collect()).unwrap_or_default();
+                let get = |k: &str| o.get(k).cloned();
+                macro_rules! field { ($k:literal, $f:expr, $what:literal) => {
+                    if let Some(x) = get($k) { match serde_json::from_value(x) { Ok(v) => $f(&mut s, v), Err(_) => notes.push(format!("The {} could not be read and was reset.", $what)) } }
+                } }
+                field!("name", |s: &mut Sheet, v| s.name = v, "sheet's name");
+                field!("title", |s: &mut Sheet, v| s.title = v, "title block");
+                field!("page", |s: &mut Sheet, v| s.page = v, "page setup");
+                field!("units", |s: &mut Sheet, v| s.units = v, "unit system");
+                field!("digits", |s: &mut Sheet, v| s.digits = v, "number of figures");
+                field!("subst", |s: &mut Sheet, v| s.subst = v, "Show numbers setting");
+                field!("polar", |s: &mut Sheet, v| s.polar = v, "polar form setting");
+                field!("exact", |s: &mut Sheet, v| s.exact = v, "fractions setting");
+                field!("prefer", |s: &mut Sheet, v| s.prefer = v, "list of preferred units");
+                field!("ui", |s: &mut Sheet, v| s.ui = v, "window and print settings");
+                // The region counter is worked out again from the regions: a bad one loses nothing, so it is not said.
+                if let Some(Ok(n)) = get("next_id").map(serde_json::from_value::<u32>) { s.next_id = n; }
+                match get("regions") {
+                    Some(serde_json::Value::Array(a)) => for (i, r) in a.iter().enumerate() {
+                        match serde_json::from_value::<Region>(r.clone()) {
+                            Ok(x) => s.regions.push(x),
+                            Err(_) => {
+                                let text: String = r.get("text").and_then(|t| t.as_str()).unwrap_or("").chars().take(60).collect();
+                                notes.push(if text.trim().is_empty() { format!("Region {} could not be read and was left out.", i + 1) } else { format!("Region {} (“{}”) could not be read and was left out.", i + 1, text.trim()) });
+                            }
+                        }
+                    },
+                    Some(_) => notes.push("The regions could not be read: the sheet opened empty.".into()),
+                    None => {}
+                }
                 s
             }
         };
         s.format = FORMAT;
-        s.normalize();
-        Ok(s)
+        notes.extend(s.normalize_report());
+        Ok((s, notes))
     }
 
     /// Keeps the invariants every reader and edit relies on: unique non-zero ids, next_id above them all,
     /// sane digits and units.
-    pub fn normalize(&mut self) {
+    pub fn normalize(&mut self) { self.normalize_report(); }
+
+    /// Keeps the sheet within its limits, and says what that changed (a file opened with more than the limits).
+    pub fn normalize_report(&mut self) -> Vec<String> {
+        let mut notes = vec![];
+        if self.regions.len() > MAX_REGIONS { notes.push(format!("The sheet had {} regions; the {} after the first {MAX_REGIONS} were left out.", self.regions.len(), self.regions.len() - MAX_REGIONS)); }
         self.regions.truncate(MAX_REGIONS);
-        for r in &mut self.regions {
-            if r.text.len() > MAX_TEXT { let mut k = MAX_TEXT; while !r.text.is_char_boundary(k) { k -= 1; } r.text.truncate(k); }
-            if r.data.get("src").and_then(|v| v.as_str()).is_some_and(|v| v.len() > MAX_PICTURE) { r.data["src"] = serde_json::Value::Null; }
-            if let Some(rows) = r.data.get_mut("rows").and_then(|v| v.as_array_mut()) { rows.truncate(MAX_ROWS); }
-            if let Some(cols) = r.data.get_mut("cols").and_then(|v| v.as_array_mut()) { cols.truncate(MAX_COLS); }
+        for (i, r) in self.regions.iter_mut().enumerate() {
+            if r.text.len() > MAX_TEXT { let mut k = MAX_TEXT; while !r.text.is_char_boundary(k) { k -= 1; } r.text.truncate(k); notes.push(format!("Region {}'s text was cut to 20,000 characters.", i + 1)); }
+            if r.data.get("src").and_then(|v| v.as_str()).is_some_and(|v| v.len() > MAX_PICTURE) { r.data["src"] = serde_json::Value::Null; notes.push(format!("Region {}'s picture was larger than 6 MB and was left out.", i + 1)); }
+            if let Some(rows) = r.data.get_mut("rows").and_then(|v| v.as_array_mut()) { if rows.len() > MAX_ROWS { notes.push(format!("Region {}'s table had {} rows; the rows after 2,000 were left out.", i + 1, rows.len())); } rows.truncate(MAX_ROWS); }
+            if let Some(cols) = r.data.get_mut("cols").and_then(|v| v.as_array_mut()) { if cols.len() > MAX_COLS { notes.push(format!("Region {}'s table had {} columns; the columns after 50 were left out.", i + 1, cols.len())); } cols.truncate(MAX_COLS); }
         }
         let mut seen = std::collections::HashSet::new();
         let mut next = self.regions.iter().map(|r| r.id).max().unwrap_or(0).max(self.next_id.saturating_sub(1));
@@ -195,7 +227,8 @@ impl Sheet {
         self.next_id = next.saturating_add(1).max(1);
         self.digits = self.digits.clamp(2, 10);
         if self.units != "US" { self.units = "SI".into(); }
-        if !self.page.margins.iter().all(|m| m.is_finite() && (0.0..=60.0).contains(m)) { self.page.margins = Page::default().margins; }
+        if !self.page.margins.iter().all(|m| m.is_finite() && (0.0..=60.0).contains(m)) { self.page.margins = Page::default().margins; notes.push("The page margins were out of range and were reset.".into()); }
+        notes
     }
 
     pub fn json(&self) -> String { serde_json::to_string_pretty(self).unwrap_or_default() }
@@ -335,10 +368,18 @@ pub struct Doc {
     pub dirty: bool,
     undo: Vec<Sheet>,
     redo: Vec<Sheet>,
+    /// A fingerprint of the file at `path` as this sheet last read or wrote it (0.2.34): a save checks the file still
+    /// matches, so a change made by another window or program is not overwritten without asking. None: not known.
+    pub disk: Option<u64>,
 }
 
+/// What a save says when the file changed since it was opened or last saved (the window asks before saving anyway).
+pub const CHANGED: &str = "The file on disk is not the version this sheet was opened from: it was changed by another window or program, or this sheet was recovered.";
+
+fn fingerprint(b: &[u8]) -> u64 { b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, x| (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3)) ^ b.len() as u64 }
+
 impl Doc {
-    pub fn new(s: Sheet) -> Self { Self { s, path: None, dirty: false, undo: vec![], redo: vec![] } }
+    pub fn new(s: Sheet) -> Self { Self { s, path: None, dirty: false, undo: vec![], redo: vec![], disk: None } }
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
     /// Changes whenever the history does, so the window knows to redraw.
@@ -378,24 +419,55 @@ impl Doc {
 
     /// Opens a .dcalc file. Files over 64 MB are refused (a sheet is a few hundred kB even with pictures);
     /// bytes that are not UTF-8 are replaced, so a damaged file still opens as far as it can.
-    pub fn open(path: &Path) -> Result<Self, String> {
+    pub fn open(path: &Path) -> Result<Self, String> { Self::open_report(path).map(|r| r.0) }
+
+    /// Opens a .dcalc file, with what could not be read as it was (0.2.34). A file that did not read exactly opens as
+    /// an unsaved copy with no path, so a save asks for a name and never writes over the original.
+    pub fn open_report(path: &Path) -> Result<(Self, Vec<String>), String> {
         let len = std::fs::metadata(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?.len();
         if len > MAX_FILE { return Err(format!("{} is {} MB; a Datum Calc sheet is never that large.", path.display(), len / 1_000_000)); }
         let bytes = std::fs::read(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
-        let s = Sheet::from_json(&String::from_utf8_lossy(&bytes)).map_err(|e| format!("This is not a Datum Calc sheet: {e}"))?;
+        let text = String::from_utf8_lossy(&bytes);
+        let (s, mut notes) = Sheet::from_json_report(&text).map_err(|e| format!("This is not a Datum Calc sheet: {e}"))?;
+        if matches!(text, std::borrow::Cow::Owned(_)) { notes.insert(0, "Some bytes of the file were not text and were replaced with �.".into()); }
         let mut d = Self::new(s);
-        d.path = Some(path.into());
-        Ok(d)
+        if notes.is_empty() {
+            d.path = Some(path.into());
+            d.disk = Some(fingerprint(&bytes));
+        } else {
+            d.dirty = true;
+        }
+        Ok((d, notes))
     }
 
-    /// Saves safely: the sheet is written to a temporary file next to the target, which then replaces
-    /// it in one step, so a crash or a full disk never leaves a half-written sheet.
-    pub fn save(&mut self, path: &Path) -> Result<(), String> {
-        let tmp = path.with_extension("dcalc.saving");
+    /// Saves safely (0.2.34): the sheet is written to a temporary file of its own next to the target, flushed to the
+    /// disk, and then replaces the target in one step, so a crash, a full disk or another window saving at the same
+    /// time never leaves a half-written sheet. Saving over the file this sheet came from first checks that it is
+    /// still the version read or last saved (`CHANGED` otherwise); `force` saves anyway.
+    pub fn save(&mut self, path: &Path, force: bool) -> Result<(), String> {
         let fail = |e: std::io::Error| format!("Could not save {}: {e}", path.display());
-        std::fs::write(&tmp, self.s.json()).map_err(|e| { let _ = std::fs::remove_file(&tmp); fail(e) })?;
+        // The sheet's own file (on Windows, whatever the letter case the save box gives it).
+        let own = self.path.as_deref().is_some_and(|p| p == path || (cfg!(windows) && p.to_string_lossy().eq_ignore_ascii_case(&path.to_string_lossy())));
+        if !force && own {
+            if let Ok(now) = std::fs::read(path) { if self.disk != Some(fingerprint(&now)) { return Err(CHANGED.into()); } }
+        }
+        let bytes = self.s.json().into_bytes();
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "sheet".into());
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let tmp = path.with_file_name(format!(".{name}.{}-{stamp}.saving", std::process::id()));
+        let write = || -> std::io::Result<()> {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+            f.write_all(&bytes)?;
+            f.sync_all()
+        };
+        write().map_err(|e| { let _ = std::fs::remove_file(&tmp); fail(e) })?;
         std::fs::rename(&tmp, path).map_err(|e| { let _ = std::fs::remove_file(&tmp); fail(e) })?;
+        // The folder's entry too, where the system allows it (not on Windows, where renaming is enough).
+        #[cfg(unix)]
+        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) { if let Ok(d) = std::fs::File::open(dir) { let _ = d.sync_all(); } }
         self.path = Some(path.into());
+        self.disk = Some(fingerprint(&bytes));
         self.dirty = false;
         Ok(())
     }

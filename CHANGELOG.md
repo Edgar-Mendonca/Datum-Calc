@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.34 — 2026-12-28
+
+Data safety: nothing lost or overwritten without a word.
+
+**Files**
+- A file that cannot be read exactly as saved (a damaged region, a value of the wrong kind, text or a table over the limits, bytes that are not text) opens as an unsaved copy, with a list of what was lost or changed. The original file is not changed; save the copy under a new name once checked. Before, such a file opened as if nothing had happened.
+- Saving writes a file of its own next to the sheet, flushes it to the disk and then puts it in place in one step. If the file was changed since it was opened (by another window or program), or the sheet was recovered, Datum Calc asks before writing over it: Save Anyway, or Save As to keep both.
+
+**Tables from files**
+- A table read from a workbook or a CSV file keeps where it came from: the file, and for a workbook the sheet and the cells read. It is shown under the table, in print and in the exports.
+- Cells that held formulas in the workbook are counted and the table warns: their values are those last saved there, not worked out again.
+- A workbook with values on several sheets asks which sheet to read.
+
+**Checks**
+- The independent accuracy checks (against scipy, mpmath, the iapws and CoolProp libraries and formulas from their sources) run on every build and fail it on any unexpected difference, missing case or crash. Differences between models that were looked into are listed with their reasons; each run keeps a file of every case's result.
+
 ## 0.2.33 — 2026-12-28
 
 Integrity: no silent wrong results. An independent review of 0.2.32 found four ways a result could be wrong without a word; each is fixed and tested.

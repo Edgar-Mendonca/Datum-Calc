@@ -1010,7 +1010,12 @@ pub struct ContourOut { pub xs: Vec<f64>, pub ys: Vec<f64>, pub z: Vec<f64>, pub
 
 /// A table region worked out: each column's heading (LaTeX), unit and cells as shown.
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
-pub struct TableOut { pub cols: Vec<ColOut>, pub rows: usize }
+pub struct TableOut {
+    pub cols: Vec<ColOut>, pub rows: usize,
+    /// Where the cells came from, in words (0.2.34), such as "From pump.xlsx, sheet Data, cells B4:D20, read 28-Dec-2026".
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub source: String,
+}
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct ColOut {
@@ -1023,7 +1028,13 @@ pub struct ColOut {
 /// The data of a table region: columns with a name, a unit and either typed cells or a formula.
 #[derive(Debug, Clone, serde::Deserialize, Default)]
 #[serde(default)]
-pub struct TableData { pub cols: Vec<TableCol>, pub rows: Vec<Vec<String>> }
+pub struct TableData { pub cols: Vec<TableCol>, pub rows: Vec<Vec<String>>, pub source: Option<Source> }
+
+/// Where a table's cells came from (0.2.34): the file, and for a workbook its sheet, the cells read and how many of
+/// them held a formula. Kept with the table so print and exports can say so.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Default, PartialEq)]
+#[serde(default)]
+pub struct Source { pub file: String, pub sheet: String, pub range: String, pub formulas: usize, pub read: String }
 
 #[derive(Debug, Clone, serde::Deserialize, Default)]
 #[serde(default)]
@@ -2550,7 +2561,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     cols.push(column(text(e), latex::node(e), want, cells));
                 }
                 if let Some(m) = first_err { o.warn = m; }
-                o.table = Some(TableOut { rows: vals.v.len(), cols });
+                o.table = Some(TableOut { rows: vals.v.len(), cols, source: String::new() });
             }
             Stmt::Contour { z, x, y } => {
                 // A grid of 41 × 41 points: fine enough for smooth lines, quick enough to redraw on every edit.
@@ -2744,7 +2755,7 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
     let mut n = d.rows.iter().rposition(|row| row.iter().any(|c| !c.trim().is_empty())).map(|i| i + 1).unwrap_or(0);
     // A table of formulas only (results worked out from columns above) has as many rows as its first column has values.
     let all_formulas = n == 0 && !d.cols.is_empty() && d.cols.iter().all(|c| !c.formula.trim().is_empty());
-    let mut t = TableOut { cols: vec![], rows: n };
+    let mut t = TableOut { cols: vec![], rows: n, source: String::new() };
     let mut first_err: Option<String> = None;
     // Formulas that use no name (0.831, 35.71 + 273.15) are values typed in the wrong row: say so.
     let mut fixed: Vec<String> = vec![];
@@ -2816,9 +2827,14 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
         t.cols.push(co);
     }
     if let Some(m) = first_err { o.error = Some(ErrOut { msg: m, from: 0, to: 0 }); }
+    if let Some(s) = d.source.as_ref().filter(|s| !s.file.is_empty()) {
+        t.source = format!("From {}{}{}{}.", s.file, if s.sheet.is_empty() { String::new() } else { format!(", sheet {}", s.sheet) }, if s.range.is_empty() { String::new() } else { format!(", cells {}", s.range) }, if s.read.is_empty() { String::new() } else { format!(", read {}", s.read) });
+        if s.formulas > 0 { o.warn = format!("{} of the cells read held formulas in the workbook: their values are those last saved there, not worked out again. Open and save the workbook first if its inputs changed.", s.formulas); }
+    }
     if !fixed.is_empty() {
         let (list, one) = (fixed.join(", "), fixed.len() == 1);
-        o.warn = format!("The formula row of {list} {} a single value, which fills every row. The formula row works a column out from the others, such as rho*g*Q*H; to type values, leave it empty and type them in the rows below{}.", if one { "holds" } else { "each hold" }, if n == 0 { " (the table has no rows yet)" } else { "" });
+        let w = format!("The formula row of {list} {} a single value, which fills every row. The formula row works a column out from the others, such as rho*g*Q*H; to type values, leave it empty and type them in the rows below{}.", if one { "holds" } else { "each hold" }, if n == 0 { " (the table has no rows yet)" } else { "" });
+        o.warn = if o.warn.is_empty() { w } else { format!("{} {w}", o.warn) };
     }
     o.table = Some(t);
 }

@@ -150,9 +150,16 @@ fn shared(x: &str) -> Vec<String> {
 }
 
 /// A sheet's cells as rows of text (numbers as written in the file), empty rows and leading empty columns left out.
-fn grid(x: &str, strings: &[String]) -> Result<Vec<Vec<String>>, String> {
-    let mut cells: Vec<(usize, usize, String)> = vec![];
-    let (mut row, mut col, mut kind, mut val, mut in_v, mut in_cell, mut skip) = (0usize, 0usize, String::new(), String::new(), false, false, 0);
+/// A sheet's values as rows, with where they are (0.2.34): each row's number in the sheet and how many of its cells
+/// held a formula (whose value is the one last saved in the workbook), and the first and last column.
+struct Grid { rows: Vec<(usize, Vec<String>, usize)>, c0: usize, c1: usize }
+
+#[cfg(test)]
+fn grid(x: &str, strings: &[String]) -> Result<Vec<Vec<String>>, String> { Ok(grid_at(x, strings)?.rows.into_iter().map(|r| r.1).collect()) }
+
+fn grid_at(x: &str, strings: &[String]) -> Result<Grid, String> {
+    let mut cells: Vec<(usize, usize, String, bool)> = vec![];
+    let (mut row, mut col, mut kind, mut val, mut in_v, mut in_cell, mut skip, mut formula) = (0usize, 0usize, String::new(), String::new(), false, false, 0, false);
     let mut next_row = 0usize;
     for e in xml(x) {
         match e {
@@ -161,9 +168,11 @@ fn grid(x: &str, strings: &[String]) -> Result<Vec<Vec<String>>, String> {
                 if let Some((c, r)) = attr(&a, "r").and_then(cell_ref) { col = c; row = r; }
                 kind = attr(&a, "t").unwrap_or("n").to_string();
                 val.clear();
+                formula = false;
                 in_cell = !sc;
                 if sc { col = col.saturating_add(1); }
             }
+            Ev::Open(n, _, _) if n == "f" && in_cell => formula = true,
             Ev::Open(n, _, sc) if (n == "v" || n == "t") && in_cell => in_v = !sc,
             Ev::Close(n) if n == "v" || n == "t" => in_v = false,
             Ev::Open(n, _, false) if n == "rPh" => skip += 1,
@@ -178,17 +187,33 @@ fn grid(x: &str, strings: &[String]) -> Result<Vec<Vec<String>>, String> {
                 };
                 if !text.trim().is_empty() {
                     if row > 20_000 || col > 200 { return Err("The sheet has values beyond row 20,000 or column 200: a table holds at most 2,000 rows and 50 columns.".into()); }
-                    cells.push((row, col, text));
+                    cells.push((row, col, text, formula));
                 }
                 col = col.saturating_add(1);
             }
             _ => {}
         }
     }
-    let (Some(c0), Some(c1)) = (cells.iter().map(|c| c.1).min(), cells.iter().map(|c| c.1).max()) else { return Ok(vec![]) };
-    let mut rows: std::collections::BTreeMap<usize, Vec<String>> = Default::default();
-    for (r, c, t) in cells { let v = rows.entry(r).or_insert_with(|| vec![String::new(); c1 - c0 + 1]); v[c - c0] = t; }
-    Ok(rows.into_values().collect())
+    let (Some(c0), Some(c1)) = (cells.iter().map(|c| c.1).min(), cells.iter().map(|c| c.1).max()) else { return Ok(Grid { rows: vec![], c0: 0, c1: 0 }) };
+    let mut rows: std::collections::BTreeMap<usize, (Vec<String>, usize)> = Default::default();
+    for (r, c, t, f) in cells { let v = rows.entry(r).or_insert_with(|| (vec![String::new(); c1 - c0 + 1], 0)); v.0[c - c0] = t; v.1 += f as usize; }
+    Ok(Grid { rows: rows.into_iter().map(|(r, (v, f))| (r, v, f)).collect(), c0, c1 })
+}
+
+/// A table read from a workbook, with where it came from (0.2.34).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Read {
+    /// Tab-separated, for the table reader.
+    pub text: String,
+    pub sheet: String,
+    /// A title written above the table (left out of the text).
+    pub title: String,
+    /// The cells read, such as B4:D20.
+    pub range: String,
+    /// How many of them held a formula: their values are those last saved in the workbook.
+    pub formulas: usize,
+    /// The sheets of the workbook that have values, in order.
+    pub sheets: Vec<String>,
 }
 
 /// A title written above a table: up to two rows of one word-cell each over rows with more cells (a single number is
@@ -204,7 +229,10 @@ fn split_title(mut rows: Vec<Vec<String>>) -> (Vec<Vec<String>>, String) {
 
 /// The first sheet with values in a workbook, as tab-separated text for the table reader, the sheet's name, and a title
 /// written above the table (a row with one cell over rows with more), which is left out of the text.
-pub fn read(bytes: &[u8]) -> Result<(String, String, String), String> {
+pub fn read(bytes: &[u8]) -> Result<(String, String, String), String> { read_sheet(bytes, None).map(|r| (r.text, r.sheet, r.title)) }
+
+/// A sheet of a workbook (by name, or the first with values), with where its values are and which sheets have values.
+pub fn read_sheet(bytes: &[u8], want: Option<&str>) -> Result<Read, String> {
     let files = unzip(bytes)?;
     let mut budget = MAX_TOTAL;
     let mut part = |n: &str| -> Result<Option<String>, String> {
@@ -218,18 +246,41 @@ pub fn read(bytes: &[u8]) -> Result<(String, String, String), String> {
     let targets: Vec<(String, String)> = xml(&rels).into_iter().filter_map(|e| match e { Ev::Open(n, a, _) if n == "Relationship" => Some((attr(&a, "Id")?.to_string(), attr(&a, "Target")?.to_string())), _ => None }).collect();
     let strings = part("xl/sharedStrings.xml")?.map(|s| shared(&s)).unwrap_or_default();
     let sheets: Vec<(String, String)> = xml(&book).into_iter().filter_map(|e| match e { Ev::Open(n, a, _) if n == "sheet" => Some((attr(&a, "name").unwrap_or("").to_string(), attr(&a, "id")?.to_string())), _ => None }).collect();
+    let mut found: Option<Read> = None;
+    let mut with_values = vec![];
     for (name, id) in sheets {
         let Some(t) = targets.iter().find(|t| t.0 == id).map(|t| t.1.clone()) else { continue };
         let path = if let Some(p) = t.strip_prefix('/') { p.to_string() } else { format!("xl/{t}") };
-        let Some(x) = part(&path)? else { continue };
-        let (rows, title) = split_title(grid(&x, &strings)?);
-        if rows.is_empty() { continue; }
+        // Another sheet that cannot be read (too large, damaged) does not stop the one wanted: it is listed, not read.
+        let other = found.is_some() || want.is_some_and(|w| w != name);
+        let g = match part(&path).and_then(|x| x.map(|x| grid_at(&x, &strings)).transpose()) {
+            Ok(Some(g)) => g,
+            Ok(None) => continue,
+            Err(_) if other => { with_values.push(name.clone()); continue }
+            Err(e) => return Err(e),
+        };
+        if g.rows.is_empty() { continue; }
+        with_values.push(name.clone());
+        if other { continue; }
+        let all: Vec<Vec<String>> = g.rows.iter().map(|r| r.1.clone()).collect();
+        let n = all.len();
+        let (rows, title) = split_title(all);
+        let kept = &g.rows[n - rows.len()..];
         // Tab-separated; a cell with a quote mark (2" for inches) is quoted, its marks doubled, as the reader expects.
         let cell = |c: &String| { let c = c.replace(['\t', '\r', '\n'], " "); if c.contains('"') { format!("\"{}\"", c.replace('"', "\"\"")) } else { c } };
         let text = rows.iter().map(|r| r.iter().map(cell).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n");
-        return Ok((text, name, title));
+        // The cells of the table itself: its first and last filled column, without a title above it.
+        let filled = |r: &Vec<String>| r.iter().enumerate().filter(|(_, c)| !c.trim().is_empty()).map(|(k, _)| k).collect::<Vec<_>>();
+        let (k0, k1) = kept.iter().flat_map(|r| filled(&r.1)).fold((usize::MAX, 0), |(a, b), k| (a.min(k), b.max(k)));
+        let _ = g.c1;
+        let range = format!("{}{}:{}{}", col_name(g.c0 + k0), kept[0].0 + 1, col_name(g.c0 + k1), kept[kept.len() - 1].0 + 1);
+        found = Some(Read { text, sheet: name, title, range, formulas: kept.iter().map(|r| r.2).sum(), sheets: vec![] });
     }
-    Err("The workbook has no values to read.".into())
+    match found {
+        Some(mut r) => { r.sheets = with_values; Ok(r) }
+        None if want.is_some() => Err(format!("The workbook has no sheet {} with values.", want.unwrap_or(""))),
+        None => Err("The workbook has no values to read.".into()),
+    }
 }
 
 /// The table's cells for a file: a heading per column (its name and unit), then each row, a number at full precision
@@ -317,7 +368,7 @@ pub fn csv(t: &TableOut) -> String {
 fn tests_table() -> TableOut {
     use crate::eval::ColOut;
     let col = |name: &str, unit: &str, cells: &[&str], nums: &[f64]| ColOut { name: name.into(), unit: unit.into(), cells: cells.iter().map(|s| s.to_string()).collect(), nums: nums.to_vec(), ..Default::default() };
-    TableOut { rows: 3, cols: vec![
+    TableOut { source: String::new(), rows: 3, cols: vec![
         col("Q", "m³/h", &["60", "90", "120"], &[60.0, 90.0, 120.0]),
         col("P", "kW", &["6.525", "—", "13.05"], &[6.524_966_666_666_667, f64::NAN, 13.049_933_333_333_333]),
         col("ok", "", &["true", "false", "a, \"b\" < c"], &[]),
@@ -394,22 +445,22 @@ mod tests {
         // Inch marks stay in their cells; a one-column sheet is not split at commas; a single number is not a title;
         // control characters and extreme numbers are written so files stay valid.
         let col = |name: &str, cells: &[&str]| crate::eval::ColOut { name: name.into(), cells: cells.iter().map(|s| s.to_string()).collect(), ..Default::default() };
-        let t = TableOut { rows: 3, cols: vec![col("D", &["2\"", "4\"", "5"]), col("L", &["1", "2", "3"])] };
+        let t = TableOut { source: String::new(), rows: 3, cols: vec![col("D", &["2\"", "4\"", "5"]), col("L", &["1", "2", "3"])] };
         let (text, _, _) = read(&write(&t, "'x'")).unwrap();
         let v = crate::tabin::parse(&text, true).unwrap();
         assert_eq!(v["rows"], serde_json::json!([["2\"", "1"], ["4\"", "2"], ["5", "3"]]));
-        let t = TableOut { rows: 2, cols: vec![col("x", &["1,5", "a, b"])] };
+        let t = TableOut { source: String::new(), rows: 2, cols: vec![col("x", &["1,5", "a, b"])] };
         let (text, _, _) = read(&write(&t, "S")).unwrap();
         assert_eq!(crate::tabin::parse(&text, true).unwrap()["cols"].as_array().unwrap().len(), 1);
         let r = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(split_title(vec![r(&["1", ""]), r(&["2", "5"])]).1, "");
         assert_eq!(split_title(vec![r(&["Pump", ""]), r(&["Test 3", ""]), r(&["Note", ""]), r(&["Q", "H"])]), (vec![r(&["Note", ""]), r(&["Q", "H"])], "Pump – Test 3".into()));
         assert_eq!(split_title(vec![r(&["x"]), r(&["1"])]).1, "", "a one-column table keeps its heading");
-        let x = write(&TableOut { rows: 1, cols: vec![crate::eval::ColOut { name: "a\u{1}b".into(), cells: vec!["=HYPERLINK(1)".into()], nums: vec![], ..Default::default() }, crate::eval::ColOut { name: "n".into(), cells: vec![String::new()], nums: vec![1e300], ..Default::default() }] }, "a\u{2}");
+        let x = write(&TableOut { source: String::new(), rows: 1, cols: vec![crate::eval::ColOut { name: "a\u{1}b".into(), cells: vec!["=HYPERLINK(1)".into()], nums: vec![], ..Default::default() }, crate::eval::ColOut { name: "n".into(), cells: vec![String::new()], nums: vec![1e300], ..Default::default() }] }, "a\u{2}");
         let mut budget = MAX_TOTAL;
         let s: String = unzip(&x).unwrap().iter().filter(|e| e.name.ends_with(".xml")).map(|e| String::from_utf8_lossy(&unpack(&x, e, &mut budget).unwrap()).into_owned()).collect();
         assert!(!s.contains('\u{1}') && !s.contains('\u{2}') && s.contains("<v>1e300</v>"));
-        let c = csv(&TableOut { rows: 1, cols: vec![col("f", &["=HYPERLINK(1)"]), crate::eval::ColOut { name: "n".into(), cells: vec![String::new()], nums: vec![1e-30], ..Default::default() }] });
+        let c = csv(&TableOut { source: String::new(), rows: 1, cols: vec![col("f", &["=HYPERLINK(1)"]), crate::eval::ColOut { name: "n".into(), cells: vec![String::new()], nums: vec![1e-30], ..Default::default() }] });
         assert!(c.ends_with("'=HYPERLINK(1),1e-30\r\n"), "{c}");
         // Values only far down count against the size; an empty styled cell does not; a row number at the top of usize does not overflow.
         assert!(grid(r#"<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>2</v></c></row><row r="30000"><c r="A30000" s="1"></c></row>"#, &[]).is_ok());
@@ -453,6 +504,26 @@ mod tests {
         let size = out.len() as u32 - start;
         out.extend(0x0605_4b50u32.to_le_bytes()); out.extend([0u8; 4]); out.extend(3u16.to_le_bytes()); out.extend(3u16.to_le_bytes()); out.extend(size.to_le_bytes()); out.extend(start.to_le_bytes()); out.extend(0u16.to_le_bytes());
         assert!(read(&out).unwrap_err().contains("too large"));
+    }
+
+    /// Where a table came from (0.2.34): the cells read, formula cells counted, and a sheet chosen by name.
+    #[test]
+    fn provenance_and_sheet_choice() {
+        let sheet = |rows: &str| format!(r#"<worksheet><sheetData>{rows}</sheetData></worksheet>"#);
+        let a = sheet(r#"<row r="3"><c r="B3" t="inlineStr"><is><t>Q (m3/h)</t></is></c><c r="C3" t="inlineStr"><is><t>H [m]</t></is></c></row><row r="4"><c r="B4"><v>50</v></c><c r="C4"><f>B4*0.8</f><v>40</v></c></row><row r="5"><c r="B5"><v>100</v></c><c r="C5"><f>B5*0.3</f><v>30</v></c></row>"#);
+        let b = sheet(r#"<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c><c r="B1" t="inlineStr"><is><t>y</t></is></c></row><row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c></row>"#);
+        let files: Vec<(String, Vec<u8>)> = [
+            ("xl/workbook.xml", r#"<workbook><sheets><sheet name="Pump" sheetId="1" r:id="r1"/><sheet name="Empty" sheetId="2" r:id="r2"/><sheet name="Other" sheetId="3" r:id="r3"/></sheets></workbook>"#.to_string()),
+            ("xl/_rels/workbook.xml.rels", r#"<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/><Relationship Id="r2" Target="worksheets/e.xml"/><Relationship Id="r3" Target="worksheets/b.xml"/></Relationships>"#.to_string()),
+            ("xl/worksheets/a.xml", a), ("xl/worksheets/e.xml", sheet("")), ("xl/worksheets/b.xml", b),
+        ].into_iter().map(|(n, t)| (n.to_string(), t.into_bytes())).collect();
+        let z = crate::docx::zip(&files);
+        let r = read_sheet(&z, None).unwrap();
+        assert_eq!((r.sheet.as_str(), r.range.as_str(), r.formulas, r.sheets.clone()), ("Pump", "B3:C5", 2, vec!["Pump".to_string(), "Other".to_string()]));
+        assert_eq!(r.text, "Q (m3/h)\tH [m]\n50\t40\n100\t30");
+        let o = read_sheet(&z, Some("Other")).unwrap();
+        assert_eq!((o.sheet.as_str(), o.range.as_str(), o.formulas, o.text.as_str()), ("Other", "A1:B2", 0, "x\ty\n1\t2"));
+        assert!(read_sheet(&z, Some("Empty")).unwrap_err().contains("no sheet Empty"));
     }
 
     #[test]

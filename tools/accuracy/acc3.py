@@ -117,4 +117,4 @@ for i, N in enumerate([12, 20, 23, 45, 100, 250]):
     case(f"lY{i}", f"y = lewis_Y({N})", lewisY(N), 1e-12)
     case(f"lew{i}", f"y = lewis(1 kN, 20 mm, 2 mm, {N})", 1000 / (0.02 * 0.002 * lewisY(N)), 1e-12)
 
-run(cases)
+run(cases, "acc3")

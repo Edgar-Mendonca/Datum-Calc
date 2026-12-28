@@ -1,8 +1,8 @@
 // Dialogs: title block, getting started, glossary, shortcuts, save before closing.
 import { For, Show, createSignal, createResource } from "solid-js";
-import { Lists, Out, TitleBlock } from "./api";
-import { typeText } from "./cmds";
-import { act, call, closeDialog, openDialog, S, opts, setOpts, serial, toast } from "./store";
+import { Lists, TitleBlock } from "./api";
+import { typeText, C } from "./cmds";
+import { act, call, closeDialog, openDialog, S, opts, setOpts, toast } from "./store";
 import { Dialog } from "./ui";
 
 const FIELDS: [keyof TitleBlock, string][] = [["project", "Project"], ["number", "Calc number"], ["title", "Title"], ["by", "Prepared by"], ["checked", "Checked by"], ["date", "Date"], ["rev", "Revision"], ["company", "Company"], ["client", "Client"]];
@@ -47,6 +47,30 @@ export const saveTemplate = (then?: () => void) => openDialog(() => {
 });
 
 /** A yes-or-no question before something that cannot be undone. */
+/** Which sheet of a workbook to read (0.2.34): the sheets that have values, in order. */
+export const pickSheet = (sheets: string[], then: (sheet: string) => unknown) => openDialog(() => (
+  <Dialog title="Which sheet?">
+    <p>This workbook has values on {sheets.length} sheets. Choose the one to read as a table.</p>
+    <div class="sheetpick"><For each={sheets}>{s => <button class="btn" onClick={() => { closeDialog(); then(s); }}>{s}</button>}</For></div>
+  </Dialog>
+));
+
+/** The file changed on disk since this sheet was opened (0.2.34): replace it, or save this sheet under another name. */
+export const saveConflict = (msg: string, then?: () => unknown) => openDialog(() => (
+  <Dialog title="The file changed on disk" okText="Save Anyway" ok={async () => { if (await C.save(false, true)) await then?.(); return true; }}
+    extra={<button class="btn" onClick={() => { closeDialog(); C.save(true); }}>Save As…</button>}>
+    <p>{msg}</p><p class="muted">Save Anyway replaces the file on disk with this sheet. Save As keeps both.</p>
+  </Dialog>
+));
+
+/** A file that did not read exactly (0.2.34): it opened as an unsaved copy, with what was lost or changed. */
+export const damaged = (notes: string[]) => openDialog(() => (
+  <Dialog title="The file was damaged" help="files">
+    <p>Part of this file could not be read as it was saved. It opened as an <b>unsaved copy</b>: the original file is not changed. Check the sheet, then save it under a new name.</p>
+    <ul class="dmg"><For each={notes}>{n => <li>{n}</li>}</For></ul>
+  </Dialog>
+));
+
 export const confirm = (text: string, okText: string, then: () => unknown) => openDialog(() => (
   <Dialog title="Are you sure?" okText={okText} ok={async () => { await then(); return true; }}><p>{text}</p></Dialog>
 ));
@@ -121,7 +145,7 @@ export const shortcuts = () => openDialog(() => (
 
 /** Confirms closing with unsaved changes. */
 export const confirmClose = (then: (discarded?: boolean) => void) => openDialog(() => (
-  <Dialog title="Save changes?" okText="Save" cancel="Cancel" ok={async () => { const o = await serial(() => call<Out | null>("save", { asNew: false })); if (o) then(); return !!o; }}
+  <Dialog title="Save changes?" okText="Save" cancel="Cancel" ok={async () => { const ok = await C.save(false, false, then); if (ok) then(); return true; }}
     extra={<button class="btn" onClick={() => { closeDialog(); then(true); }}>Don't save</button>}>
     <p>Do you want to save the changes to “{S().name}”?</p>
   </Dialog>

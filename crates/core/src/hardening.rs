@@ -412,11 +412,12 @@ fn saving_is_atomic_and_opening_has_limits() {
     let path = dir.join("a.dcalc");
     let mut d = Doc::new(Sheet::new("A"));
     d.apply(Op::Insert { at: 0, kind: Kind::Math, text: "x = 1 m".into(), data: json!(null) }).unwrap();
-    d.save(&path).unwrap();
-    assert!(!dir.join("a.dcalc.saving").exists(), "no temporary file is left behind");
+    d.save(&path, false).unwrap();
+    let names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["a.dcalc"], "no temporary file is left behind");
     let before = std::fs::read_to_string(&path).unwrap();
     // A save that cannot happen (the target is a folder) leaves no partial file and changes nothing.
-    assert!(d.save(&dir).is_err());
+    assert!(d.save(&dir, false).is_err());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
     assert_eq!(Doc::open(&path).unwrap().s, d.s);
     // Bytes that are not UTF-8 are replaced, so the rest of the sheet still opens.

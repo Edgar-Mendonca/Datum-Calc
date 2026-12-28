@@ -31,6 +31,31 @@ jobs:
           cargo run -q -p datum-core --example dump > tests_ui/fixture.json
           NODE_PATH=$(npm root -g) node tests_ui/run.cjs
 
+  # Calc's results against independent references (tools/accuracy): fails on any deviation, missing case or crash
+  # that is not a documented model difference. The results of every case are kept with the run.
+  accuracy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/accuracy/requirements.txt
+      - run: cargo build --release -p datum-core --example acc
+      - name: Accuracy batches
+        working-directory: tools/accuracy
+        run: |
+          status=0
+          for f in acc1 acc2 acc3 acc4; do python $f.py || status=1; done
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accuracy-results
+          path: tools/accuracy/results/
+
   # Licences, security advisories and crate sources (deny.toml).
   deny:
     runs-on: ubuntu-latest

@@ -320,6 +320,37 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the print summary lists the checks first", (await p2.textContent(".pprev .psum")).includes("Summary of checks"));
   await p2.close();
   {
+    // Data safety (0.2.34): a workbook with several sheets asks which; the table keeps its source; a damaged file says
+    // what was lost; a file changed elsewhere asks before it is saved over.
+    const pd = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await pd.addInitScript(([st, tin]) => {
+      window.__calls = [];
+      const damaged = { ...JSON.parse(JSON.stringify(st)), path: null, dirty: true, notes: ["Region 2 (“check P <= 20 kW”) could not be read and was left out."] };
+      window.__TAURI__ = { core: { invoke: async (c, a) => {
+        window.__calls.push([c, a]);
+        if (c === "import_table") return a && a.sheet ? { ...tin, source: { file: "pump.xlsx", sheet: a.sheet, range: "B3:C8", formulas: 0, read: "today" } } : { choose: ["Pump", "Motor"], path: "C:/data/pump.xlsx" };
+        if (c === "open") return damaged;
+        if (c === "save") throw "The file on disk is not the version this sheet was opened from: it was changed by another window or program, or this sheet was recovered.";
+        return c === "state" || c === "apply" ? st : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null;
+      } }, event: { listen: async () => () => {} } };
+    }, [fix.state, fix.tabin]);
+    await pd.goto(url); await pd.waitForTimeout(600); if (await pd.$(".bs aside .back")) { await pd.click(".bs aside .back"); await pd.waitForTimeout(300); }
+    await pd.click(".tabs > button:text-is('Insert')"); await pd.waitForTimeout(80);
+    await pd.click(".ribbon button:has-text('From File')"); await pd.waitForTimeout(250);
+    const asked = await pd.$$eval(".dlg .sheetpick button", bs => bs.map(x => x.textContent));
+    await pd.click(".dlg .sheetpick button:text-is('Motor')"); await pd.waitForTimeout(250);
+    const ins = await pd.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "apply").pop()?.[1] ?? null));
+    check("a workbook with several sheets asks which, and the table keeps its source", JSON.stringify(asked) === JSON.stringify(["Pump", "Motor"]) && ins.includes('"sheet":"Motor"') && ins.includes('"file":"pump.xlsx"'), JSON.stringify(asked) + ins.slice(0, 200));
+    await pd.keyboard.press("Control+o"); await pd.waitForTimeout(300);
+    const dmg = await pd.textContent(".dlg");
+    check("a damaged file opens as an unsaved copy and says what was lost", dmg.includes("The file was damaged") && dmg.includes("unsaved copy") && dmg.includes("Region 2"), dmg.slice(0, 200));
+    await pd.keyboard.press("Escape"); await pd.waitForTimeout(100);
+    await pd.keyboard.press("Control+s"); await pd.waitForTimeout(300);
+    const conflict = await pd.textContent(".dlg");
+    check("saving over a file changed elsewhere asks first", conflict.includes("The file changed on disk") && conflict.includes("Save Anyway") && conflict.includes("Save As"), conflict.slice(0, 200));
+    await pd.close();
+  }
+  {
     // The print summary is the engine's (0.2.33): a hidden failing check and one that cannot be worked out are counted
     // and listed, never an "All pass"; the status bar counts the same.
     const ps = await b.newPage({ viewport: { width: 1280, height: 1000 } });

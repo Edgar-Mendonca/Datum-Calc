@@ -115,7 +115,7 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
       {/* Keyed: a recalculation that changes a plot's data (a new object; unchanged ones keep theirs) draws it again. */}
       <Show when={o().plot} keyed>{pl => <PlotView p={pl} id={p.r.id} paper={p.paper} />}</Show>
       <Show when={o().contour} keyed>{c => <ContourView c={c} paper={p.paper} />}</Show>
-      <Show when={o().table}>{t => <><TableView t={t()} /><Show when={!p.paper && t().rows > 0}><TableExport id={p.r.id} /></Show></>}</Show>
+      <Show when={o().table}>{t => <><TableView t={t()} /><Show when={t().source}><div class="tsrc muted">{t().source}</div></Show><Show when={!p.paper && t().rows > 0}><TableExport id={p.r.id} /></Show></>}</Show>
       <Show when={o().material}>{m => <MaterialView m={m()} />}</Show>
       <Show when={o().error}>{e => <div class="rerr" role="alert"><span class="ico">⚠</span><span>{e().msg}</span><Show when={!p.paper && e().to > e().from}><Marked text={p.r.text} from={e().from} to={e().to} /></Show></div>}</Show>
       <Show when={o().warn}><div class="rwarn"><span class="ico">⚠</span>{o().warn}</div></Show>

@@ -76,6 +76,7 @@ const region = (r: Region, pics: Map<number, { src: string }>): string => {
   }
   const t = o.table;
   if (t) h += `<table><thead><tr>${t.cols.map(c => `<th>${esc(c.name)}${c.unit ? `<br><small>(${esc(c.unit)})</small>` : ""}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: t.rows }, (_, i) => `<tr>${t.cols.map(c => `<td>${esc(c.cells[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  if (t?.source) h += `<p class="muted">${esc(t.source)}</p>`;
   const p = pics.get(r.id);
   if ((o.plot || o.contour) && p) h += `<figure><img src="${p.src}" alt="Plot"></figure>`;
   if (o.contour) h += `<p class="muted">${esc(o.contour.caption)}</p>`;

@@ -71,6 +71,9 @@ struct Out {
     undo: bool,
     redo: bool,
     rev: u64,
+    /// What could not be read as it was when the file opened (0.2.34): the window shows it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    notes: Vec<String>,
 }
 
 fn out(a: &App) -> Out { worked_out(unworked(a)) }
@@ -80,7 +83,7 @@ fn out(a: &App) -> Out { worked_out(unworked(a)) }
 fn unworked(a: &App) -> (Out, eval::Fmt) {
     let d = &a.doc;
     let f = eval::Fmt { digits: d.s.digits, eng: a.opts.number == "eng", us: d.s.units == "US", polar: d.s.polar, exact: d.s.exact };
-    (Out { sheet: d.s.clone(), calc: Default::default(), path: d.path.as_ref().map(|p| p.display().to_string()), dirty: d.dirty, undo: d.can_undo(), redo: d.can_redo(), rev: d.rev() }, f)
+    (Out { sheet: d.s.clone(), calc: Default::default(), path: d.path.as_ref().map(|p| p.display().to_string()), dirty: d.dirty, undo: d.can_undo(), redo: d.can_redo(), rev: d.rev(), notes: vec![] }, f)
 }
 fn worked_out((mut o, f): (Out, eval::Fmt)) -> Out { o.calc = eval::run_with(&o.sheet, &f); o }
 
@@ -236,7 +239,7 @@ fn save_template(app: AppHandle, st: State<St>, name: String) -> R<()> {
     s.title.date.clear();
     s.title.rev = "A".into();
     let mut d = Doc::new(s);
-    d.save(&template_file(&app, &id)?)
+    d.save(&template_file(&app, &id)?, true)
 }
 
 /// A new sheet from a template: its regions and title block, with today's date and nothing to save yet.
@@ -271,15 +274,18 @@ fn pick(app: &AppHandle, name: &str, exts: &[&str]) -> Option<PathBuf> {
 #[tauri::command]
 async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Option<Out>> {
     let Some(path) = path.map(PathBuf::from).or_else(|| pick(&app, "Datum Calc", &["dcalc"])) else { return Ok(None) };
-    let d = Doc::open(&path)?;
-    remember(&app, &path);
+    // A file that did not read exactly opens as an unsaved copy, with what was lost or changed (0.2.34).
+    let (d, notes) = Doc::open_report(&path)?;
+    if notes.is_empty() { remember(&app, &path); }
     let mut a = st.lock();
     a.doc = d;
-    Ok(Some(out(&a)))
+    let mut o = out(&a);
+    o.notes = notes;
+    Ok(Some(o))
 }
 
 #[tauri::command]
-async fn save(app: AppHandle, st: State<'_, St>, as_new: bool) -> R<Option<Out>> {
+async fn save(app: AppHandle, st: State<'_, St>, as_new: bool, force: Option<bool>) -> R<Option<Out>> {
     let (known, name) = {
         let a = st.lock();
         (a.doc.path.clone().filter(|_| !as_new), a.doc.s.name.clone())
@@ -301,7 +307,8 @@ async fn save(app: AppHandle, st: State<'_, St>, as_new: bool) -> R<Option<Out>>
     if as_new || a.doc.path.is_none() {
         if let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) { a.doc.s.name = stem; }
     }
-    a.doc.save(&path)?;
+    // A file changed elsewhere since it was opened: the window asks, then saves again with force (0.2.34).
+    a.doc.save(&path, force.unwrap_or(false))?;
     remember(&app, &path);
     if let Some((x, y)) = own_files(&app, &a) { remove_all(&[Some(x), Some(y)]); }
     Ok(Some(out(&a)))
@@ -341,18 +348,22 @@ fn table_text(text: String) -> R<serde_json::Value> { datum_core::tabin::parse(&
 
 /// A table from a spreadsheet workbook (.xlsx, its first sheet with values), a CSV or a text file, its name as the caption.
 #[tauri::command]
-async fn import_table(app: AppHandle) -> R<Option<serde_json::Value>> {
-    let Some(path) = pick(&app, "Data", &["xlsx", "csv", "txt", "tsv"]) else { return Ok(None) };
+async fn import_table(app: AppHandle, path: Option<String>, sheet: Option<String>) -> R<Option<serde_json::Value>> {
+    // A path and sheet come back from the window when a workbook has several sheets with values (0.2.34).
+    let Some(path) = path.map(PathBuf::from).or_else(|| pick(&app, "Data", &["xlsx", "csv", "txt", "tsv"])) else { return Ok(None) };
     if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > 5_000_000 { return Err("Choose a file smaller than 5 MB.".into()); }
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Data").to_string();
     // A workbook: by its name, or a zip file's first bytes (a CSV may start with the letters PK).
     if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx")) || bytes.starts_with(b"PK\x03\x04") {
-        let (text, sheet, title) = datum_core::xlsx::read(&bytes)?;
+        let r = datum_core::xlsx::read_sheet(&bytes, sheet.as_deref())?;
+        // Several sheets with values and none chosen: the window asks which.
+        if sheet.is_none() && r.sheets.len() > 1 { return Ok(Some(serde_json::json!({ "choose": r.sheets, "path": path.display().to_string() }))); }
         // Split at tabs only: a cell's commas (1,5 or a, b) stay in it.
-        let mut v = datum_core::tabin::parse(&text, true)?;
+        let mut v = datum_core::tabin::parse(&r.text, true)?;
         // The caption: a title written above the table, else the file's name (and the sheet's, when it has its own).
-        v["caption"] = serde_json::Value::String(if !title.is_empty() { title } else if sheet.is_empty() || sheet.starts_with("Sheet") { stem } else { format!("{stem} – {sheet}") });
+        v["caption"] = serde_json::Value::String(if !r.title.is_empty() { r.title.clone() } else if r.sheet.is_empty() || r.sheet.starts_with("Sheet") { stem } else { format!("{stem} – {}", r.sheet) });
+        v["source"] = serde_json::json!({ "file": file_name(&path), "sheet": r.sheet, "range": r.range, "formulas": r.formulas, "read": today() });
         return Ok(Some(v));
     }
     // UTF-16 (a spreadsheet's "Unicode text") by its byte-order mark; else UTF-8, or else a one-byte code page
@@ -365,8 +376,12 @@ async fn import_table(app: AppHandle) -> R<Option<serde_json::Value>> {
     };
     let mut v = datum_core::tabin::parse(&text, false)?;
     v["caption"] = serde_json::Value::String(path.file_stem().and_then(|s| s.to_str()).unwrap_or("Data").to_string());
+    v["source"] = serde_json::json!({ "file": file_name(&path), "read": today() });
     Ok(Some(v))
 }
+
+/// A file's name without its folders, for a table's source line.
+fn file_name(p: &Path) -> String { p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() }
 
 /// A table, or a study's results, as a spreadsheet workbook (.xlsx) or a CSV file (0.2.30), at full precision.
 #[tauri::command]
@@ -529,6 +544,8 @@ fn recover(app: AppHandle, st: State<St>, keep: bool, id: Option<String>) -> R<O
     let info: Option<Recovery> = std::fs::read_to_string(&meta).ok().and_then(|t| serde_json::from_str(&t).ok());
     let mut d = Doc::open(&sheet)?;
     d.path = info.and_then(|i| i.path).map(PathBuf::from);
+    // The file on disk is not the one recovered: saving over it asks first.
+    d.disk = None;
     d.dirty = true;
     let mut a = st.lock();
     a.doc = d;
