@@ -654,6 +654,8 @@ tr.behind td { background: var(--err-bg); }
 .form.prefer { max-height: 52vh; overflow: auto; padding-right: 6px; }
 .lockmark { position: absolute; right: -26px; top: 6px; width: 16px; height: 16px; color: var(--muted); }
 .lockmark svg { width: 16px; height: 16px; }
+.rstat { font-size: 11px; color: var(--muted); margin: 0 0 2px; font-family: var(--sans); }
+.pr .rstat { color: #5B6878; font-size: 10px; }
 .tsrc { font-size: 11px; margin: 2px 0 0; }
 .sheetpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tile .prelim { display: inline-block; margin-top: 4px; font: 600 9.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 0 6px; border-radius: 8px; }

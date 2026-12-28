@@ -4,13 +4,18 @@
 /// 200 steps for a change of sign first. Points where f cannot be worked out are skipped.
 pub fn root(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<f64, String> { root_checked(f, a, b).map(|r| r.0) }
 
+/// How a root was found (0.3.0): on a point of the scan exactly, by Brent's method from a change of sign, or where
+/// the equation only touches zero.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Found { Exact, Brent, Touch }
+
 /// A root and whether f only touches zero there (a double root, found without a change of sign).
 ///
 /// A change of sign is a root only when f comes close to zero on both sides of it (0.2.33): a pole (1/(x − c)) or a
 /// jump (a step from −1 to 1) changes sign without passing through zero, and is reported as such, not as a root.
 /// Every change of sign in the range is tried in turn. With none, the point where |f| is least is refined: when f
 /// reaches zero there, as (x − c)² does, it is a root that only touches zero.
-pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f64, bool), String> {
+pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f64, Found), String> {
     if !(a.is_finite() && b.is_finite()) || a == b { return Err("The range is empty".into()); }
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     let n = 200;
@@ -19,7 +24,7 @@ pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f6
         let x = lo + (hi - lo) * i as f64 / n as f64;
         let y = f(x);
         if !y.is_finite() { continue; }
-        if y == 0.0 { return Ok((x, false)); }
+        if y == 0.0 { return Ok((x, Found::Exact)); }
         pts.push((x, y));
     }
     if pts.is_empty() { return Err("The equation cannot be worked out anywhere".into()); }
@@ -32,7 +37,7 @@ pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f6
             Ok((x, fa, fb)) => {
                 // Both sides of the final bracket near zero: f passes through zero. Else a pole (one side huge) or a jump.
                 let big = fa.abs().max(fb.abs());
-                if big <= 1e-3 * scale { return Ok((x, false)); }
+                if big <= 1e-3 * scale { return Ok((x, Found::Brent)); }
                 rejected.get_or_insert((x, big > scale));
             }
             Err(x) => { rejected.get_or_insert((x, true)); }
@@ -48,7 +53,7 @@ pub fn root_checked(f: &mut dyn FnMut(f64) -> f64, a: f64, b: f64) -> Result<(f6
         if let Ok(x) = crate::optim::min_range(&mut g, l, h) {
             let (m, d) = (f(x).abs(), 1e-5 * x.abs().max(1e-6 * (hi - lo)));
             let near = f(x - d).abs().min(f(x + d).abs());
-            if m.is_finite() && near.is_finite() && m <= 1e-3 * near { return Ok((x, true)); }
+            if m.is_finite() && near.is_finite() && m <= 1e-3 * near { return Ok((x, Found::Touch)); }
         }
     }
     let at = |x: f64| { let t = format!("{:.6}", x); let t = t.trim_end_matches('0').trim_end_matches('.').to_string(); if t == "-0" { "0".into() } else { t } };

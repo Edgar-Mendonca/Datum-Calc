@@ -3120,8 +3120,8 @@ fn integrity_no_silent_wrong_results() {
         assert!(close(env.vars["x"].x(), want, 1e-9), "{line}: {}", env.vars["x"].x());
     }
     // 0.2537 lies between the points of the scan, so it is found as a root that only touches zero.
-    let (x, touch) = crate::solve::root_checked(&mut |x| (x - 0.2537) * (x - 0.2537), 0.0, 1.0).unwrap();
-    assert!(touch && (x - 0.2537).abs() < 1e-6, "{x}");
+    let (x, how) = crate::solve::root_checked(&mut |x| (x - 0.2537) * (x - 0.2537), 0.0, 1.0).unwrap();
+    assert!(how == crate::solve::Found::Touch && (x - 0.2537).abs() < 1e-6, "{x}");
     assert!(crate::solve::root_checked(&mut |x| (x - 0.25) * (x - 0.25) + 1.0, 0.0, 1.0).is_err());
 
     // 4. One summary of every check, hidden ones and ones that could not be worked out included.
@@ -3288,4 +3288,31 @@ fn every_pack_states_its_scope() {
     let s = crate::packs::sheet("pipe-wall").unwrap();
     let doc = String::from_utf8_lossy(&crate::docx::document(&s, &eval::run(&s), &Default::default())).into_owned();
     assert!(doc.contains("w:styleId=\"Scope\"") && doc.contains(">Scope and limits<") && doc.contains("Preliminary calculation"));
+}
+
+/// How each solve and optimisation ended, said under its line (0.3.0); failures keep their own messages.
+#[test]
+fn solver_and_optimizer_status() {
+    let st = |l: &[&str]| run(l).regions.last().unwrap().status.clone();
+    let s = st(&["solve x^3 = 2 for x in 0 .. 5"]);
+    assert!(s.starts_with("Converged: the two sides agree to round-off, after ") && s.contains("Brent's method"), "{s}");
+    let s = st(&["solve (x - 0.2537)^2 = 0 for x in 0 .. 1"]);
+    assert!(s.starts_with("Found where the equation touches zero"), "{s}");
+    let s = st(&["solve x + y = 3, x - y = 1 for x = 0, y = 0"]);
+    assert!(s.starts_with("Converged after ") && s.contains("Newton step") && s.contains("each equation is met to round-off") && s.contains("Other guesses may lead to another solution"), "{s}");
+    let s = st(&["minimize (x - 2 m)^2 for x in 0 m .. 5 m"]);
+    assert!(s.starts_with("The least value over the whole range") && s.contains("200th of the range"), "{s}");
+    let s = st(&["maximize -(x - 2)^2 - (y + 1)^2 for x = 0, y = 0"]);
+    assert_eq!(s, "A local greatest value near the guesses (quasi-Newton steps). Other guesses may find a better one.");
+    let s = st(&["minimize x + y for x = 1, y = 1 with x^2 + y^2 <= 2, x >= 0.5"]);
+    assert!(s.starts_with("A local least value near the guesses (augmented Lagrangian") && s.contains("every constraint is met"), "{s}");
+    // Lines that are not solves or optimisations, and failures, have no status; failures say why.
+    assert!(st(&["x = 1"]).is_empty());
+    let o = run(&["minimize x for x = 1"]);
+    assert!(o.regions[0].status.is_empty() && o.regions[0].error.as_ref().unwrap().msg.contains("without limit"));
+    assert!(error(&["minimize x for x = 1 with x^2 <= -1"]).contains("cannot all be met"));
+    // The .docx carries the status.
+    let s = sheet(&["solve x^3 = 2 for x in 0 .. 5"]);
+    let doc = String::from_utf8_lossy(&crate::docx::document(&s, &eval::run(&s), &Default::default())).into_owned();
+    assert!(doc.contains("Converged: the two sides agree"));
 }

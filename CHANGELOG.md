@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+How each solve and optimisation ended.
+
+- Under every solve, minimize and maximize, a line says how it ended: converged, and how closely the two sides of the equation (or each equation of a system) agree, against their size; after how many evaluations or Newton steps; and by which method.
+- A least or greatest value over a range is said to be over the whole range (a scan of 201 points, then Brent's method), with the one way it can miss: a dip narrower than a 200th of the range. One from guesses is said to be local, near the guesses, with how closely its constraints are met: other guesses may find a better one.
+- A root where the equation only touches zero says so.
+- Failures keep their own messages: no solution from these guesses, no root (a pole or a jump), constraints that cannot all be met, a value without limit, a search that does not settle.
+- The line is shown on the sheet, in print, and in the .docx and web page exports.
+
 ## 0.2.35 — 2026-12-28
 
 Every pack's scope and limits. This release also brings the changes of 0.2.34 below, whose own release stopped before anything was published (a check of the installer could not reach GitHub).

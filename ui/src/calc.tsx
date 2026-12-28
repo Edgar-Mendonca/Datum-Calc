@@ -111,6 +111,7 @@ export const MathView = (p: { r: Region; paper?: boolean }) => {
         <Show when={o().note}><span class="note">{o().note}</span></Show>
       </div>
       <Show when={!p.paper && o().slider}>{s => <SliderView r={p.r} s={s()} />}</Show>
+      <Show when={o().status}><div class="rstat">{o().status}</div></Show>
       <Show when={o().check}>{c => <div class="checkvals">{c().lhs} {({ "<=": "≤", ">=": "≥", "!=": "≠", "==": "=" } as Record<string, string>)[c().op] ?? c().op} {c().rhs}</div>}</Show>
       {/* Keyed: a recalculation that changes a plot's data (a new object; unchanged ones keep theirs) draws it again. */}
       <Show when={o().plot} keyed>{pl => <PlotView p={pl} id={p.r.id} paper={p.paper} />}</Show>

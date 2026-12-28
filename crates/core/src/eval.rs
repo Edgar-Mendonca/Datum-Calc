@@ -707,6 +707,20 @@ fn angular(op: &str, a: &Val, b: &Val, mut r: Val) -> Val {
 /// A unit in cycles a second: Hz and its multiples (a plain 1/s may be cycles or radians a second).
 fn in_hz(u: &units::UnitExpr) -> bool { units::same(&u.dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && u.dim[7] == 0 && u.text.contains("Hz") }
 
+/// How closely something is met, in words: "to round-off" below 1e-15 (the last figures of a double), else "to 3e-12
+/// of its size" (`whose`: its or their).
+fn rel_text(v: f64, whose: &str) -> String {
+    if !v.is_finite() { return "to an unknown part".into(); }
+    if v < 1e-15 { return "to round-off".into(); }
+    // 2×10⁻¹⁴, as a person writes it, not 2e-14.
+    let e = v.log10().floor() as i32;
+    let m = (v / 10f64.powi(e)).round() as i64;
+    let (m, e) = if m >= 10 { (1, e + 1) } else { (m, e) };
+    let sup: String = e.to_string().chars().map(|c| match c { '-' => '⁻', d => ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d.to_digit(10).unwrap_or(0) as usize] }).collect();
+    let x = if e == 0 { m.to_string() } else if m == 1 { format!("10{sup}") } else { format!("{m}×10{sup}") };
+    format!("to {x} of {whose} size")
+}
+
 /// A frequency counts cycles (Hz) and an angular speed radians (rad/s, rpm, or ω made as 2πf): before they are added,
 /// subtracted or compared, both are put in cycles, one turn being 2π rad (0.2.33: 100 Hz <= 1000 rpm compared 100
 /// with 104.7 rad/s and passed; it is 100 against 16.67 cycles a second).
@@ -1066,6 +1080,10 @@ pub struct RegionOut {
     pub contour: Option<ContourOut>,
     /// A slider on an input line (0.2.29).
     pub slider: Option<crate::slider::SliderOut>,
+    /// How a solve, minimize or maximize ended (0.3.0): converged and how closely, by which method, local or over a
+    /// whole range. Shown under the line, in print and in exports.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub status: String,
     pub table: Option<TableOut>,
     /// A material region worked out: its datasheet.
     pub material: Option<MatOut>,
@@ -2199,7 +2217,9 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let k = canon(var);
                 let saved = env.vars.get(&k).cloned();
                 let mut first_err: Option<Error> = None;
+                let mut evals = 0usize;
                 let mut fx = |x: f64| -> f64 {
+                    evals += 1;
                     env.vars.insert(k.clone(), Val { v: vec![x], ..a.clone() });
                     match env.eval(lhs).and_then(|l| { let rr = env.eval(rhs)?; real(&l, "solve", lhs.at)?; real(&rr, "solve", rhs.at)?; if l.many() || rr.many() { return fail("solve needs an equation between single values; for a vector or matrix equation use lsolve, or solve its entries together.", (lhs.at.0, rhs.at.1)); } same_or(&l, &rr, "compare", rhs.at)?; let (l, rr) = same_turns(l, rr); Ok(l.x() - rr.x()) }) {
                         Ok(v) => v,
@@ -2207,10 +2227,30 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     }
                 };
                 let root = crate::solve::root_checked(&mut fx, a.x(), b.x());
+                // How closely the two sides agree at the root, against the size of the equation over the range (the sides at
+                // the root and at both ends): f(x) = 0 has a right side of zero, and its left near zero at the root.
+                let agree = root.as_ref().ok().and_then(|(x, _)| {
+                    let mut sides = |x: f64| -> Option<(f64, f64)> {
+                        env.vars.insert(k.clone(), Val { v: vec![x], ..a.clone() });
+                        let (l, rr) = same_turns(env.eval(lhs).ok()?, env.eval(rhs).ok()?);
+                        Some((l.x(), rr.x()))
+                    };
+                    let (l, rr) = sides(*x)?;
+                    let s = [*x, a.x(), b.x()].iter().filter_map(|&t| sides(t)).fold(0.0f64, |m, (p, q)| if p.is_finite() && q.is_finite() { m.max(p.abs()).max(q.abs()) } else { m });
+                    Some(if s > 0.0 { (l - rr).abs() / s } else { 0.0 })
+                });
                 match saved { Some(v) => { env.vars.insert(k.clone(), v); } None => { env.vars.remove(&k); } }
                 let x = match root {
-                    Ok((x, touch)) => {
-                        if touch { o.warn = "The equation only touches zero here (a double root): a small change in the inputs can move this root or remove it.".into(); }
+                    Ok((x, how)) => {
+                        use crate::solve::Found;
+                        if how == Found::Touch { o.warn = "The equation only touches zero here (a double root): a small change in the inputs can move this root or remove it.".into(); }
+                        let n = format!("{evals} evaluation{}", if evals == 1 { "" } else { "s" });
+                        let agree = rel_text(agree.unwrap_or(f64::NAN), "their");
+                        o.status = match how {
+                            Found::Exact => format!("Found exactly at a point of the scan, after {n}: the two sides agree {agree}."),
+                            Found::Brent => format!("Converged: the two sides agree {agree}, after {n} (a scan of 201 points for a change of sign, then Brent's method)."),
+                            Found::Touch => format!("Found where the equation touches zero: the two sides agree {agree}, after {n} (a scan of 201 points, then the least difference refined)."),
+                        };
                         x
                     }
                     Err(msg) => { if let Some(e) = first_err.filter(|_| !msg.contains("pole") && !msg.contains("jumps")) { return Err(e); } let (lt, ..) = show_val(&a, "", f); let (ht, ..) = show_val(&b, "", f); return fail(match msg.split_once(": ") { Some((head, why)) => format!("{head} between {lt} and {ht}: {why}."), None => format!("{msg} between {lt} and {ht}.") }, (lo.at.0, hi.at.1)); }
@@ -2256,10 +2296,12 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                     m.max(if s > 0.0 && s.is_finite() { v.abs() / s } else { v.abs() })
                 });
                 let mut x: Vec<f64> = g.iter().map(|v| v.x()).collect();
+                let (mut steps, mut last) = (0usize, f64::NAN);
                 let res: R<Vec<f64>> = (|| {
                     let (mut d, mut size) = residual(env, &x)?;
                     let mut term = vec![0.0; n];
                     for step in 0..200 {
+                        steps = step;
                         // The Jacobian by forward differences, each unknown relative to its size (so MPa beside mm²
                         // or a strain stays well conditioned); a step of √ε, larger if that moves nothing.
                         let cs: Vec<f64> = (0..n).map(|j| if x[j] != 0.0 { x[j].abs() } else if g[j].x() != 0.0 { g[j].x().abs() } else { 1.0 }).collect();
@@ -2275,6 +2317,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         }
                         for i in 0..n { term[i] = jac[i].iter().map(|v| v.abs()).sum(); }
                         let m = rel(&d, &size, &term);
+                        last = m;
                         if m < 1e-12 { return Ok(x.clone()); }
                         // Each row divided by its size, then a Newton step, halved until it does better.
                         let s: Vec<f64> = (0..n).map(|i| { let s = size[i].max(term[i]); if s > 0.0 && s.is_finite() { s } else { 1.0 } }).collect();
@@ -2290,7 +2333,8 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                                 Ok((dn, sn)) if dn.iter().all(|v| v.is_finite()) && (rel(&dn, &sn, &term) < m || lam < 1e-4) => {
                                     let small = dy.iter().all(|v| (lam * v).abs() <= 1e-14);
                                     (x, d, size) = (xn, dn, sn);
-                                    if small && rel(&d, &size, &term) < 1e-9 { return Ok(x.clone()); }
+                                    last = rel(&d, &size, &term);
+                                    if small && last < 1e-9 { steps += 1; return Ok(x.clone()); }
                                     break;
                                 }
                                 _ if lam < 1e-4 => return Err(nf()),
@@ -2298,7 +2342,9 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                             }
                         }
                     }
-                    if rel(&d, &size, &term) < 1e-9 { Ok(x.clone()) } else { Err(nf()) }
+                    steps = 200;
+                    last = rel(&d, &size, &term);
+                    if last < 1e-9 { Ok(x.clone()) } else { Err(nf()) }
                 })();
                 let x = match res { Ok(x) => x, Err(e) => { restore(env); return Err(e); } };
                 let (mut texts, mut texes) = (vec![], vec![]);
@@ -2316,6 +2362,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 o.name = keys[0].clone();
                 o.result = texts.join(", ");
                 o.result_tex = format!("\\Rightarrow\\; {}", texes.join(",\\; "));
+                o.status = if steps == 0 { format!("The guesses already meet every equation {}.", rel_text(last, "its")) } else { format!("Converged after {steps} Newton step{} from the guesses: each equation is met {}. Other guesses may lead to another solution.", if steps == 1 { "" } else { "s" }, rel_text(last, "its")) };
             }
             Stmt::Optimize { max, f: obj, vars, range, cons } => {
                 let (sgn, word) = if *max { (-1.0, "max") } else { (1.0, "min") };
@@ -2495,6 +2542,21 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 o.name = keys[0].clone();
                 o.result = format!("{}; {word} = {bt}{}", texts.join(", "), if limits.is_empty() { String::new() } else { format!(", limited by {}", limits.iter().map(|l| l.0.trim().to_string()).collect::<Vec<_>>().join(" and ")) });
                 o.result_tex = format!("\\Rightarrow\\; {};\\quad \\{word} = {btx}{}", texes.join(",\\; "), if limits.is_empty() { String::new() } else { format!("\\quad \\text{{limited by }} {}", limits.iter().map(|l| l.1.clone()).collect::<Vec<_>>().join(",\\; ")) });
+                // How it ended: over a whole range, or a local optimum near the guesses with its constraints met to so much.
+                let word2 = if *max { "greatest" } else { "least" };
+                o.status = if lohi.is_some() {
+                    format!("The {word2} value over the whole range: a scan of 201 points, then Brent's method. A {} narrower than a 200th of the range could be missed.", if *max { "peak" } else { "dip" })
+                } else {
+                    let mut worst = 0.0f64;
+                    for (i, (l, op, rr)) in cons.iter().enumerate() {
+                        if let (Ok(a), Ok(b)) = (env.eval(l), env.eval(rr)) {
+                            let d = match *op { "<=" | "<" => a.x() - b.x(), ">=" | ">" => b.x() - a.x(), _ => (a.x() - b.x()).abs() };
+                            worst = worst.max(d.max(0.0) / size.get(i).copied().filter(|s| *s > 0.0).unwrap_or_else(|| a.x().abs().max(b.x().abs()).max(1e-300)));
+                        }
+                    }
+                    if cons.is_empty() { format!("A local {word2} value near the guesses (quasi-Newton steps). Other guesses may find a better one.") }
+                    else { format!("A local {word2} value near the guesses (augmented Lagrangian with quasi-Newton steps): every constraint is met{}. Other guesses may find a better one.", if worst > 0.0 { format!(" {}", rel_text(worst, "its")) } else { String::new() }) }
+                };
                 // At an end of the range: the value still falls (or grows) beyond it.
                 if let Some((a, b)) = &lohi {
                     if x[0] == a.x() || x[0] == b.x() {

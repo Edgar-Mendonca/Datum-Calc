@@ -23,7 +23,7 @@ export interface ContourOut { xs: number[]; ys: number[]; z: number[]; xlabel: s
 export interface PlotOut { xs: number[]; xlabel: string; xunit: string; series: { label: string; ys: number[]; xs?: number[]; points?: boolean }[]; yunit: string; logx?: boolean }
 export interface RegionOut {
   id: number; latex: string; result_tex: string; result: string; value: string; unit: string; name: string; input: boolean;
-  error: { msg: string; from: number; to: number } | null; warn: string; check: CheckOut | null; plot: PlotOut | null; contour?: ContourOut | null; slider?: SliderOut | null; units: string[]; note: string; subst_tex: string;
+  error: { msg: string; from: number; to: number } | null; warn: string; status?: string; check: CheckOut | null; plot: PlotOut | null; contour?: ContourOut | null; slider?: SliderOut | null; units: string[]; note: string; subst_tex: string;
   table: TableOut | null; defs: VarOut[]; material?: MatOut | null;
 }
 export interface MatOut { title: string; family: string; des: string; notes: string; pick: string; draft: boolean; rows: { tex: string; what: string; value: string; unit: string; range: string; source: string }[]; sources: string[] }

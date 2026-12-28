@@ -74,6 +74,7 @@ const region = (r: Region, pics: Map<number, { src: string }>): string => {
     if (o.note) h += ` <span class="note">${esc(o.note)}</span>`;
     h += `</div>`;
     if (o.check) h += `<div class="muted">${esc(`${o.check.lhs} ${ops[o.check.op] ?? o.check.op} ${o.check.rhs}`)}</div>`;
+    if (o.status) h += `<div class="muted">${esc(o.status)}</div>`;
   }
   const t = o.table;
   if (t) h += `<table><thead><tr>${t.cols.map(c => `<th>${esc(c.name)}${c.unit ? `<br><small>(${esc(c.unit)})</small>` : ""}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: t.rows }, (_, i) => `<tr>${t.cols.map(c => `<td>${esc(c.cells[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
