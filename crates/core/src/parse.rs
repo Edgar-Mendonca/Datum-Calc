@@ -172,7 +172,7 @@ impl UnitParser<'_> {
             _ => None,
         };
         if let Some(n) = pw {
-            if u.offset != 0.0 { self.i = save; return None; }
+            if u.offset != 0.0 || units::is_gauge(&u.text) { self.i = save; return None; }
             u = UnitExpr { factor: u.factor.powi(n as i32), dim: units::pow(&u.dim, n), offset: 0.0, text: format!("{}^{n}", u.text) };
         }
         Some(u)
@@ -184,7 +184,7 @@ impl UnitParser<'_> {
             let save = self.i;
             self.i += 1;
             let Some(v) = self.atom(false) else { self.i = save; break };
-            if u.offset != 0.0 || v.offset != 0.0 { self.i = save; break; }
+            if u.offset != 0.0 || v.offset != 0.0 || units::is_gauge(&u.text) || units::is_gauge(&v.text) { self.i = save; break; }
             u = if op == "*" { UnitExpr { factor: u.factor * v.factor, dim: units::mul(&u.dim, &v.dim), offset: 0.0, text: format!("{}*{}", u.text, v.text) } }
                 else { UnitExpr { factor: u.factor / v.factor, dim: units::div(&u.dim, &v.dim), offset: 0.0, text: format!("{}/{}", u.text, v.text) } };
         }
@@ -312,7 +312,7 @@ impl P<'_> {
                 // −40 °C is a temperature below zero, not minus (40 °C).
                 if let Some((Tok::Num(_), _)) = self.t.get(self.i) {
                     let save = self.i;
-                    if let Node { e: E::Num(v, Some(u)), at: nat } = self.prefix()? { if u.offset != 0.0 { return Ok(Node { e: E::Num(-v, Some(u)), at: (at.0, nat.1) }); } }
+                    if let Node { e: E::Num(v, Some(u)), at: nat } = self.prefix()? { if u.offset != 0.0 || units::is_gauge(&u.text) { return Ok(Node { e: E::Num(-v, Some(u)), at: (at.0, nat.1) }); } }
                     self.i = save;
                 }
                 let e = self.expr(7)?;
@@ -328,7 +328,7 @@ impl P<'_> {
                 // A unit after the brackets applies to all of it, (3 + 4j) Ω, unless it is one of the sheet's names.
                 let mut up = UnitParser { toks: &self.t, i: self.i, known: self.known };
                 match up.expr_inner(false) {
-                    Some(u) if u.offset == 0.0 => { let end = self.t[up.i - 1].1 .1; self.i = up.i; Ok(Node { e: E::Unit(Box::new(g), u), at: (at.0, end) }) }
+                    Some(u) if u.offset == 0.0 && !units::is_gauge(&u.text) => { let end = self.t[up.i - 1].1 .1; self.i = up.i; Ok(Node { e: E::Unit(Box::new(g), u), at: (at.0, end) }) }
                     _ => Ok(g),
                 }
             }
@@ -357,7 +357,7 @@ impl P<'_> {
                 let m = Node { e: E::Mat(matrix, rows), at: (at.0, close.1) };
                 let mut up = UnitParser { toks: &self.t, i: self.i, known: self.known };
                 match up.expr_inner(false) {
-                    Some(u) if u.offset == 0.0 => { let end = self.t[up.i - 1].1 .1; self.i = up.i; Ok(Node { e: E::Unit(Box::new(m), u), at: (at.0, end) }) }
+                    Some(u) if u.offset == 0.0 && !units::is_gauge(&u.text) => { let end = self.t[up.i - 1].1 .1; self.i = up.i; Ok(Node { e: E::Unit(Box::new(m), u), at: (at.0, end) }) }
                     // Temperatures after a vector of plain numbers, [20, 30] °C: each number takes the unit, as typed after each.
                     Some(u) if !matrix => {
                         let E::Mat(_, rows) = &m.e else { return Ok(m) };

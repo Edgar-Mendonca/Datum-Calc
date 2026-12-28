@@ -100,7 +100,8 @@ pub fn reserved(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()
 /// A built-in function's name (not one of the sheet's own).
 pub fn builtin_name(k: &str) -> bool { FUNCTIONS.iter().chain(FLUID_FUNCTIONS.iter()).chain(crate::dynsys::FUNCTIONS.iter()).chain(crate::signal::FUNCTIONS.iter()).chain(crate::pipeflow::FUNCTIONS.iter()).chain(crate::heat::FUNCTIONS.iter()).chain(crate::electrical::FUNCTIONS.iter()).chain(crate::mechanical::FUNCTIONS.iter()).chain(crate::hvac::FUNCTIONS.iter()).chain(crate::calculus::FUNCTIONS.iter()).chain(crate::numeric::FUNCTIONS.iter()).chain(crate::stats::FUNCTIONS.iter()).any(|f| f.0.split('(').next() == Some(k)) || ["gas_M", "gas_R", "gas_nu"].contains(&k) }
 
-pub const FUNCTIONS: [(&str, &str); 48] = [
+pub const FUNCTIONS: [(&str, &str); 50] = [
+    ("to_abs(p, p_atm)", "a gauge pressure as an absolute pressure, over the atmosphere p_atm"), ("to_gauge(p, p_atm)", "an absolute pressure as a gauge pressure (barg)"),
     ("sqrt(x)", "square root"), ("cbrt(x)", "cube root"), ("abs(x)", "absolute value"), ("exp(x)", "e to the power x"), ("ln(x)", "natural logarithm"), ("log(x)", "logarithm base 10"),
     ("sin(x)", "sine (x in rad, or with deg)"), ("cos(x)", "cosine"), ("tan(x)", "tangent"), ("asin(x)", "inverse sine (an angle)"), ("acos(x)", "inverse cosine"), ("atan(x)", "inverse tangent"),
     ("atan2(y, x)", "angle of the point (x, y)"), ("sinh(x)", "hyperbolic sine"), ("cosh(x)", "hyperbolic cosine"), ("tanh(x)", "hyperbolic tangent"),
@@ -256,7 +257,7 @@ impl Env {
             E::Num(x, u) => Ok(match u {
                 None => Val::plain(*x),
                 // A torque typed as a force times a length (50 N*m, 2 kN·m) keeps that reading in later lines; 50 J stays energy.
-                Some(u) => Val { v: vec![x * u.factor + u.offset], dim: u.dim, abs: u.offset != 0.0, nm: units::same(&u.dim, &ENERGY) && u.text.contains('*'), cyc: in_hz(u), ..Default::default() },
+                Some(u) => Val { v: vec![x * u.factor + u.offset], dim: u.dim, abs: u.offset != 0.0 || units::is_gauge(&u.text), nm: units::same(&u.dim, &ENERGY) && u.text.contains('*'), cyc: in_hz(u), ..Default::default() },
             }),
             E::Im(_, e) => { let v = self.eval(e)?; if v.abs { return fail("A temperature cannot be imaginary.", n.at); } Ok(Val { im: v.v.clone(), v: vec![0.0; v.v.len()], ..v }.tidy()) }
             E::Mat(matrix, rows) => {
@@ -270,7 +271,7 @@ impl Env {
                     if e.many() { return fail("An entry of a matrix is one value.", x.at); }
                     // A vector may hold temperatures (20 °C, 30 °C), as a range or a table column does; a matrix may not.
                     if e.abs && *matrix { return fail(ABS_MAT, x.at); }
-                    if abs.is_some_and(|a| a != e.abs) { return fail("Every entry needs the same kind of temperature: all in °C (or °F), or all differences.", x.at); }
+                    if abs.is_some_and(|a| a != e.abs) { return fail(if units::same(&e.dim, &PRESS) { "Every entry needs the same kind of pressure: all gauge (barg), or none." } else { "Every entry needs the same kind of temperature: all in °C (or °F), or all differences." }, x.at); }
                     abs = Some(e.abs);
                     match dim { Some(d) if !units::same(&d, &e.dim) => return fail(format!("Every entry needs the same units: this is {}, the first is {}.", dim_name(&e.dim), dim_name(&d)), x.at), None => dim = Some(e.dim), _ => {} }
                     v.push(e.x());
@@ -302,7 +303,7 @@ impl Env {
             }
             E::Var(s) => self.var(s, n.at),
             E::Group(e) => self.eval(e),
-            E::Neg(e) => { let mut v = self.eval(e)?; v.v.iter_mut().chain(v.im.iter_mut()).for_each(|x| *x = -*x); v.abs = false; v.logic = false; Ok(v) }
+            E::Neg(e) => { let mut v = self.eval(e)?; v.v.iter_mut().chain(v.im.iter_mut()).for_each(|x| *x = -*x); v.abs = gauge(&v); v.logic = false; Ok(v) }
             E::Bin(op, a, b) => { let (x, y) = (self.eval(a)?, self.eval(b)?); bin(op, x, y, n.at, b.at) }
             E::Call(f, args) => self.call(f, args, n.at),
         }
@@ -388,11 +389,13 @@ impl Env {
             let Some(g) = g else { return fail(format!("{f} needs a gas first: {}.", crate::fluids::gas_ids().join(", ")), at) };
             let vals = args[1..].iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
             if vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
+            if vals.iter().any(gauge) { return fail(format!("{f} takes an absolute pressure: convert the gauge pressure with to_abs(p, p_atm)."), at); }
             return crate::propfn::gas(f, prop, g, &vals, at);
         }
         if let Some(prop) = f.strip_prefix("water_").filter(|_| builtin_name(f)) {
             let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
             if vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
+            if vals.iter().any(gauge) { return fail(format!("{f} takes an absolute pressure: convert the gauge pressure with to_abs(p, p_atm)."), at); }
             return crate::propfn::water(f, prop, &vals, at);
         }
         // An unknown function is named before its values are worked out (root(x^2 - 2, x) is about root, not x).
@@ -423,6 +426,17 @@ impl Env {
             return Ok(Val { v: c.v.iter().enumerate().map(|(i, t)| if *t != 0.0 { pick(i, &a) } else { pick(i, &b) }).collect(), vec: true, ..a });
         }
         let vals = args.iter().map(|a| self.eval(a)).collect::<R<Vec<_>>>()?;
+        // The mean, median and sorted order of gauge pressures are gauge pressures.
+        if matches!(f, "mean" | "median" | "sort") && vals.len() == 1 && gauge(&vals[0]) {
+            let r = self.call_vals(f, vec![Val { abs: false, ..vals[0].clone() }], at)?;
+            return Ok(Val { abs: units::same(&r.dim, &PRESS), ..r });
+        }
+        if vals.iter().any(gauge) && !matches!(f, "to_abs" | "to_gauge" | "min" | "max" | "len" | "rows" | "cols") { return fail(format!("{f} cannot take a gauge pressure: convert it first with to_abs(p, p_atm).", ), at); }
+        self.call_vals(f, vals, at)
+    }
+
+    /// A built-in function of values already worked out.
+    fn call_vals(&mut self, f: &str, vals: Vec<Val>, at: Span) -> R<Val> {
         if !matches!(f, "len" | "rows" | "cols") && vals.iter().any(blank) { return fail(format!("{f}: a value is blank (an empty table cell) or not a number."), at); }
         // Signal processing (0.2.12) works on vectors of samples.
         if crate::signal::is_fn(f) { return crate::signal::call(f, vals, at); }
@@ -454,7 +468,12 @@ pub fn real(v: &Val, what: &str, at: Span) -> R<()> {
 
 fn same_or(a: &Val, b: &Val, what: &str, at: Span) -> R<()> {
     if units::same(&a.dim, &b.dim) { return Ok(()); }
-    fail(format!("Cannot {what} {} and {}: the units do not match.", dim_name(&a.dim), dim_name(&b.dim)), at)
+    // A standard volume (moles of gas) beside an actual volume: they differ by the gas's state.
+    let std = (0..8).all(|i| match i { 0 => (a.dim[0] - b.dim[0]).abs() == 3, 5 => a.dim[5] - b.dim[5] == if a.dim[0] > b.dim[0] { -1 } else { 1 }, _ => a.dim[i] == b.dim[i] });
+    let zero = |p: &Val, q: &Val| units::is_none(&p.dim) && p.x() == 0.0 && gauge(q);
+    if zero(a, b) || zero(b, a) { return fail("Give 0 with its unit here: 0 barg and 0 bar are not the same pressure.", at); }
+    let hint = if std { " A standard volume (Nm3, Sm3, scf) counts the gas, in moles; an actual volume depends on its pressure and temperature: convert with V = n*Z*R*T/p." } else { "" };
+    fail(format!("Cannot {what} {} and {}: the units do not match.{hint}", dim_name(&a.dim), dim_name(&b.dim)), at)
 }
 
 /// A plain word for a dimension, for messages: "a length", "a pressure", or its SI units.
@@ -737,6 +756,38 @@ pub(crate) fn in_cycles(v: Val) -> Val {
     d[7] = 0;
     Val { v: v.v.iter().map(|x| x * k).collect(), im: v.im.iter().map(|x| x * k).collect(), dim: d, w: false, cyc: true, ..v }
 }
+/// A pressure dimension, for gauge pressures.
+const PRESS: Dim = [-1, 1, -2, 0, 0, 0, 0, 0];
+/// A gauge pressure (0.3.1): a pressure over the local atmosphere, typed in barg, kPag, MPag or psig. It is kept
+/// in the `abs` mark, which on a pressure means gauge (on a temperature, absolute).
+pub(crate) fn gauge(v: &Val) -> bool { v.abs && units::same(&v.dim, &PRESS) }
+thread_local! { static GAUGE_ATM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+const GAUGE_ATM_MSG: &str = "A pressure the size of the atmosphere is added to (or taken from) a gauge pressure here, and the result stays gauge. For the absolute pressure write to_abs(p, p_atm); if it is a real difference, this note can be ignored.";
+const GAUGE_USE: &str = "A gauge pressure is over the atmosphere, so it is not multiplied, divided or raised to a power as it is: for a gas law or a pressure ratio convert it with to_abs(p, p_atm); for the pressure over the atmosphere (as in a wall stress) write p - 0 barg.";
+
+/// What a gauge pressure can be in an operation: gauge ± a pressure difference is gauge, gauge − gauge a difference,
+/// gauge compared with gauge; scaled by a plain number. The rest would mix it with an absolute pressure unseen.
+fn gauge_rules(op: &str, a: &Val, b: &Val, at: Span) -> R<()> {
+    let (ga, gb) = (gauge(a), gauge(b));
+    let plain = |v: &Val| units::is_none(&v.dim) && !v.abs && !v.cx();
+    // A plain pressure the size of the atmosphere added to (or taken from) a gauge pressure is likely the old way
+    // of making it absolute; the result stays gauge, and its line says so.
+    if matches!(op, "+" | "-") && ga != gb {
+        let other = if ga { b } else { a };
+        if units::same(&other.dim, &PRESS) && other.v.iter().any(|x| (0.9..=1.1).contains(&(x.abs() / 101_325.0))) { GAUGE_ATM.with(|g| g.set(true)); }
+    }
+    match op {
+        "+" if ga && gb => fail("Two gauge pressures do not add: each is over the atmosphere. Subtract them for a difference, or convert them with to_abs(p, p_atm).", at),
+        "-" if gb && !ga => fail("A pressure minus a gauge pressure mixes absolute and gauge: convert the gauge pressure with to_abs(p, p_atm), or write both as gauge (3 barg).", at),
+        "+" | "-" => Ok(()),
+        "<" | "<=" | ">" | ">=" | "==" | "!=" if ga != gb => fail("Compare a gauge pressure with a gauge pressure (such as 10 barg), or convert it first with to_abs(p, p_atm).", at),
+        "<" | "<=" | ">" | ">=" | "==" | "!=" => Ok(()),
+        "*" if (ga && plain(b)) || (gb && plain(a)) => Ok(()),
+        "/" if ga && plain(b) => Ok(()),
+        _ => fail(GAUGE_USE, at),
+    }
+}
+
 /// Both in cycles when one counts cycles and the other radians; else as they are.
 pub(crate) fn same_turns(a: Val, b: Val) -> (Val, Val) {
     if (radians(&a) && cycles(&b)) || (cycles(&a) && radians(&b)) { (in_cycles(a), in_cycles(b)) } else { (a, b) }
@@ -750,6 +801,7 @@ fn bin_raw(op: &str, a: Val, b: Val, at: Span, rat: Span) -> R<Val> {
 
 fn bin_raw2(op: &str, a: &Val, b: &Val, at: Span, rat: Span) -> R<Val> {
     let (a, b) = (a.clone(), b.clone());
+    if gauge(&a) || gauge(&b) { gauge_rules(op, &a, &b, at)?; }
     // 230 V∠-30° is polar(230 V, -30°).
     // A bare number after ∠ is in degrees, as phasors are written (230∠-30); an angle keeps its own unit.
     if op == "∠" {
@@ -825,6 +877,14 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
                 map(&a[0], dim, &|x| if k == 2 { x.sqrt() } else { x.cbrt() })
             }
         }
+        "to_abs" | "to_gauge" => {
+            want(2)?;
+            if !a.iter().all(|v| units::same(&v.dim, &PRESS)) { return fail(format!("{f} takes two pressures, such as {f}({}, 1.013 bar).", if f == "to_abs" { "3 barg" } else { "4 bar" })); }
+            if gauge(&a[1]) { return fail("The atmosphere is an absolute pressure, such as 1.013 bar or 1 atm, not a gauge pressure.".into()); }
+            if (f == "to_abs") != gauge(&a[0]) { return fail(if f == "to_abs" { "to_abs takes a gauge pressure, such as 3 barg: this one is absolute already (or a difference).".into() } else { "to_gauge takes an absolute pressure, such as 4 bar: this one is a gauge pressure already.".into() }); }
+            let s = if f == "to_abs" { 1.0 } else { -1.0 };
+            Val { v: zip(&a[0], &a[1], at, |x, y| x + s * y)?, dim: PRESS, abs: f == "to_gauge", vec: a[0].vec || a[1].vec, ..Default::default() }
+        }
         "abs" => { want(1)?; Val { v: (0..a[0].v.len()).map(|k| { let (x, y) = a[0].at(k); x.hypot(y) }).collect(), im: vec![], abs: a[0].abs && !a[0].cx(), ..a[0].clone() } }
         "re" | "im" | "conj" => {
             want(1)?;
@@ -897,6 +957,7 @@ fn builtin(f: &str, a: Vec<Val>, at: Span) -> R<Val> {
         "min" | "max" => {
             if n == 0 { return fail(format!("{f} needs at least one value.")); }
             for x in &a[1..] { same_or(&a[0], x, "compare", at)?; }
+            if a.iter().any(gauge) && !a.iter().all(gauge) { return fail(format!("{f} of gauge and absolute pressures: write them all as gauge (3 barg), or convert with to_abs(p, p_atm).")); }
             // Cycles and radians together: all in cycles.
             let a: Vec<Val> = if a.iter().any(radians) && a.iter().any(cycles) { a.iter().cloned().map(in_cycles).collect() } else { a.to_vec() };
             let all: Vec<f64> = a.iter().flat_map(|x| x.v.iter().copied()).collect();
@@ -1292,7 +1353,9 @@ fn unit_choices(dim: &Dim, abs: bool, nm: bool) -> Vec<String> {
     if units::is_none(dim) { return if dim[7] != 0 { vec!["°".into(), "rad".into()] } else { vec![] }; }
     let mut v: Vec<String> = vec![];
     if abs && units::same(dim, &TEMP) { v.push("°C".into()); v.push("°F".into()); }
-    v.extend(units::UNITS.iter().filter(|u| units::same(&u.dim, dim) && !units::ALIASES.contains(&u.sym)).map(|u| u.sym.to_string()));
+    // A gauge pressure is offered gauge units, any other pressure plain ones.
+    let g = abs && units::same(dim, &PRESS);
+    v.extend(units::UNITS.iter().filter(|u| units::same(&u.dim, dim) && !units::ALIASES.contains(&u.sym) && (!units::same(dim, &PRESS) || units::GAUGE.contains(&u.sym) == g)).map(|u| u.sym.to_string()));
     if units::same(dim, &[0, 0, -1, 0, 0, 0, 0, 0]) && !v.iter().any(|u| u == "rad/s") { v.push("rad/s".into()); }
     // Torque and moments share the units of energy.
     if units::same(dim, &ENERGY) {
@@ -1389,8 +1452,12 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
         let mut o = if env.late == 2 && !matches!(r.kind, Kind::Text | Kind::Image) { RegionOut { id: r.id, error: Some(ErrOut { msg: SHEET_TIME_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
             // A panic (a bug in Calc) stops only its own line: the rest of the sheet still works out.
             if bad.contains(&ri) { RegionOut { id: r.id, error: Some(ErrOut { msg: PANIC_MSG.into(), from: 0, to: 0 }), ..Default::default() } } else {
+                GAUGE_ATM.with(|g| g.set(false));
                 match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| region(&mut env, r, f, &mut known, s.subst))) {
-                    Ok(o) => o,
+                    Ok(mut o) => {
+                        if GAUGE_ATM.with(|g| g.get()) && o.error.is_none() { o.warn = if o.warn.is_empty() { GAUGE_ATM_MSG.into() } else { format!("{} {GAUGE_ATM_MSG}", o.warn) }; }
+                        o
+                    }
                     Err(_) => { bad.insert(ri); return None; }
                 }
             }
@@ -1772,7 +1839,9 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
         match &st {
             Stmt::Empty => {}
             Stmt::UnitDef { name, at, e } => {
-                if units::find(name).is_some() { return fail(format!("{name} is a unit already: choose another symbol."), *at); }
+                // A sheet written before 0.3.1 that defined a standard volume itself keeps its own definition.
+                let own_std = units::STANDARD.contains(&name.as_str()) || units::GAUGE.contains(&name.as_str());
+                if units::find(name).is_some() && !own_std { return fail(format!("{name} is a unit already: choose another symbol."), *at); }
                 // Words the sheet reads as keywords or functions cannot be units.
                 if ["for", "in", "to", "from", "log", "if", "else", "while", "end", "break", "return", "check", "solve", "plot", "fit", "ode", "unit", "then", "and", "or", "not", "minimize", "maximize", "with", "study", "contour"].contains(&name.as_str()) || builtin_name(name) || FUNCTIONS.iter().any(|f| f.0.split('(').next() == Some(name.as_str())) {
                     return fail(format!("{name} is a word the sheet reads itself: choose another symbol for the unit."), *at);
@@ -1785,10 +1854,12 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 let v = env.eval(e)?;
                 real(&v, "A unit", e.at)?;
                 if v.many() { return fail("A unit is one value, such as 158.987 L.", e.at); }
+                if gauge(&v) { return fail("A unit cannot be a gauge pressure; use a pressure (bar).", e.at); }
                 if v.abs { return fail("A unit cannot be an absolute temperature; use a difference (K).", e.at); }
                 if v.x().is_infinite() { return fail("This unit is too large to hold (beyond about 10³⁰⁸ in SI).", e.at); }
                 if !(v.x() > 0.0 && v.x().is_finite()) { return fail("A unit is a size above zero.", e.at); }
                 units::custom_add(name, v.x(), v.dim);
+                if own_std { o.warn = format!("{name} is built in from 0.3.1 as {}; this sheet's own definition is used here. Delete this line to use the built-in one.", if units::GAUGE.contains(&name.as_str()) { "a gauge pressure, over the atmosphere" } else { "a standard volume of gas, counted in moles" }); }
                 let (t, tx, _, _) = show_val(&v, "", f);
                 o.result = format!("1 {name} = {t}");
                 o.result_tex = tx;
@@ -1802,7 +1873,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                 if a.many() || b.many() { return fail("The range goes between single values.", (lo.at.0, hi.at.1)); }
                 // A bare 0 at either end takes the other end's unit (for t in 0 .. 10 s); not an absolute temperature's.
                 let bare = |v: &Val| v.x() == 0.0 && units::is_none(&v.dim);
-                if (bare(&a) && b.abs) || (bare(&b) && a.abs) { return fail("Give 0 with its unit here: 0 °C or 0 K are not the same temperature.", (lo.at.0, hi.at.1)); }
+                if (bare(&a) && b.abs) || (bare(&b) && a.abs) { return fail(if gauge(&a) || gauge(&b) { "Give 0 with its unit here: 0 barg and 0 bar are not the same pressure." } else { "Give 0 with its unit here: 0 °C or 0 K are not the same temperature." }, (lo.at.0, hi.at.1)); }
                 let a = if bare(&a) { Val { dim: b.dim, ..a } } else { a };
                 let b = if bare(&b) { Val { dim: a.dim, ..b } } else { b };
                 let (a, b) = same_turns(a, b);
@@ -2420,6 +2491,7 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
                         let (a, b) = (env.eval(l)?, env.eval(r)?);
                         for (v, e) in [(&a, l), (&b, r)] { real(v, "A constraint", e.at)?; if v.many() { return fail("Each side of a constraint is one value: write one constraint per entry.", e.at); } }
                         same_or(&a, &b, "compare", (l.at.0, r.at.1))?;
+                        if gauge(&a) != gauge(&b) { return fail("Compare a gauge pressure with a gauge pressure (such as 10 barg), or convert it first with to_abs(p, p_atm).", (l.at.0, r.at.1)); }
                         if a.abs != b.abs && *op != "=" && *op != "==" { return fail("Compare a temperature with a temperature (both in °C, or both differences).", (l.at.0, r.at.1)); }
                     }
                     // Each variable over the size of its guess; a guess of zero over its unit (0 MPa: 1 MPa), else 1 in SI.
@@ -2784,6 +2856,11 @@ fn region(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, subst: bo
 fn set_result(o: &mut RegionOut, v: &Val, r: &Region, f: &Fmt) {
     let (t, x, val, unit) = show_val(v, &r.unit, f);
     if !r.unit.trim().is_empty() && !v.logic {
+        // A gauge pressure is shown in a gauge unit, an absolute one in a plain unit (0.3.1).
+        if let Ok(u) = units::parse(&r.unit) { if units::same(&u.dim, &v.dim) && units::same(&v.dim, &PRESS) && units::is_gauge(&u.text) != gauge(v) {
+            let w = if gauge(v) { format!("This is a gauge pressure, so it is shown in {unit}, not {}: convert it with to_abs(p, p_atm) for an absolute pressure.", units::pretty(&r.unit)) } else { format!("This is an absolute pressure (or a difference), so it is shown in {unit}, not {}: convert it with to_gauge(p, p_atm) for a gauge pressure.", units::pretty(&r.unit)) };
+            o.warn = if o.warn.is_empty() { w } else { format!("{} {w}", o.warn) };
+        } }
         if let Ok(u) = units::parse(&r.unit) { if !units::same(&u.dim, &v.dim) { let w = format!("{} cannot show {}; shown in {}.", units::pretty(&r.unit), dim_name(&v.dim), if unit.is_empty() { "plain numbers".into() } else { unit.clone() }); o.warn = if o.warn.is_empty() { w } else { format!("{} {w}", o.warn) }; } }
         else if env_has_later_unit(&r.unit) { o.warn = format!("{} is a unit defined further down: move its line above this one.", r.unit); }
         else { o.warn = format!("“{}” is not a unit.", r.unit); }
@@ -2848,13 +2925,13 @@ fn table(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut Re
                 let (v, bare) = match parse::statement(cell, known) { Ok(Stmt::Show { e }) => (env.eval(&e).map_err(|e| e.msg), !has_unit(&e)), Ok(_) => (Err("a cell holds a value".into()), false), Err(e) => (Err(e.msg), false) };
                 let v = match (v, &unit) {
                     (Ok(v), Some(u)) if v.cx() && u.offset != 0.0 => Err(format!("{} cannot be complex.", dim_name(&u.dim))),
-                    (Ok(v), Some(u)) if units::is_none(&v.dim) && (bare || !units::is_none(&u.dim)) => { let (x, y) = v.at(0); Ok(Val { v: vec![x * u.factor + u.offset], im: if v.cx() { vec![y * u.factor] } else { vec![] }, dim: u.dim, abs: u.offset != 0.0, ..Default::default() }) }
+                    (Ok(v), Some(u)) if units::is_none(&v.dim) && (bare || !units::is_none(&u.dim)) => { let (x, y) = v.at(0); Ok(Val { v: vec![x * u.factor + u.offset], im: if v.cx() { vec![y * u.factor] } else { vec![] }, dim: u.dim, abs: u.offset != 0.0 || units::is_gauge(&u.text), ..Default::default() }) }
                     (v, _) => v,
                 };
                 match v {
                     Ok(v) if v.many() => { res = Err(format!("Row {}: a cell holds one value.", i + 1)); break; }
                     Ok(v) => {
-                        if let Some(d0) = &dim { if !units::same(d0, &v.dim) { res = Err(format!("Row {}: {} does not match the rest of the column.", i + 1, dim_name(&v.dim))); break; } } else { dim = Some(v.dim); abs = v.abs; }
+                        if let Some(d0) = &dim { if !units::same(d0, &v.dim) || (gauge(&v) && !abs) || (abs && units::same(d0, &PRESS) && !v.abs) { res = Err(format!("Row {}: {} does not match the rest of the column{}.", i + 1, dim_name(&v.dim), if units::same(d0, &PRESS) { " (gauge and absolute pressures)" } else { "" })); break; } } else { dim = Some(v.dim); abs = v.abs; }
                         vals.push(v.x());
                         ims.push(v.at(0).1);
                     }

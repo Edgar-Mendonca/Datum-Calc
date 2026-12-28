@@ -52,7 +52,7 @@
   {
    "id": 56,
    "kind": "text",
-   "text": "Covers: For each case of a two-section centrifugal compressor: inlet density and volume flow, standard flow, polytropic head with the mean Z and mean k of suction and discharge, discharge temperature along p·vⁿ = constant, gas power and the train power with mechanical losses and a +4 % tolerance. The section 1 performance map at other speeds is drawn from quadratics fitted to the vendor's 100 % speed curve, extrapolated by the fan laws, with a parabolic surge line.\nDoes not cover: The gas is treated with mean Z and k, not an equation of state; the gas analysis only gives a molecular weight to compare with the MW typed for each case; it does not feed the calculation. Only section 1 has curves; the map assumes the same inlet conditions at all speeds. Rotor dynamics, seals, stonewall, sidestreams, intercooler design and the vendor's own guarantees are not covered.\nBasis: Data sheet layout and power tolerance after API 617, 9th ed.; polytropic head, discharge temperature, fan laws and surge from R. N. Brown, Compressors: Selection and Sizing, ch. 2 and 5; least-squares quadratic fits.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
+   "text": "Covers: For each case of a two-section centrifugal compressor: inlet density and volume flow, standard flow (MMSCFD, gas at 60 °F and 14.696 psia), polytropic head with the mean Z and mean k of suction and discharge, discharge temperature along p·vⁿ = constant, gas power and the train power with mechanical losses and a +4 % tolerance. The section 1 performance map at other speeds is drawn from quadratics fitted to the vendor's 100 % speed curve, extrapolated by the fan laws, with a parabolic surge line.\nDoes not cover: The gas is treated with mean Z and k, not an equation of state; the gas analysis only gives a molecular weight to compare with the MW typed for each case; it does not feed the calculation. Only section 1 has curves; the map assumes the same inlet conditions at all speeds. Rotor dynamics, seals, stonewall, sidestreams, intercooler design and the vendor's own guarantees are not covered.\nBasis: Data sheet layout and power tolerance after API 617, 9th ed.; polytropic head, discharge temperature, fan laws and surge from R. N. Brown, Compressors: Selection and Sizing, ch. 2 and 5; least-squares quadratic fits.\nPreliminary calculation: it does not show compliance with a standard or a vendor's guarantee. Check the result against the governing standard, the project's data and the vendor's figures.",
    "unit": "",
    "style": "scope",
    "data": null
@@ -68,33 +68,9 @@
   {
    "id": 4,
    "kind": "math",
-   "text": "p_atm = 1.013 bar  # barometer at site (the pressures below are gauge)",
+   "text": "p_atm = 1.013 bar  # barometer at site",
    "unit": "",
    "style": "input",
-   "data": null
-  },
-  {
-   "id": 5,
-   "kind": "math",
-   "text": "T_std = 15 °C  # standard temperature, for standard flow",
-   "unit": "",
-   "style": "input",
-   "data": null
-  },
-  {
-   "id": 6,
-   "kind": "math",
-   "text": "p_std = 1.01325 bar  # standard pressure",
-   "unit": "",
-   "style": "input",
-   "data": null
-  },
-  {
-   "id": 7,
-   "kind": "math",
-   "text": "unit MMSCFD = 1e6 ft^3/day  # million standard cubic feet per day",
-   "unit": "",
-   "style": "",
    "data": null
   },
   {
@@ -228,7 +204,7 @@
      },
      {
       "name": "pg_s1",
-      "unit": "bar",
+      "unit": "barg",
       "formula": ""
      },
      {
@@ -253,7 +229,7 @@
      },
      {
       "name": "pg_d1",
-      "unit": "bar",
+      "unit": "barg",
       "formula": ""
      },
      {
@@ -326,12 +302,12 @@
      {
       "name": "p_s1",
       "unit": "bar",
-      "formula": "pg_s1 + p_atm"
+      "formula": "to_abs(pg_s1, p_atm)"
      },
      {
       "name": "p_d1",
       "unit": "bar",
-      "formula": "pg_d1 + p_atm"
+      "formula": "to_abs(pg_d1, p_atm)"
      },
      {
       "name": "rho_s1",
@@ -346,7 +322,7 @@
      {
       "name": "Qstd_1",
       "unit": "MMSCFD",
-      "formula": "m_1/MW_1*R*T_std/p_std"
+      "formula": "m_1/MW_1"
      },
      {
       "name": "n_1",
@@ -405,7 +381,7 @@
      },
      {
       "name": "pg_s2",
-      "unit": "bar",
+      "unit": "barg",
       "formula": ""
      },
      {
@@ -430,7 +406,7 @@
      },
      {
       "name": "pg_d2",
-      "unit": "bar",
+      "unit": "barg",
       "formula": ""
      },
      {
@@ -503,12 +479,12 @@
      {
       "name": "p_s2",
       "unit": "bar",
-      "formula": "pg_s2 + p_atm"
+      "formula": "to_abs(pg_s2, p_atm)"
      },
      {
       "name": "p_d2",
       "unit": "bar",
-      "formula": "pg_d2 + p_atm"
+      "formula": "to_abs(pg_d2, p_atm)"
      },
      {
       "name": "rho_s2",
@@ -523,7 +499,7 @@
      {
       "name": "Qstd_2",
       "unit": "MMSCFD",
-      "formula": "m_2/MW_2*R*T_std/p_std"
+      "formula": "m_2/MW_2"
      },
      {
       "name": "n_2",
@@ -557,7 +533,7 @@
   {
    "id": 19,
    "kind": "text",
-   "text": "p absolute; rho inlet density; Q inlet volume flow; Qstd standard flow; x = (n − 1)/n, the polytropic exponent from the mean k and the polytropic efficiency; H polytropic head (mean Z); T_d discharge temperature along p·vⁿ = constant; P gas power.",
+   "text": "p absolute (gauge pressures in barg, plus the barometer); rho inlet density; Q inlet volume flow; Qstd standard flow (counted in moles of gas); x = (n − 1)/n, the polytropic exponent from the mean k and the polytropic efficiency; H polytropic head (mean Z); T_d discharge temperature along p·vⁿ = constant; P gas power.",
    "unit": "",
    "style": "note",
    "data": null

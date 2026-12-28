@@ -26,6 +26,7 @@
   ],
   "highlights": [
     "Equations with real units: about 200 units, SI with prefixes and US customary, absolute and difference temperatures, torques in N·m, angular frequencies in rad/s, any result in any unit of its kind, dimension errors caught on the line.",
+    "Gauge and absolute pressures and standard gas volumes kept apart: barg, psig, Nm3/h, MMSCFD; to_abs and to_gauge convert with the atmosphere you give, and mixing kinds unconverted is an error that says how to convert.",
     "Clear messages: an error is marked on its line and says what to write instead, a mistyped name or unit offers the one meant, and a heavy line stops after a few seconds instead of freezing the window.",
     "Readable maths: what is shown is drawn from the same expression the engine computes.",
     "Checks with PASS or FAIL and the utilisation ratio.",
@@ -74,10 +75,10 @@
   "roadmap": [
     {
       "v": "0.3 →",
-      "title": "Quantity kinds",
+      "title": "Engine in smaller parts",
       "when": "Next",
       "items": [
-        "Gauge and absolute pressure, actual and standard flow"
+        "The engine code split into smaller parts, with the same results"
       ]
     },
     {

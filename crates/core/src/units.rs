@@ -95,6 +95,12 @@ pub static UNITS: &[Unit] = units![
     // Current, amount, light
     "A", 1.0, I, "ampere", "Electric"; "mA", 1e-3, I, "milliampere", "Electric"; "kA", 1e3, I, "kiloampere", "Electric";
     "mol", 1.0, N_, "mole", "Amount"; "kmol", 1e3, N_, "kilomole", "Amount"; "mmol", 1e-3, N_, "millimole", "Amount"; "lbmol", LB * 1e3, N_, "pound-mole", "Amount";
+    // Standard volumes of gas (0.3.1) count the gas, as moles of ideal gas at their reference: a normal m³ at 0 °C
+    // and 101.325 kPa, a standard m³ at 15 °C and 101.325 kPa, a standard cubic foot at 60 °F and 14.696 psia.
+    "Nm3", NM3, N_, "normal cubic metre of gas (0 °C, 101.325 kPa)", "Amount"; "Sm3", SM3, N_, "standard cubic metre of gas (15 °C, 101.325 kPa)", "Amount";
+    "scf", SCF, N_, "standard cubic foot of gas (60 °F, 14.696 psia)", "Amount"; "MMscf", 1e6 * SCF, N_, "million standard cubic feet of gas", "Amount";
+    "MMSCFD", 1e6 * SCF / 86_400.0, d(0, 0, -1, 0, 0, 1, 0, 0), "million standard cubic feet of gas per day", "Amount flow";
+    "SCFM", SCF / 60.0, d(0, 0, -1, 0, 0, 1, 0, 0), "standard cubic feet of gas per minute", "Amount flow";
     "cd", 1.0, J_, "candela", "Light";
     // Angle
     "rad", 1.0, ANGLE, "radian", "Angle"; "deg", PI / 180.0, ANGLE, "degree", "Angle"; "°", PI / 180.0, ANGLE, "degree", "Angle";
@@ -118,6 +124,9 @@ pub static UNITS: &[Unit] = units![
     "mmHg", 133.322_387_415, PRESS, "millimetre of mercury (conventional)", "Pressure"; "inHg", 3386.389, PRESS, "inch of mercury (conventional)", "Pressure";
     "mH2O", GN * 1000.0, PRESS, "metre of water (conventional)", "Pressure"; "inH2O", GN * 1000.0 * IN, PRESS, "inch of water (conventional)", "Pressure";
     "at", GN * 1e4, PRESS, "technical atmosphere (kgf/cm²)", "Pressure"; "psia", LBF / (IN * IN), PRESS, "pound-force per square inch (absolute)", "Pressure";
+    // Gauge pressures (0.3.1): over the local atmosphere, marked on the value (see GAUGE); to_abs adds the atmosphere.
+    "barg", 1e5, PRESS, "bar gauge (over the atmosphere)", "Pressure"; "kPag", 1e3, PRESS, "kilopascal gauge (over the atmosphere)", "Pressure";
+    "MPag", 1e6, PRESS, "megapascal gauge (over the atmosphere)", "Pressure"; "psig", LBF / (IN * IN), PRESS, "pound-force per square inch gauge (over the atmosphere)", "Pressure";
     // Energy, work, torque
     "J", 1.0, ENERGY, "joule", "Energy"; "kJ", 1e3, ENERGY, "kilojoule", "Energy"; "MJ", 1e6, ENERGY, "megajoule", "Energy"; "GJ", 1e9, ENERGY, "gigajoule", "Energy";
     "Wh", 3600.0, ENERGY, "watt hour", "Energy"; "kWh", 3.6e6, ENERGY, "kilowatt hour", "Energy"; "MWh", 3.6e9, ENERGY, "megawatt hour", "Energy";
@@ -170,6 +179,21 @@ pub static ABS_TEMPS: &[Unit] = &[
     Unit { sym: "degF", factor: 5.0 / 9.0, dim: TEMP, offset: 459.67 * 5.0 / 9.0, name: "degree Fahrenheit", group: "Temperature" },
 ];
 
+/// Moles of ideal gas in a normal m³, a standard m³ and a standard cubic foot (p V / (R T) at each reference).
+const R_GAS: f64 = 8.314_462_618;
+const NM3: f64 = 101_325.0 / (R_GAS * 273.15);
+const SM3: f64 = 101_325.0 / (R_GAS * 288.15);
+const SCF: f64 = 14.696 * LBF / (IN * IN) * FT * FT * FT / (R_GAS * (60.0 + 459.67) * 5.0 / 9.0);
+
+/// Gauge pressure units: a value in one is over the atmosphere, marked on the value (0.3.1).
+pub const GAUGE: [&str; 4] = ["barg", "kPag", "MPag", "psig"];
+/// Whether a unit's text is a gauge pressure unit (one on its own: barg, not barg/m).
+pub fn is_gauge(text: &str) -> bool { let t = text.trim(); GAUGE.contains(&t) && !CUSTOM.with(|c| c.borrow().iter().any(|u| u.0 == t)) }
+/// The plain unit of a gauge unit (barg: bar), else the unit itself.
+pub fn ungauged(u: &str) -> &str { if GAUGE.contains(&u) { &u[..u.len() - 1] } else { u } }
+/// Standard gas volumes built in from 0.3.1: a sheet that defined one itself (unit MMSCFD = …) keeps its own.
+pub const STANDARD: [&str; 6] = ["Nm3", "Sm3", "scf", "MMscf", "MMSCFD", "SCFM"];
+
 pub fn lookup(sym: &str) -> Option<&'static Unit> {
     UNITS.iter().chain(ABS_TEMPS).find(|u| u.sym == sym)
 }
@@ -178,7 +202,8 @@ pub fn lookup(sym: &str) -> Option<&'static Unit> {
 /// write a gauge pressure.
 pub fn suggest(w: &str) -> Option<String> {
     let l = w.to_lowercase();
-    if let Some(u) = [("barg", "bar"), ("psig", "psi"), ("kpag", "kPa"), ("mpag", "MPa")].iter().find(|g| g.0 == l) { return Some(format!("pressures are absolute; for a gauge pressure add the atmosphere: 3 {} + 1 atm.", u.1)); }
+    if w == "Nm" { return Some("for a torque write N*m; a normal cubic metre of gas is Nm3, as in 1200 Nm3/h.".into()); }
+    if w == "Sm" { return Some("a standard cubic metre of gas is Sm3, as in 1200 Sm3/h.".into()); }
     let all = || UNITS.iter().chain(ABS_TEMPS);
     if let Some(u) = all().find(|u| u.sym.to_lowercase() == l) { return Some(format!("did you mean {}?", u.sym)); }
     // A spelled-out name, in either spelling, singular or plural: metres, meters, Kelvin, pounds.
@@ -206,7 +231,8 @@ pub fn prefer_check(list: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<(String, UnitExpr)> = vec![];
     for u in list.iter().map(|u| u.trim()).filter(|u| !u.is_empty()) {
         // A temperature difference unit is the scale: °C shows a difference as Δ°C and an absolute temperature as °C.
-        let u = match u { "Δ°C" | "delta°C" | "deltaC" | "degC" => "°C", "Δ°F" | "delta°F" | "deltaF" | "degF" => "°F", "degR" => "°R", _ => u };
+        // A gauge unit is the scale too: barg shows a gauge pressure in barg and any other pressure in bar.
+        let u = match u { "Δ°C" | "delta°C" | "deltaC" | "degC" => "°C", "Δ°F" | "delta°F" | "deltaF" | "degF" => "°F", "degR" => "°R", _ => ungauged(u) };
         let e = parse(u).map_err(|_| format!("“{u}” is not a unit."))?;
         if is_none(&e.dim) { return Err(format!("“{u}” has no dimension: choose a unit of a quantity, such as bar or kW.")); }
         out.retain(|x| !(same(&x.1.dim, &e.dim) && x.1.dim[7] == e.dim[7]));
@@ -233,6 +259,7 @@ pub fn custom_like(dim: &Dim) -> Vec<String> { CUSTOM.with(|c| c.borrow().iter()
 
 /// A unit by its symbol, built in or the sheet's own: (factor to SI, dimension, offset for °C and °F).
 pub fn find(sym: &str) -> Option<(f64, Dim, f64)> {
+    if STANDARD.contains(&sym) || GAUGE.contains(&sym) { if let Some(c) = CUSTOM.with(|c| c.borrow().iter().find(|u| u.0 == sym).map(|u| (u.1, u.2, 0.0))) { return Some(c); } }
     lookup(sym).map(|u| (u.factor, u.dim, u.offset)).or_else(|| CUSTOM.with(|c| c.borrow().iter().find(|u| u.0 == sym).map(|u| (u.1, u.2, 0.0))))
 }
 
@@ -310,6 +337,21 @@ fn ladder(dim: &Dim, us: bool) -> Option<&'static [&'static str]> {
 /// The unit to show a value in: the user's choice if it fits, else the ladder for the unit system,
 /// else named SI units (W/m, K·m/W, J·s), else SI base units. Returns (factor, offset, label).
 pub fn display(si: f64, dim: &Dim, abs: bool, want: &str, us: bool) -> (f64, f64, String) {
+    // A pressure marked absolute is a gauge pressure (0.3.1): in barg, kPag, MPag or psig, never in a plain unit; a
+    // plain pressure is never shown in a gauge unit.
+    if same(dim, &PRESS) {
+        // The sheet's preferred pressure unit stands for both kinds: barg shows a plain pressure in bar.
+        let pw = if want.trim().is_empty() { preferred(dim).unwrap_or_default() } else { want.trim().to_string() };
+        let w = pw.as_str();
+        if abs {
+            if is_gauge(w) { if let Ok(u) = parse(w) { return (u.factor, 0.0, u.text); } }
+            let (_, _, l) = display(si, dim, false, w, us);
+            let g = format!("{l}g");
+            return match parse(&g) { Ok(u) if is_gauge(&g) => (u.factor, 0.0, g), _ => if us { (LBF / (IN * IN), 0.0, "psig".into()) } else if si.abs() >= 1e5 { (1e5, 0.0, "barg".into()) } else { (1e3, 0.0, "kPag".into()) } };
+        }
+        if is_gauge(w) { return display(si, dim, false, ungauged(w), us); }
+        if !w.is_empty() && want.trim().is_empty() { return display(si, dim, false, w, us); }
+    }
     // Standard gravity is shown as g (0.2.32): an acceleration "in g" is in gn (g alone is the gram).
     let want = if want.trim() == "g" && same(dim, &d(1, 0, -2, 0, 0, 0, 0, 0)) { "gn" } else { want };
     // A result with no unit of its own takes the sheet's preferred unit for its kind, in either unit system.

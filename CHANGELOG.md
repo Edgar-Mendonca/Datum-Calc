@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 — 2026-12-28
+
+Gauge and absolute pressures, actual and standard volumes.
+
+- Gauge pressures in barg, kPag, MPag and psig. A gauge pressure stays gauge: gauge minus gauge is a difference, gauge plus or minus a difference is gauge, and gauge pressures compare with gauge pressures. It is shown in a gauge unit only, and a plain pressure never in one.
+- to_abs(p, p_atm) adds the atmosphere you give it; to_gauge(p, p_atm) takes it away.
+- A gauge pressure in a product, a ratio, a power or a property function (a gas law, a pressure ratio, steam properties), or mixed with an absolute pressure, is an error that says how to convert. Write p − 0 barg for the pressure over the atmosphere, as in a wall stress.
+- Standard volumes of gas count the gas, in moles of ideal gas at their reference conditions: Nm3 (0 °C, 101.325 kPa), Sm3 (15 °C, 101.325 kPa), scf and MMscf (60 °F, 14.696 psia), and the flows MMSCFD and SCFM. 1200 Nm3/h times a molar mass is a mass flow. Adding a standard volume to an actual one is an error that names the conversion (V = n Z R T/p at the actual pressure and temperature).
+- A table column in barg holds gauge pressures; a cell in bar among them is an error.
+- A plain pressure the size of the atmosphere added to a gauge pressure (3 barg + 1 atm, the old way of making it absolute) leaves it gauge, and the line says so and points to to_abs.
+- A preferred pressure unit stands for both kinds: with barg preferred, a gauge pressure shows in barg and an absolute one in bar. The unit menu offers only units of the value's kind.
+- Older sheets work as before. barg was not a unit until now, and a sheet that defined psig or MMSCFD itself keeps its own definition, with a note.
+- The compressor data-sheet pack types its pressures in barg, makes them absolute with to_abs, and gives its standard flow in the built-in MMSCFD (at 60 °F, where it used 15 °C before: 52.467 MMSCFD for case 1, from 52.366).
+- A yanked Linux-only dependency was updated.
+
 ## 0.3.0 — 2026-12-28
 
 How each solve and optimisation ended.

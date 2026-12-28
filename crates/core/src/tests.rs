@@ -35,6 +35,11 @@ fn unit_factors_match_nist() {
         ("sg", 1000.0), ("%", 0.01), ("ppm", 1e-6), ("ppb", 1e-9),
         ("dm", 0.1), ("Mg", 1e3), ("µg", 1e-9), ("ns", 1e-9), ("gon", 1.570796e-2), ("cc", 1e-6), ("qt", 9.463529e-4), ("pt", 4.731765e-4), ("fl_oz", 2.957353e-5),
         ("tf", 9.80665e3), ("ozf", 2.780139e-1), ("at", 9.80665e4), ("psia", 6.894757e3), ("MMBTU", 1.055056e9), ("TJ", 1e12), ("GHz", 1e9), ("gph", 1.051503e-6),
+        ("barg", 1e5), ("kPag", 1e3), ("MPag", 1e6), ("psig", 6.894757e3),
+        // Standard volumes: molar volumes of ideal gas 22.413 97 L/mol (0 °C) and 23.644 83 L/mol (15 °C) at
+        // 101.325 kPa; 379.482 8 ft³/lbmol at 60 °F and 14.696 psia.
+        ("Nm3", 1e3 / 22.413_97), ("Sm3", 1e3 / 23.644_83), ("scf", 453.592_37 / 379.482_8), ("MMscf", 453.592_37e6 / 379.482_8),
+        ("MMSCFD", 453.592_37e6 / 379.482_8 / 86_400.0), ("SCFM", 453.592_37 / 379.482_8 / 60.0),
         ("gn", 9.80665), ("µA", 1e-6), ("uA", 1e-6), ("GΩ", 1e9), ("µH", 1e-6), ("G", 1e-4), ("µT", 1e-6), ("lm", 1.0), ("lx", 1.0), ("pcf", 1.601846e1),
     ];
     // NIST gives 7 significant figures for inexact factors.
@@ -1089,14 +1094,15 @@ mod packs {
     fn compressor_datasheet() {
         // Case 1, section 1: p 7.013 → 18.513 bar a, k̄ 1.255, η 80.5 %: x = 0.255/(1.255 × 0.805) = 0.252412;
         // H = 0.9785 × 8.314463 × 313.15/0.0199/x × (2.63981^x − 1) = 140.823 kJ/kg; T_d = 313.15 × 0.982/0.975 × 2.63981^x
-        // = 129.815 °C; P = 52 000/3600 × H/0.805 = 2526.84 kW; Q = 9526.74 m³/h; 52.366 MMSCFD. Section 2: 123.641 kJ/kg,
+        // = 129.815 °C; P = 52 000/3600 × H/0.805 = 2526.84 kW; Q = 9526.74 m³/h; 52.467 MMSCFD (725.865 mol/s, at 60 °F and
+        // 14.696 psia: 1.195291 mol per standard cubic foot). Section 2: 123.641 kJ/kg,
         // 2289.65 kW; P_tol = 1.04 × (2526.84 + 2289.65 + 180) = 5196.35 kW. Speed from the fitted curve 0.99930, turndown 32.87 %.
         let (o, e) = run("compressor-datasheet");
         assert!(close(v(&e, "H_1"), 140_822.625, 1e-7));
         assert!(close(v(&e, "T_d1") - 273.15, 129.814_747, 1e-7));
         assert!(close(v(&e, "P_1"), 2_526_837.99, 1e-7));
         assert!(close(v(&e, "Q_s1") * 3600.0, 9_526.744_48, 1e-7));
-        assert!(close(v(&e, "Qstd_1") * 86_400.0 / 0.3048f64.powi(3) / 1e6, 52.366_412, 1e-7));
+        assert!(close(v(&e, "Qstd_1") * 86_400.0 / 1.195_291_106_2 / 1e6, 52.467_191_9, 1e-7));
         assert!(close(v(&e, "H_2"), 123_641.029, 1e-7));
         assert!(close(v(&e, "P_tol"), 5_196_346.15, 1e-7));
         assert!(close(v(&e, "s_1"), 0.999_303_05, 1e-6));
@@ -2670,8 +2676,8 @@ fn error_messages_say_what_to_do() {
         (&["y = 3 kw"][..], "did you mean kW?"),
         (&["y = 3 metres"][..], "did you mean m?"),
         (&["y = 2 inches"][..], "did you mean in?"),
-        (&["y = 3 barg"][..], "3 bar + 1 atm"),
-        (&["y = 3 kpag"][..], "3 kPa + 1 atm"),
+        (&["y = 3 barg", "z = y/(1 bar)"][..], "to_abs(p, p_atm)"),
+        (&["y = 3 kpag"][..], "did you mean kPag?"),
         (&["v = [-1, 4]", "w = [0.5, 2, 3]", "y = v^w"][..], "different lengths"),
         (&["y = 3 m m"][..], "Join units with * or /"),
         (&["y = 3 m in mm"][..], "unit menu"),
@@ -3315,4 +3321,75 @@ fn solver_and_optimizer_status() {
     let s = sheet(&["solve x^3 = 2 for x in 0 .. 5"]);
     let doc = String::from_utf8_lossy(&crate::docx::document(&s, &eval::run(&s), &Default::default())).into_owned();
     assert!(doc.contains("Converged: the two sides agree"));
+}
+
+/// Gauge and absolute pressures, actual and standard volumes (0.3.1): each kind kept apart, with the conversions
+/// that need their reference; mixing them unconverted is an error that says how to convert.
+#[test]
+fn quantity_kinds() {
+    let fm = eval::Fmt { digits: 4, eng: false, us: false, polar: false, exact: false };
+    let with_units = |l: &[(&str, &str)]| {
+        let mut s = sheet(&[]);
+        for (i, (t, u)) in l.iter().enumerate() { s.regions.push(Region { id: 100 + i as u32, kind: Kind::Math, text: t.to_string(), unit: u.to_string(), ..Default::default() }); }
+        eval::run_env(&s, &fm)
+    };
+    let v = |e: &eval::Env, n: &str| e.vars.get(&eval::canon(n)).unwrap_or_else(|| panic!("{n}")).x();
+    let (o, e) = with_units(&[("p = 3 barg", ""), ("p_a = to_abs(p, 1.013 bar)", ""), ("q = to_gauge(p_a, 1 atm)", ""), ("d = p - 0.5 bar", ""), ("dp = p - 1 barg", ""), ("c = 2*p", ""), ("check p <= 10 barg", ""), ("m = max(p, 1 barg)", ""), ("v = -0.2 barg", "")]);
+    assert!(o.regions.iter().all(|r| r.error.is_none()), "{:?}", o.regions.iter().map(|r| &r.error).collect::<Vec<_>>());
+    assert!(close(v(&e, "p_a"), 401_300.0, 1e-12) && close(v(&e, "q"), 401_300.0 - 101_325.0, 1e-12) && close(v(&e, "dp"), 200_000.0, 1e-12));
+    let r = |l: &[&str]| run(l).regions.last().unwrap().result.clone();
+    assert_eq!(r(&["p = 3 barg"]), "3 barg");
+    assert!(r(&["p = 3 barg", "d = p - 0.5 bar"]).ends_with("kPag") && r(&["p = 3 barg", "x = p - 1 barg"]).ends_with(" kPa"));
+    // Mixing without converting: each says how to convert.
+    for (lines, says) in [
+        (&["p = 3 barg", "x = p + p"][..], "Two gauge pressures do not add"),
+        (&["p = 3 barg", "x = 2 bar - p"][..], "mixes absolute and gauge"),
+        (&["p = 3 barg", "check p <= 10 bar"][..], "Compare a gauge pressure with a gauge pressure"),
+        (&["p = 3 barg", "rho = p/(287 J/(kg*K)*300 K)"][..], "to_abs(p, p_atm)"),
+        (&["p = 3 barg", "r = (p - 0 bar)/(1 barg)"][..], "pressure ratio"),
+        (&["p = 3 barg", "h = water_h(p, 100 °C)"][..], "takes an absolute pressure"),
+        (&["p = 3 barg", "y = sqrt(p)"][..], "cannot take a gauge pressure"),
+        (&["p = to_abs(3 bar, 1 atm)"][..], "takes a gauge pressure"),
+        (&["p = to_gauge(3 barg, 1 atm)"][..], "absolute pressure"),
+        (&["p = to_abs(3 barg, 1 barg)"][..], "The atmosphere is an absolute pressure"),
+        (&["m = max(3 barg, 2 bar)"][..], "gauge and absolute"),
+        (&["u = 3 barg/m"][..], ""),
+        (&["Q = 1200 Nm3/h", "x = Q + 10 m^3/h"][..], "A standard volume (Nm3, Sm3, scf) counts the gas"),
+        (&["a = 50 Nm"][..], "N*m"),
+    ] { let m = error(lines); assert!(m.contains(says), "{lines:?}: {m}"); }
+    // Shown in its own kind of unit, with a note when another kind is asked for.
+    let (o, _) = with_units(&[("p = 3 barg", "psig"), ("y = p", "bar"), ("z = to_abs(p, 1 atm)", "barg")]);
+    assert!(o.regions[0].result.ends_with("psig") && o.regions[1].result.ends_with("barg") && o.regions[1].warn.contains("gauge pressure") && o.regions[2].result.ends_with(" bar") && o.regions[2].warn.contains("to_gauge"));
+    // Standard volumes are moles of ideal gas at their reference: 1 Nm³ is 44.615 mol, 1 Sm³ 42.293 mol, 1 scf 1.19529 mol.
+    let (o, e) = with_units(&[("Q = 1200 Nm3/h", ""), ("m = Q*16 g/mol", "kg/h"), ("S = Q", "Sm3/h"), ("F = Q", "MMSCFD"), ("n = 1 scf", "mol")]);
+    assert!(close(v(&e, "Q"), 1200.0 / 3600.0 * 101_325.0 / (8.314_462_618 * 273.15), 1e-12));
+    assert!(o.regions[2].result.starts_with("1266 ") && o.regions[3].result.starts_with("1.075 ") && o.regions[4].result.starts_with("1.195 "), "{:?}", o.regions.iter().map(|r| &r.result).collect::<Vec<_>>());
+    // A sheet from before 0.3.1 that defined MMSCFD itself keeps its own, and is told.
+    let o = run(&["unit MMSCFD = 1e6 ft^3/day", "q = 3 MMSCFD + 1 ft^3/s"]);
+    assert!(o.regions[1].error.is_none() && o.regions[0].warn.contains("this sheet's own definition is used"));
+    // The review's cases (0.3.1): the old way of adding the atmosphere is noted; a complex factor, a negation, a mean
+    // and a sort keep the kind right; a preferred unit stands for both kinds; an old sheet's own psig is kept.
+    let o = run(&["p = 3 barg + 1 atm", "q = 3 barg - 0.5 bar", "n = -(0.5 barg)", "m = mean([1, 2, 4] barg)", "s = sort([3, 1] barg)"]);
+    assert!(o.regions[0].warn.contains("to_abs(p, p_atm)") && o.regions[1].warn.is_empty());
+    assert!(o.regions[2..].iter().all(|r| r.error.is_none() && r.result.ends_with("kPag")), "{:?}", o.regions.iter().map(|r| &r.result).collect::<Vec<_>>());
+    assert!(o.regions[0].units.iter().all(|u| units::GAUGE.contains(&u.as_str())));
+    assert!(error(&["p = 3 barg", "z = p*1j"]).contains("to_abs") && error(&["v = [1 barg, 2 bar]"]).contains("same kind of pressure"));
+    assert!(error(&["solve p = 3 barg for p in 0 .. 10 barg"]).contains("0 barg and 0 bar"));
+    for (pref, plain, g) in [("barg", "3 bar", "2 barg"), ("psig", "43.51 psi", "29.01 psig")] {
+        let mut s = sheet(&["y = 3 bar*1", "q = 2 barg*1"]);
+        s.prefer = vec![pref.into()];
+        let o = eval::run(&s);
+        assert_eq!((o.regions[0].result.as_str(), o.regions[1].result.as_str()), (plain, g));
+    }
+    let o = run(&["unit psig = 1 psi", "x = 3 psig", "y = x*2 m^2"]);
+    assert!(o.regions[0].warn.contains("own definition") && o.regions[2].error.is_none());
+    // A table column in barg holds gauge pressures; one cell in bar beside them is an error.
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 9, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "pg", "unit": "barg", "formula": "" }, { "name": "pa", "unit": "bar", "formula": "to_abs(pg, 1 atm)" }], "rows": [["3", ""], ["4", ""]] }), ..Default::default() });
+    let t = eval::run(&s).regions[0].table.clone().unwrap();
+    let mut s = sheet(&[]);
+    s.regions.push(Region { id: 9, kind: Kind::Table, data: serde_json::json!({ "cols": [{ "name": "pg", "unit": "barg", "formula": "" }], "rows": [["3"], ["4 bar"]] }), ..Default::default() });
+    let bad = eval::run(&s).regions[0].table.clone().unwrap();
+    assert!(bad.cols[0].error.contains("gauge and absolute"), "{bad:?}");
+    assert!(t.cols[0].error.is_empty() && t.cols[1].error.is_empty() && t.cols[0].unit == "barg" && t.cols[1].cells[0].starts_with("4.013"), "{t:?}");
 }
