@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 — 2026-12-29
+
+A tidier engine, step 2 of 3.
+
+- The built-in functions and constants, and how a call is worked out (the sheet's own functions and programs first, then the built-in ones), moved into a module of their own. Nothing changes in what Calc works out: every pack's full results, in SI and US units, are byte for byte the same as in 0.3.3.
+
 ## 0.3.4 — 2026-12-29
 
 A tidier engine, step 1 of 3.
