@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-12-29
+
+The pressure-vessel pack in the corroded condition.
+
+- The required shell thickness by UG-27(c)(1) now takes the inside radius in the corroded condition (grown by the corrosion allowance), as the code does; the hoop and longitudinal stresses use the corroded diameter too. For the pack's example the thickness goes from 9.232 mm to 9.251 mm and the hoop stress from 85.71 MPa to 85.93 MPa.
+- Two new checks give the limits of that formula: the thickness at most half the inside radius, and the pressure at most 0.385 S E.
+
 ## 0.3.1 — 2026-12-28
 
 Gauge and absolute pressures, actual and standard volumes.

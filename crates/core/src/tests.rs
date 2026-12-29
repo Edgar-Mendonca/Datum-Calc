@@ -1127,12 +1127,14 @@ mod packs {
 
     #[test]
     fn pressure_vessel() {
-        // σ_h = 1.5 × 1200/(2 × 10.5) = 85.71 MPa; σ_l = 42.86 MPa; t = 1.5 × 600/(138 × 0.85 − 0.9) + 1.5 = 9.232 mm.
+        // In the corroded condition (UG-27): R = 600 + 1.5 = 601.5 mm, t = 12 − 1.5 = 10.5 mm.
+        // σ_h = 1.5 × 1203/(2 × 10.5) = 85.93 MPa; σ_l = 42.96 MPa; t = 1.5 × 601.5/(138 × 0.85 − 0.9) + 1.5 = 9.251 mm.
+        // Limits of UG-27(c)(1): 7.751 mm ≤ R/2 = 300.75 mm; 1.5 MPa ≤ 0.385 × 138 × 0.85 = 45.16 MPa.
         let (o, e) = run("pressure-vessel");
-        assert!(close(v(&e, "sigma_h"), 85.714_286e6, 1e-6));
-        assert!(close(v(&e, "sigma_l"), 42.857_143e6, 1e-6));
-        assert!(close(v(&e, "t_req"), 9.231_959e-3, 1e-6));
-        assert_eq!(checks(&o).iter().filter(|c| c.0).count(), 3);
+        assert!(close(v(&e, "sigma_h"), 85.928_571e6, 1e-6));
+        assert!(close(v(&e, "sigma_l"), 42.964_286e6, 1e-6));
+        assert!(close(v(&e, "t_req"), 9.251_289e-3, 1e-6));
+        assert_eq!(checks(&o).iter().filter(|c| c.0).count(), 5);
     }
 
     #[test]
@@ -3070,9 +3072,10 @@ fn packs_match_independent_reference_values() {
         ("pipe-dp", "dp", 57680.4363807415),
         ("pipe-dp", "h_L", 5.89355472435712),
         ("pipe-wall", "t_req", 0.00446991404011461),
-        ("pressure-vessel", "sigma_h", 85714285.7142857),
-        ("pressure-vessel", "sigma_l", 42857142.8571429),
-        ("pressure-vessel", "t_req", 0.0092319587628866),
+        // The audit's values used the uncorroded radius; from 0.3.2 the pack takes it corroded, as UG-27 does.
+        ("pressure-vessel", "sigma_h", 85928571.4285714),
+        ("pressure-vessel", "sigma_l", 42964285.7142857),
+        ("pressure-vessel", "t_req", 0.00925128865979381),
         ("compressor", "H_p", 174505.204194255),
         ("compressor", "T_2", 408.980626508072),
         ("compressor", "P_shaft", 570726.073372106),

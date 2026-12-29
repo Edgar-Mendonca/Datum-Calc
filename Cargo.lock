@@ -506,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "datum-calc"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "datum-core",
@@ -521,7 +521,7 @@ dependencies = [
 
 [[package]]
 name = "datum-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "miniz_oxide 0.8.9",
  "serde",
