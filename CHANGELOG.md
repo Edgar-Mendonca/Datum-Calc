@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6 — 2026-12-29
+
+A tidier engine, step 3 of 3.
+
+- How each region is worked out (a line's statement: assignments, checks, solve, optimisation, plots, studies, fits, differential equations, contour plots, the sheet's own units; programs, tables and materials) moved into a module of its own. The main evaluation file now holds only the sheet's names, the results and the run from top to bottom: 569 lines, from 3,104 in 0.3.3.
+- Nothing changes in what Calc works out: every pack's full results, in SI and US units, are byte for byte the same as in 0.3.3.
+
 ## 0.3.5 — 2026-12-29
 
 A tidier engine, step 2 of 3.

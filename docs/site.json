@@ -75,17 +75,9 @@
   ],
   "roadmap": [
     {
-      "v": "0.3 →",
-      "title": "A tidier engine",
-      "when": "Next",
-      "items": [
-        "The engine code split into smaller parts, with the same results"
-      ]
-    },
-    {
-      "v": "0.4",
+      "v": "0.4 →",
       "title": "Command line and review",
-      "when": "Planned",
+      "when": "Next",
       "items": [
         "Check and export sheets from the command line",
         "A documented exchange format for results",

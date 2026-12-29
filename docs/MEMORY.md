@@ -43,7 +43,8 @@ crates/core/src/lib.rs         the engine's modules
 crates/core/src/sheet.rs       Sheet (title block, page, units, digits, regions), Region (id, kind, text, unit, style, data), Op (Insert, Set, Delete, Move, Title, SheetSet, Ui, Batch), Doc (apply on a copy, undo/redo, open/save), tolerant .dcalc reader
 crates/core/src/units.rs       dimensions (7 SI exponents + an angle tag), ~200 units with NIST factors, absolute temperatures (°C, °F with offsets), unit expressions, the display ladders (SI and US), labels (m³/h, W/(m²·K))
 crates/core/src/parse.rs       lexer and Pratt parser: assignments, user functions, ranges, check, solve … for x in a .. b, plot … for x in a .. b; units after numbers and after brackets; 4j imaginary numbers; character spans for errors
-crates/core/src/eval.rs        values (SI + dimension + abs temperature + vector + imaginary parts + the N·m reading), operators and complex arithmetic with dimension rules, built-in functions and constants, the sheet top to bottom (RegionOut: LaTeX, result, unit choices, check, plot, error), Variables, number formatting
+crates/core/src/eval.rs        (from 0.3.6) Env (the sheet's names), the output types (RegionOut, SheetOut, Summary …), summaries and run/run_here/rework, top to bottom; its child modules in eval/ hold the rest
+crates/core/src/eval/stmt.rs   (0.3.6, out of eval.rs) region: each statement worked out (assign, check, solve, optimise, plot, study, fit, ODE, contour, unit); programs, tables, materials, mat_uses; names defined and used
 crates/core/src/eval/builtins.rs (0.3.5, out of eval.rs) constants and the tables of function names; Env::call (the sheet's own functions, programs, ODEs, then the modules' and the built-in ones) and builtin
 crates/core/src/eval/value.rs  (0.3.4, out of eval.rs) Val and its arithmetic: real, complex, vectors and matrices, angular frequencies, gauge pressures; Fmt, show_val and number formatting
 crates/core/src/materials.rs   the materials library (data/materials.json, from Datum Atlas by tools/materials.py), KEYS: Atlas property → sheet name and unit
@@ -280,8 +281,8 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 | 0.3.3 | Material wording (DC-009): each material value said to be a typical value for a generic grade, not a design value or a standard's minimum, with its source, on the sheet, in print and in exports; checks that rest on them flagged | ✅ |
 | 0.3.4 | Engine split, step 1 (DC-016): units and values out of `eval.rs`; results unchanged | ✅ |
 | 0.3.5 | Engine split, step 2: built-in functions | ✅ |
-| 0.3.6 → | Engine split, step 3: statements (solve, optimise, plots, studies, tables) | ⬜ |
-| 0.4.0 | Command line: `datum-calc check sheet.dcalc` (PASS/FAIL, non-zero exit on a failure) and `export` to .docx and .xlsx without the window | ⬜ |
+| 0.3.6 | Engine split, step 3: statements (solve, optimise, plots, studies, tables) | ✅ |
+| 0.4.0 → | Command line: `datum-calc check sheet.dcalc` (PASS/FAIL, non-zero exit on a failure) and `export` to .docx and .xlsx without the window | ⬜ |
 | 0.4.1 | Exchange format (DC-017): a documented JSON of a sheet's inputs, results, checks and status | ⬜ |
 | 0.4.2 | Review and sign-off (DC-017): prepared, checked and approved by, with date and revision, in print and the .docx; a change after approval clears it | ⬜ |
 | 0.4.3 | Recalculate only what changed (DC-015), after the engine split | ⬜ |
@@ -604,6 +605,7 @@ tests_ui/run.cjs               Playwright UI tests against ui/dist with a mocked
 - The scope check found that the pressure-vessel pack takes R as the uncorroded inside radius, where UG-27 takes it in the corroded condition; its scope says so. Changing the pack's method (and its reference values) was the user's call: they chose the fix, made in 0.3.2.
 - 0.2.35: scope blocks for the 39 packs, drafted from each pack's own equations and references and checked independently against them; 14 marked preliminary.
 - 0.2.35 released, then 0.3.0 (its review found that an equation written as f(x) = 0 read as "agree to 1e0", the scale being the zero right side; the status now scales by the equation over the range). 0.3.1: gauge pressures (barg, kPag, MPag, psig, to_abs, to_gauge) and standard volumes (Nm3, Sm3, scf, MMscf, MMSCFD, SCFM as moles); the compressor data-sheet pack uses them.
+- 0.3.6: `eval/stmt.rs` (1568 lines: `region`, programs, tables, materials, `mat_uses`, the names a line defines and uses) out of `eval.rs`, which keeps `Env`, the output types, summaries and `run`/`run_here`/`rework` (569 lines, from 3104 in 0.3.3); every pack's output byte-identical. The split 0.3.4–0.3.6 is done; `region` itself (about 1100 lines, one arm per statement) could be split per statement later if it grows.
 - 0.3.5: `eval/builtins.rs` (418 lines: constants, FUNCTIONS and the other name tables, `Env::call` and `call_vals` in a second `impl Env`, `builtin`) out of `eval.rs` (2541 → 2132 lines); every pack's output byte-identical.
 - 0.3.4: `eval/value.rs` (566 lines: `Val`, arithmetic, complex and matrix operations, angular frequencies, gauge rules, `Fmt` and formatting) out of `eval.rs` (3104 → 2541 lines); every pack's output byte-identical.
 - 0.3.3: material wording, and checks that rest on material values flagged. Its review found that solves were skipped, a note in a program hid its later lines, a program's own reassignment was missed and only one of two materials was named; fixed with a line-by-line `mat_uses`.
