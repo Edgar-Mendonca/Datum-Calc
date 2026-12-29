@@ -268,7 +268,8 @@ export const MaterialView = (p: { m: MatOut }) => (
   <div class="matview">
     <div class="mathead"><b>{p.m.title}</b><span class="muted">{p.m.family}{p.m.des ? ` · ${p.m.des}` : ""} · {p.m.pick === "typical" ? "typical values (middle of each range)" : `${p.m.pick} end of each range`}</span></div>
     <table class="ctable mat"><tbody><For each={p.m.rows}>{r => <tr><td class="l"><Tex s={r.tex} /></td><td class="w">{r.what}</td><td>{r.value}</td><td class="u">{r.unit}</td><td class="rg">{r.range}</td></tr>}</For></tbody></table>
-    <div class="matsrc muted">Source: {p.m.sources.join("; ")}.{p.m.draft ? " Typical values for a generic grade, not design values: check the standard or the supplier's datasheet." : ""}{p.m.notes ? ` ${p.m.notes}` : ""}</div>
+    <Show when={p.m.basis}><div class="rwarn"><span class="ico">⚠</span>{p.m.basis}</div></Show>
+    <div class="matsrc muted">Source: {p.m.sources.join("; ")}.{p.m.notes ? ` ${p.m.notes}` : ""}</div>
   </div>
 );
 

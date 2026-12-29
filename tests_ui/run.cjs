@@ -445,7 +445,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   p8.on("pageerror", e => errors.push(String(e)));
   await p8.addInitScript(([st, lib]) => { window.__calls = []; window.__TAURI__ = { core: { invoke: async (c, a) => { window.__calls.push([c, a]); return c === "state" || c === "apply" ? st : c === "materials" ? lib : c === "options" ? { theme: "light", autosave: 0, units: "SI", digits: 4, paper: "A4", number: "auto" } : c === "recent" || c === "packs" ? [] : null; } }, event: { listen: async () => () => {} } }; }, [fix.mat, lib]);
   await p8.goto(url); await p8.waitForTimeout(500); await p8.click(".bs aside .back"); await p8.waitForTimeout(500);
-  check("a material region draws its datasheet", (await p8.$$(".cpage .matview .ctable.mat tr")).length >= 10 && (await p8.textContent(".cpage .matview")).includes("Structural steel, EN S355") && (await p8.textContent(".cpage .matsrc")).includes("not design values") && (await p8.$$(".cpage .katex-error")).length === 0);
+  check("a material region draws its datasheet", (await p8.$$(".cpage .matview .ctable.mat tr")).length >= 10 && (await p8.textContent(".cpage .matview")).includes("Structural steel, EN S355") && (await p8.textContent(".cpage .matview .rwarn")).includes("not design values") && (await p8.$$(".cpage .katex-error")).length === 0);
   check("its names work in the lines below", (await p8.$$(".cpage .badge.pass")).length === 1 && (await p8.click(".side button:has-text('Variables')"), await p8.textContent(".lpane")).includes("360"));
   await p8.dblclick(".cpage .region.k-material"); await p8.waitForTimeout(400);
   // Renaming a region that names only its material's id keeps the material (review of 0.2.1).

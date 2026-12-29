@@ -164,6 +164,7 @@ pub fn document(s: &Sheet, o: &SheetOut, pics: &HashMap<u32, Picture>) -> Vec<u8
                     for x in &m.rows { rows.push(vec![x.what.clone(), format!("{} {}", x.value, x.unit).trim().into(), x.range.clone(), x.source.clone()]); }
                     if m.rows.is_empty() { rows.push(vec![String::new(); 4]); }
                     body.push_str(&table(&rows, true));
+                    if !m.basis.is_empty() { body.push_str(&para("", &run(&format!("⚠ {}", m.basis), "<w:color w:val=\"8A5A00\"/>"))); }
                     for src in &m.sources { body.push_str(&para("Reference", &run(src, ""))); }
                 }
                 if let Some(e) = &out.error { body.push_str(&para("", &err(&e.msg))); }

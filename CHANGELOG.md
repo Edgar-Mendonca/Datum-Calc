@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — 2026-12-29
+
+Material values say what they are.
+
+- Under every material, in the warning colour with its sign, one wording says what its values are: typical values for a generic grade (the middle, low or high end of each range), from published ranges, and not design values, a standard's minimum values or a certificate's values. The sheet, print, the .docx and the web page show the same words.
+- Names worked out from a material's values are followed down the sheet: through other lines, functions, solves, programs and table columns. A check that rests on them says which materials it uses and asks for the values to be confirmed against the governing standard or the supplier's certificate. A name set again from other values stops carrying the note.
+- The web page export shows a line's warning.
+
 ## 0.3.2 — 2026-12-29
 
 The pressure-vessel pack in the corroded condition.

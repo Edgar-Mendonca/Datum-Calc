@@ -1530,6 +1530,38 @@ mod materials {
         assert!(eval::run(&s).regions[0].error.as_ref().unwrap().msg.contains("defined further down"));
     }
 
+    /// A material's values say what they are, everywhere (0.3.3); a check that rests on them, directly or through other
+    /// lines, says so; a line that stops using them stops saying so.
+    #[test]
+    fn material_values_say_what_they_are() {
+        let s = with_material(serde_json::json!({ "id": "steel-s355", "name": "steel" }), &["S_a = 0.6*sigma_y_steel", "sigma = 120 MPa", "check sigma <= S_a", "check sigma <= 300 MPa", "S_a = 200 MPa", "check sigma <= S_a"]);
+        let o = eval::run(&s);
+        let m = o.regions[0].material.as_ref().unwrap();
+        assert!(m.basis.starts_with("Typical values for a generic grade (the middle of each range)") && m.basis.contains("not design values"), "{}", m.basis);
+        let w: Vec<&str> = o.regions.iter().map(|r| r.warn.as_str()).collect();
+        assert!(w[3].contains("typical material values (Structural steel, EN S355)"), "{w:?}");
+        assert!(w[1].is_empty() && w[4].is_empty() && w[6].is_empty(), "{w:?}");
+        let doc = String::from_utf8_lossy(&crate::docx::document(&s, &o, &Default::default())).into_owned();
+        assert!(doc.contains("Typical values for a generic grade") && doc.contains("This check uses typical material values"));
+        // The review's cases: a solve, a program with a note, a program that replaces the value, two materials, a
+        // function's own parameter.
+        let flag = |extra: Vec<Region>| {
+            let mut s = with_material(serde_json::json!({ "id": "steel-s355", "name": "steel" }), &[]);
+            s.regions.push(Region { id: 50, kind: Kind::Material, data: serde_json::json!({ "id": "ss-304", "name": "ss" }), ..Default::default() });
+            s.regions.extend(extra);
+            eval::run(&s).regions.last().unwrap().warn.clone()
+        };
+        let reg = |id: u32, kind: Kind, t: &str| Region { id, kind, text: t.into(), ..Default::default() };
+        assert!(flag(vec![reg(60, Kind::Solve, "solve E_steel*t = 2 GPa*m for t in 0 m .. 1 m"), reg(61, Kind::Check, "check t <= 1 m")]).contains("typical material values"));
+        assert!(flag(vec![reg(60, Kind::Program, "a = 1 # c\nb = E_steel*2"), reg(61, Kind::Check, "check b <= 1000 GPa")]).contains("typical material values"));
+        assert!(flag(vec![reg(60, Kind::Program, "E_steel = 210 GPa\nb = E_steel"), reg(61, Kind::Check, "check b <= 1000 GPa")]).is_empty());
+        let w = flag(vec![reg(60, Kind::Math, "k = E_steel + E_ss"), reg(61, Kind::Check, "check k <= 1000 GPa")]);
+        assert!(w.contains("Structural steel, EN S355") && w.contains(", "), "{w}");
+        assert!(flag(vec![reg(60, Kind::Math, "g(E_steel) = E_steel*2"), reg(61, Kind::Check, "check g(1) <= 3")]).is_empty());
+        let s = with_material(serde_json::json!({ "id": "steel-s355", "name": "steel", "pick": "low" }), &[]);
+        assert!(eval::run(&s).regions[0].material.as_ref().unwrap().basis.contains("the low end of each range"));
+    }
+
     #[test]
     fn review_of_0_2_1() {
         // A second material with the same short name warns: its values replace the first one's from here.

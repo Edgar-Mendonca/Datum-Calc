@@ -165,6 +165,10 @@ pub struct Env {
     later: HashMap<String, bool>,
     /// The line (from 1) whose error took each name's value away (0.2.33), for the message where it is used.
     failed: HashMap<String, usize>,
+    /// Names whose values come from a material's typical values (0.3.3), directly or through other lines: the material.
+    from_mat: HashMap<String, Vec<String>>,
+    /// Materials whose values are typical values for a generic grade (draft).
+    mat_draft: std::collections::HashSet<String>,
     pub(crate) depth: u32,
     /// A study (0.2.27): the sheet (when it has a study), the index of the line being worked out, and while the lines
     /// above a study are worked out again, the input it holds at one value (and whether a line set it).
@@ -186,7 +190,7 @@ impl Env {
     pub(crate) fn tick(&mut self) -> u64 { self.steps += 1; self.steps }
     pub(crate) fn steps(&self) -> u64 { self.steps }
 
-    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), failed: HashMap::new(), depth: 0, sheet: None, at: 0, held: None, held_used: false, bad: vec![] } }
+    pub fn new() -> Self { Self { vars: HashMap::new(), funcs: HashMap::new(), shown: HashMap::new(), exprs: HashMap::new(), progs: HashMap::new(), fitted: HashMap::new(), odes: HashMap::new(), later_units: Default::default(), steps: 0, calls: 0, line_end: None, sheet_end: None, evals: 0, late: 0, unset: Default::default(), later: HashMap::new(), failed: HashMap::new(), from_mat: HashMap::new(), mat_draft: Default::default(), depth: 0, sheet: None, at: 0, held: None, held_used: false, bad: vec![] } }
 
     /// What a name is for exact maths: a plain number (as a fraction), a kept expression, or a symbol.
     fn look(&self, v: &str) -> crate::sym::Look {
@@ -1160,7 +1164,9 @@ pub struct RegionOut {
 
 /// A material region as shown: the material, which end of the ranges is used, and a row per property.
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
-pub struct MatOut { pub title: String, pub family: String, pub des: String, pub notes: String, pub pick: String, pub draft: bool, pub rows: Vec<MatRow>, pub sources: Vec<String> }
+pub struct MatOut { pub title: String, pub family: String, pub des: String, pub notes: String, pub pick: String, pub draft: bool, pub rows: Vec<MatRow>, pub sources: Vec<String>,
+    /// What the values are, in one wording for the sheet, print and exports (0.3.3).
+    pub basis: String }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct MatRow { pub tex: String, pub what: String, pub value: String, pub unit: String, pub range: String, pub source: String }
@@ -1473,6 +1479,7 @@ fn run_here(s: &std::sync::Arc<Sheet>, f: &Fmt, line: std::time::Duration, end: 
         if env.late != 0 && !matches!(r.kind, Kind::Text | Kind::Image) { o.error = Some(ErrOut { msg: if env.late == 2 { SHEET_TIME_MSG } else { LINE_TIME_MSG }.into(), from: 0, to: r.text.chars().count() }); }
         if o.error.is_none() && env.steps() > crate::prog::MAX_LINE { o.error = Some(ErrOut { msg: crate::prog::LINE_MSG.into(), from: 0, to: r.text.chars().count() }); }
         if o.error.is_none() && env.calls > MAX_CALLS { o.error = Some(ErrOut { msg: CALLS_MSG.into(), from: 0, to: r.text.chars().count() }); }
+        mat_uses(&mut env, r, &mut o);
         if let Some(c) = &o.check { out.checks += 1; if !c.pass { out.failed += 1; } }
         if o.error.is_some() {
             out.errors += 1;
@@ -1530,6 +1537,69 @@ fn rework(s: &Sheet, upto: usize, f: &Fmt, held: (String, Val), from: &Env, outs
 fn region_names(r: &Region) -> Vec<String> {
     if r.kind != Kind::Program { return defined_names(split_note(&r.text).0); }
     match crate::prog::names(&r.text) { (Some((n, _)), ..) => vec![n], (None, sets, loops) => sets.into_iter().filter(|n| !loops.contains(n)).collect() }
+}
+
+/// What a material's values are (0.3.3): typical values for a generic grade, which end of the ranges, and what they
+/// are not.
+fn mat_basis(m: &MatOut) -> String {
+    let which = match m.pick.as_str() { "low" => "the low end of each range", "high" => "the high end of each range", _ => "the middle of each range" };
+    if m.draft { format!("Typical values for a generic grade ({which}), from published ranges. These are not design values, a standard's minimum values or a certificate's values: before relying on a result, check them against the governing standard or the supplier's certificate, or type the design values in as inputs.") }
+    else { format!("Values for this grade ({which}) from the sources below: check them against the governing standard or the supplier's certificate for the product form and temperature used.") }
+}
+
+/// The names a line uses, as words of its text before any note (a material's names among them), line by line.
+fn words(t: &str) -> Vec<String> { t.lines().flat_map(|l| split_note(l).0.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\'')).filter(|w| !w.is_empty()).map(canon).collect::<Vec<_>>()).collect() }
+
+/// Names that come from a material's values, followed down the sheet (0.3.3): line by line within a region, a name
+/// set from material values carries the materials on, one set from other values drops them; a check that uses them
+/// says so.
+fn mat_uses(env: &mut Env, r: &Region, o: &mut RegionOut) {
+    if !matches!(r.kind, Kind::Math | Kind::Check | Kind::Solve | Kind::Program | Kind::Table) || env.from_mat.is_empty() && o.check.is_none() { return; }
+    let mut used: Vec<String> = vec![];
+    let mut local: HashMap<String, Vec<String>> = HashMap::new();
+    let look = |w: &String, local: &HashMap<String, Vec<String>>, env: &Env| local.get(w).cloned().or_else(|| env.from_mat.get(w).cloned()).unwrap_or_default();
+    let mut lines: Vec<(Vec<String>, Vec<String>)> = vec![];
+    if r.kind == Kind::Table {
+        for c in r.data.get("cols").and_then(|c| c.as_array()).into_iter().flatten() {
+            let (n, fx) = (c.get("name").and_then(|x| x.as_str()).unwrap_or(""), c.get("formula").and_then(|x| x.as_str()).unwrap_or(""));
+            if !n.is_empty() { lines.push((vec![canon(n)], words(fx))); }
+        }
+    } else {
+        for l in r.text.lines() {
+            let code = split_note(l).0;
+            // name = …, name(params) = … (its parameters are its own, not the sheet's), else a line that uses names.
+            let eq = code.char_indices().find(|&(i, c)| c == '=' && !code[..i].ends_with(['<', '>', '=', '!']) && !code[i + 1..].starts_with('='));
+            let lhs_ok = eq.is_some_and(|(i, _)| { let h = code[..i].trim(); !h.starts_with("solve") && !h.starts_with("check") && !h.contains(' ') && !h.is_empty() });
+            match eq.filter(|_| lhs_ok) {
+                Some((i, _)) => {
+                    let h = code[..i].trim();
+                    let (name, params) = match h.find('(') { Some(k) => (canon(&h[..k]), words(&h[k..])), None => (canon(h), vec![]) };
+                    lines.push((vec![name], words(&code[i + 1..]).into_iter().filter(|w| !params.contains(w)).collect()));
+                }
+                None => lines.push((vec![], words(code))),
+            }
+        }
+        // A line that sets names some other way (a solve, a program's loop) sets those it names.
+        let mut more: Vec<String> = o.defs.iter().map(|d| d.name.clone()).chain(region_names(r).iter().map(|n| canon(n))).collect();
+        if !o.name.is_empty() { more.push(o.name.clone()); }
+        more.retain(|n| !lines.iter().any(|l| l.0.contains(n)));
+        if !more.is_empty() { let all: Vec<String> = lines.iter().flat_map(|l| l.1.clone()).collect(); lines.push((more, all)); }
+    }
+    for (sets, uses) in lines {
+        let mut m: Vec<String> = uses.iter().flat_map(|w| look(w, &local, env)).collect();
+        m.sort();
+        m.dedup();
+        used.extend(m.iter().cloned());
+        for n in sets { local.insert(n, m.clone()); }
+    }
+    for (n, m) in local { if m.is_empty() { env.from_mat.remove(&n); } else { env.from_mat.insert(n, m); } }
+    used.sort();
+    used.dedup();
+    if o.check.is_some() && o.error.is_none() && !used.is_empty() {
+        let w = if used.iter().any(|m| env.mat_draft.contains(m)) { format!("This check uses typical material values ({}), not design values: confirm them against the governing standard or the supplier's certificate before relying on it.", used.join(", ")) }
+            else { format!("This check uses material values ({}): confirm them against the governing standard or the supplier's certificate for the product form and temperature used.", used.join(", ")) };
+        o.warn = if o.warn.is_empty() { w } else { format!("{} {w}", o.warn) };
+    }
 }
 
 /// A program region: a function for the lines below, or lines run once whose names are defined below.
@@ -3015,9 +3085,12 @@ fn material(env: &mut Env, r: &Region, f: &Fmt, known: &mut Vec<String>, o: &mut
         o.defs.push(VarOut { name: k.clone(), tex: latex::name(&raw), value, unit: shown.clone(), id: r.id });
         env.shown.insert(k.clone(), shown);
         env.exprs.remove(&k);
+        env.from_mat.insert(k.clone(), vec![m.name.clone()]);
+        if m.status == "draft" { env.mat_draft.insert(m.name.clone()); }
         env.vars.insert(k, v);
         known.push(raw);
     }
+    mo.basis = mat_basis(&mo);
     let mut srcs: Vec<String> = mo.rows.iter().map(|x| x.source.clone()).collect();
     srcs.sort();
     srcs.dedup();

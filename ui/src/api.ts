@@ -26,7 +26,7 @@ export interface RegionOut {
   error: { msg: string; from: number; to: number } | null; warn: string; status?: string; check: CheckOut | null; plot: PlotOut | null; contour?: ContourOut | null; slider?: SliderOut | null; units: string[]; note: string; subst_tex: string;
   table: TableOut | null; defs: VarOut[]; material?: MatOut | null;
 }
-export interface MatOut { title: string; family: string; des: string; notes: string; pick: string; draft: boolean; rows: { tex: string; what: string; value: string; unit: string; range: string; source: string }[]; sources: string[] }
+export interface MatOut { title: string; family: string; des: string; notes: string; pick: string; draft: boolean; basis: string; rows: { tex: string; what: string; value: string; unit: string; range: string; source: string }[]; sources: string[] }
 export interface Material { id: string; name: string; family: string; syn: string[]; des: string; status: string; notes: string; props: Record<string, [number, number, string]> }
 export interface MatLibrary { from: string; sources: Record<string, { title: string; kind: string; note: string }>; materials: Material[] }
 export interface VarOut { name: string; tex: string; value: string; unit: string; id: number }
