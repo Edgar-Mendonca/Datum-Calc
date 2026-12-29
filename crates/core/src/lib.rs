@@ -1,4 +1,5 @@
 //! Datum Calc core: everything except the window. No UI or OS code lives here.
+pub mod cli;
 pub mod docx;
 pub mod dynsys;
 pub mod signal;

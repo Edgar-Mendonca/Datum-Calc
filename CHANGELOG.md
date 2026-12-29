@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.7 — 2026-12-29
+
+Datum Calc on the command line.
+
+- dcalc.cmd, installed beside the program, checks sheets and exports them without opening the window, for batch files and automatic checks.
+- `dcalc check pump.dcalc` works the sheet out and lists every check (PASS, FAIL or NOT WORKED OUT, with both sides and the ratio), the lines with errors, and the summary. It exits with 0 when every check passes and no line has an error, 1 when one does not, and 2 when a file cannot be read. Several sheets can be checked at once; `--quiet` prints the summaries alone. A damaged file's notes are printed.
+- `dcalc export pump.dcalc pump.docx` writes the Word document (plots are drawn by the window, so it leaves them out); `dcalc export pump.dcalc pump.xlsx` (or .csv) writes each table and study.
+- `dcalc help` and `dcalc --version`. A .dcalc file given on its own still opens in the window.
+- The Windows install test runs dcalc.cmd on the installed program: a passing sheet, a failing one and an export.
+
 ## 0.3.6 — 2026-12-29
 
 A tidier engine, step 3 of 3.

@@ -645,7 +645,24 @@ async fn install_update(app: AppHandle, url: String, sums: Option<String>, disca
     Ok(())
 }
 
+/// The command line (0.3.7): `check` and `export` run without the window. On Windows the program has no console of
+/// its own, so it writes to the one it was started from (dcalc.cmd waits for it and passes its exit code on).
+fn command_line() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !datum_core::cli::is_command(&args) { return; }
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" { fn AttachConsole(process: u32) -> i32; }
+        // SAFETY: a plain Win32 call with no pointers; ATTACH_PARENT_PROCESS is (DWORD)-1.
+        unsafe { AttachConsole(u32::MAX); }
+    }
+    let code = datum_core::cli::run(&args, &mut std::io::stdout());
+    std::process::exit(code);
+}
+
 fn main() {
+    command_line();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

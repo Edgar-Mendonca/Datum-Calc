@@ -28,6 +28,7 @@
   },
   "bundle": {
     "active": true,
+    "resources": { "dcalc.cmd": "dcalc.cmd" },
     "targets": ["nsis"],
     "publisher": "Datum",
     "copyright": "© 2026 Edgar Mendonca",

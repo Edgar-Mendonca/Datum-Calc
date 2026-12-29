@@ -33,6 +33,24 @@ Check "the program is in place" ($null -ne $exe) $dir
 $assoc = Get-Item "HKCU:\Software\Classes\.dcalc" -ErrorAction SilentlyContinue
 Check ".dcalc files open with Datum Calc" ($null -ne $assoc)
 
+# 2b. The command line (0.3.7): dcalc.cmd beside the program checks sheets and passes the exit code on.
+$cmd = Join-Path $dir "dcalc.cmd"
+Check "dcalc.cmd is installed beside the program" (Test-Path $cmd)
+$good = Join-Path $env:RUNNER_TEMP "pv.dcalc"
+Copy-Item "crates/core/packs/pressure-vessel.dcalc" $good
+$j = Get-Content $good -Raw | ConvertFrom-Json
+($j.regions | Where-Object { $_.text -like "P = *" }).text = "P = 15 MPa"
+$bad = Join-Path $env:RUNNER_TEMP "pv-bad.dcalc"
+$j | ConvertTo-Json -Depth 30 | Set-Content $bad -Encoding utf8
+$out = & $cmd check $good 2>&1 | Out-String
+Check "dcalc check exits 0 when every check passes" ($LASTEXITCODE -eq 0) $out
+"dcalc check printed: $out"
+& $cmd check --quiet $bad | Out-Null
+Check "dcalc check exits 1 when a check fails" ($LASTEXITCODE -eq 1) "exit $LASTEXITCODE"
+$docx = Join-Path $env:RUNNER_TEMP "pv.docx"
+& $cmd export $good $docx | Out-Null
+Check "dcalc export writes a Word document" (($LASTEXITCODE -eq 0) -and (Test-Path $docx)) "exit $LASTEXITCODE"
+
 # 3. The real window: a sheet "double-clicked" (passed on the command line), an edit, print preview, a recovery copy.
 $sheet = Join-Path $env:RUNNER_TEMP "AC circuit.dcalc"
 Copy-Item "crates/core/packs/ac-circuit.dcalc" $sheet

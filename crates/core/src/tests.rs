@@ -3428,3 +3428,49 @@ fn quantity_kinds() {
     assert!(bad.cols[0].error.contains("gauge and absolute"), "{bad:?}");
     assert!(t.cols[0].error.is_empty() && t.cols[1].error.is_empty() && t.cols[0].unit == "barg" && t.cols[1].cells[0].starts_with("4.013"), "{t:?}");
 }
+
+/// The command line (0.3.7): check lists every check and exits 0, 1 or 2; export writes a .docx or the tables.
+#[test]
+fn command_line() {
+    let dir = std::env::temp_dir().join(format!("dcalc-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pack = |id: &str| { let p = dir.join(format!("{id}.dcalc")); crate::sheet::Doc::new(crate::packs::sheet(id).unwrap()).save(&p, true).unwrap(); p.display().to_string() };
+    let go = |a: &[&str]| { let mut out = vec![]; let code = crate::cli::run(&a.iter().map(|x| x.to_string()).collect::<Vec<_>>(), &mut out); (code, String::from_utf8(out).unwrap()) };
+    let pv = pack("pressure-vessel");
+    let (code, out) = go(&["check", &pv]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(":17: PASS  check t_req <= t  (9.251 mm ≤ 12 mm, ratio 0.77)") && out.trim_end().ends_with("All 5 checks pass."), "{out}");
+    assert!(!out.contains("# thin-wall"), "notes are left out: {out}");
+    // A failing check exits 1; --quiet prints the summary alone.
+    let mut s = crate::packs::sheet("pressure-vessel").unwrap();
+    s.regions.iter_mut().find(|r| r.text.starts_with("P = ")).unwrap().text = "P = 15 MPa".into();
+    let bad = dir.join("bad.dcalc");
+    crate::sheet::Doc::new(s).save(&bad, true).unwrap();
+    let (code, out) = go(&["check", "--quiet", bad.to_str().unwrap()]);
+    assert_eq!((code, out.lines().count()), (1, 1), "{out}");
+    assert!(out.contains("2 of 5 checks fail"));
+    // A missing or damaged file exits 2, and the others are still checked.
+    std::fs::write(dir.join("broken.dcalc"), "{\"regions\": [").unwrap();
+    let (code, out) = go(&["check", dir.join("broken.dcalc").to_str().unwrap(), dir.join("none.dcalc").to_str().unwrap(), &pv]);
+    assert!(code == 2 && out.contains("there is no such file") && out.contains("damaged") && out.contains("All 5 checks pass."), "{out}");
+    // A line with an error is listed and makes the sheet fail.
+    let mut s = crate::sheet::Sheet::new("e");
+    s.regions.push(Region { id: 1, kind: Kind::Math, text: "x = 2 m + 3 s".into(), ..Default::default() });
+    let e = dir.join("err.dcalc");
+    crate::sheet::Doc::new(s).save(&e, true).unwrap();
+    let (code, out) = go(&["check", e.to_str().unwrap()]);
+    assert!(code == 1 && out.contains(":1: error  x = 2 m + 3 s: Cannot add"), "{out}");
+    // Export: a .docx, a table as .xlsx; a sheet without tables, or another file type, is refused.
+    assert_eq!(go(&["export", &pv, dir.join("pv.docx").to_str().unwrap()]).0, 0);
+    assert!(std::fs::read(dir.join("pv.docx")).unwrap().starts_with(b"PK"));
+    let pt = pack("pump-test");
+    let (code, out) = go(&["export", &pt, dir.join("pt.xlsx").to_str().unwrap()]);
+    assert!(code == 0 && out.starts_with("Wrote "), "{out}");
+    assert!(crate::xlsx::read(&std::fs::read(dir.join("pt.xlsx")).unwrap()).is_ok());
+    assert!(go(&["export", &pv, dir.join("pv.xlsx").to_str().unwrap()]).1.contains("no table or study"));
+    assert_eq!(go(&["export", &pv, dir.join("pv.pdf").to_str().unwrap()]).0, 2);
+    // Which arguments are commands: a .dcalc path alone opens the window.
+    assert!(crate::cli::is_command(&["check".into()]) && !crate::cli::is_command(&["pump.dcalc".into()]) && !crate::cli::is_command(&[]));
+    assert_eq!(go(&["--version"]), (0, format!("Datum Calc {}\n", env!("CARGO_PKG_VERSION"))));
+    let _ = std::fs::remove_dir_all(&dir);
+}

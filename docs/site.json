@@ -28,6 +28,7 @@
     "Equations with real units: about 200 units, SI with prefixes and US customary, absolute and difference temperatures, torques in N·m, angular frequencies in rad/s, any result in any unit of its kind, dimension errors caught on the line.",
     "Gauge and absolute pressures and standard gas volumes kept apart: barg, psig, Nm3/h, MMSCFD; to_abs and to_gauge convert with the atmosphere you give, and mixing kinds unconverted is an error that says how to convert.",
     "Material values say what they are: typical values for generic grades, not design values; a check that rests on them says so.",
+    "A command line: dcalc check lists every check and exits 0 when all pass, for batch files and automatic checks; dcalc export writes the Word document or the tables.",
     "Clear messages: an error is marked on its line and says what to write instead, a mistyped name or unit offers the one meant, and a heavy line stops after a few seconds instead of freezing the window.",
     "Readable maths: what is shown is drawn from the same expression the engine computes.",
     "Checks with PASS or FAIL and the utilisation ratio.",
@@ -75,23 +76,22 @@
   ],
   "roadmap": [
     {
-      "v": "0.4 →",
-      "title": "Command line and review",
+      "v": "0.3 →",
+      "title": "Command line, review and validation",
       "when": "Next",
       "items": [
-        "Check and export sheets from the command line",
         "A documented exchange format for results",
         "Prepared, checked and approved by, in print and the .docx",
-        "Recalculate only what changed"
+        "Recalculate only what changed",
+        "A validation report: every pack against its reference",
+        "A user guide"
       ]
     },
     {
       "v": "1.0",
-      "title": "Validation",
+      "title": "Release",
       "when": "Goal",
       "items": [
-        "A validation report: every pack against its reference",
-        "A user guide",
         "A signed installer"
       ]
     }
