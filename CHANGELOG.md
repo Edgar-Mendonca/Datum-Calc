@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — 2026-12-29
+
+A tidier engine, step 1 of 3.
+
+- Values, their arithmetic (real and complex numbers, vectors and matrices, angular frequencies, gauge pressures) and how they are written moved out of the main evaluation file into a module of their own. Nothing changes in what Calc works out: every pack's full results, in SI and US units, are byte for byte the same as in 0.3.3.
+
 ## 0.3.3 — 2026-12-29
 
 Material values say what they are.
